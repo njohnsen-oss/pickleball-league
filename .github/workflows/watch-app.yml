@@ -1,0 +1,43 @@
+# Builds the Apple Watch app (watch/) on GitHub's free macOS runners on every
+# change to it, so it's known to compile before anyone has a Mac. Free for
+# public repos. Nothing is signed or shipped here; see watch/README.txt.
+name: Watch app
+
+on:
+  push:
+    paths:
+      - 'watch/**'
+      - '.github/workflows/watch-app.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Engine and model tests (LiveCore)
+        working-directory: watch/LiveCore
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: watch
+        run: xcodegen generate
+
+      - name: Build for the watchOS simulator (unsigned)
+        working-directory: watch
+        run: |
+          set -o pipefail
+          xcodebuild -project Pickleballers.xcodeproj -scheme Pickleballers \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 60
+
+      - name: Keep the generated project (download it from the run page)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pickleballers-xcodeproj
+          path: watch/Pickleballers.xcodeproj
