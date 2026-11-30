@@ -1,0 +1,114 @@
+RUNBOOK: FreightWise Pickleballers
+==================================
+How to ship, undo, and fix things. Written for a phone.
+No passcodes, keys or secrets go in this file or anywhere in this repo.
+
+
+1. WHAT LIVES WHERE
+-------------------
+Site        https://njohnsen-oss.github.io/pickleball-league/
+Site code   This GitHub repo (njohnsen-oss/pickleball-league), branch main.
+Backend     Code.gs in this repo is the master copy. The running copy is the
+            Apps Script project attached to the "Pickleball Database" sheet
+            (Extensions > Apps Script). The two must match.
+Data        "Pickleball Database" Google Sheet in Drive.
+            Tabs: Players, Games, Rallies, Teams, Brackets.
+Live game   The game being scored right now is held in Apps Script's cache
+            (one game at a time, gone after 6 hours). It is saved to the
+            sheet only when someone taps Save.
+TEST        A copy of the sheet with its own Apps Script project and web app
+            URL. Use it to try backend changes before the real league.
+Watch app   watch/ (see watch/README.txt). Not shipped anywhere yet.
+Tests       tests/ (see tests/README.txt).
+
+
+2. SHIP A SITE CHANGE
+---------------------
+1. Commit to main (Claude does this after you OK the preview).
+2. GitHub runs the tests: Actions > Site. Takes about 8 minutes.
+3. Green check: the site is published.
+   Red X: nothing was published, the old site stays up. Open the run >
+   "test" > "Run all tests" to see which check failed and why.
+4. Phones pick up the new files on their next load. If a change must also
+   work offline, bump STATIC_CACHE in service-worker.js.
+
+Emergency (the tests are broken but the site must go out now):
+1. Actions > Site > Run workflow.
+2. Tick "Publish without running tests" > Run workflow.
+3. Fix the tests after.
+
+
+3. UNDO A SITE CHANGE
+---------------------
+Fast (2 minutes, from a phone):
+1. Actions > Site > open the last run that was good before the bad one.
+2. Re-run all jobs. That republishes the site exactly as it was then.
+3. The bad commit is still on main, so the next push brings it back.
+   Ask Claude to revert it in the repo before pushing anything else.
+
+
+4. SHIP A BACKEND (Code.gs) CHANGE
+----------------------------------
+Always TEST first, then live.
+1. Open the TEST Apps Script project. Replace Code.gs with the new one. Save.
+2. Deploy > Manage deployments > pencil icon on the existing deployment.
+3. Version > "New version". (Easy to miss: if it still shows the old
+   number, nothing changes.) > Deploy.
+4. Never click "New deployment": that makes a new URL the site doesn't know.
+5. Open the site with ?api=<TEST web app URL>. A strip at the top says
+   "not the live league". Try the change there.
+6. Tap "Use the live league" on that strip when done.
+7. Repeat steps 1 to 4 in the live Apps Script project.
+8. Check: Manage deployments shows the new version number on the same
+   deployment ID as before.
+
+
+5. UNDO A BACKEND CHANGE
+------------------------
+1. Live Apps Script project > Deploy > Manage deployments > pencil icon.
+2. Version > pick the previous number > Deploy.
+3. Takes effect within about a minute. No data is touched.
+4. Put the old Code.gs back in the repo too, so the two match.
+
+
+6. PASSCODES
+------------
+Two passcodes: ADMIN_PASSCODE (everything) and SCORER_PASSCODE (score and
+save games only). Only you set them; nobody else types or stores them.
+1. Apps Script project > Project Settings (gear) > Script Properties.
+2. Edit the value > Save script properties. No redeploy needed.
+3. Every phone must lock and unlock again with the new one.
+4. TEST has its own Script Properties; set them separately.
+Never put a passcode in this repo, a commit, a chat, or a screenshot.
+
+
+7. BACKUPS
+----------
+Before anything that changes data in bulk (imports, fixes, clean-ups):
+1. Drive > right-click "Pickleball Database" > Make a copy.
+2. Name it "Pickleball Database backup YYYY-MM-DD".
+To restore: copy the rows from the backup's tab into the live sheet's tab.
+Don't swap the files: the Apps Script is attached to the original sheet.
+
+
+8. TEST vs LIVE
+---------------
+The site uses the live league unless a phone was opened with ?api=<url>.
+That choice is remembered on that phone, and every page shows a strip
+saying so, with a "Use the live league" button. The tests never touch the
+live league: they use fake sheets and made-up player names, and block any
+call to the real backend.
+
+
+9. RUN THE TESTS YOURSELF
+-------------------------
+GitHub runs them on every push. To run them on a computer with Node 22:
+  cd tests && npm ci && npx playwright install chromium && npm test
+
+
+10. WATCH APP
+-------------
+Actions > Watch app builds it on GitHub's free Mac runners whenever watch/
+changes. Shipping to TestFlight is a manual workflow that needs Apple keys
+you add yourself as GitHub secrets (see watch/README.txt). Never paste
+those keys anywhere else.
