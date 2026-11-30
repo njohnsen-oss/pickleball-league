@@ -167,12 +167,15 @@ function setupSheet() {
 // say "passcode", so the app doesn't sign a scorekeeper out over it.
 function passcodeRole(passcode) {
   var props = PropertiesService.getScriptProperties();
-  var admin = props.getProperty('ADMIN_PASSCODE');
+  // One read for both passcodes (each Properties call is a round trip, and
+  // every watch tap and phone push comes through here).
+  var all = typeof props.getProperties === 'function' ? props.getProperties() : null;
+  var admin = all ? all.ADMIN_PASSCODE : props.getProperty('ADMIN_PASSCODE');
   if (!admin) {
     throw new Error('Admin passcode not configured on the server (Script Properties > ADMIN_PASSCODE)');
   }
   if (passcode === admin) return 'admin';
-  var scorer = props.getProperty('SCORER_PASSCODE');
+  var scorer = all ? all.SCORER_PASSCODE : props.getProperty('SCORER_PASSCODE');
   if (scorer && passcode === scorer) return 'scorer';
   throw new Error('Incorrect passcode');
 }
@@ -291,9 +294,24 @@ function doPost(e) {
   if (fastBody && fastBody.action === 'pushLive') {
     try {
       checkScorer(fastBody.passcode);
-      return jsonOutput(pushLive(fastBody.live));
+      return jsonOutput(pushLive(fastBody.live, fastBody.baseVersion, fastBody.fresh));
     } catch (err) {
       return jsonOutput({ error: err.message });
+    }
+  }
+  // Watch taps and rematches only touch the live slot too (they take the
+  // live lock, not the script lock). Errors carry `text` for the watch.
+  // liveTap also takes tap: 'Rematch' and tap: 'Save', so one Shortcut can
+  // offer every action from a list; Save goes on to the locked path below
+  // because it writes the Games sheet.
+  var watchSave = fastBody && fastBody.action === 'liveTap' && fastBody.tap === 'Save';
+  if (fastBody && !watchSave && (fastBody.action === 'liveTap' || fastBody.action === 'liveRematch')) {
+    try {
+      checkScorer(fastBody.passcode);
+      var rematch = fastBody.action === 'liveRematch' || fastBody.tap === 'Rematch';
+      return jsonOutput(rematch ? liveRematch() : liveTap(fastBody.tap, fastBody.tapId));
+    } catch (err) {
+      return jsonOutput({ error: err.message, text: err.message });
     }
   }
   var lock = LockService.getScriptLock();
@@ -346,6 +364,9 @@ function doPost(e) {
         result = logGame(body.date, body.format, body.sideAPlayers, body.sideBPlayers, body.scoreA, body.scoreB, body.rallies);
         if (requestKey) requestCache.put(requestKey, JSON.stringify(result), 600);
       }
+    } else if (action === 'liveSave' || (action === 'liveTap' && body.tap === 'Save')) {
+      checkScorer(body.passcode);
+      result = liveSave();
     } else if (action === 'editGame') {
       result = editGame(body.passcode, body.gameId, body.date, body.format, body.sideAPlayers, body.sideBPlayers, body.scoreA, body.scoreB);
     } else if (action === 'deleteGame') {
@@ -364,6 +385,7 @@ function doPost(e) {
     }
     return jsonOutput(result);
   } catch (err) {
+    if (fastBody && (fastBody.action === 'liveSave' || watchSave)) return jsonOutput({ error: err.message, text: 'Not saved: ' + err.message });
     return jsonOutput({ error: err.message });
   } finally {
     lock.releaseLock();
@@ -1423,7 +1445,7 @@ var LIVE_VERSION_KEY = 'liveGameVersion';
 var LIVE_CACHE_SECONDS = 21600;
 var LIVE_MAX_CHARS = 90000; // CacheService values cap at 100KB
 var LIVE_WAIT_MAX_MS = 5000;
-var LIVE_WAIT_STEP_MS = 150;
+var LIVE_WAIT_STEP_MS = 50; // how often a held getLive checks for a new version (Phase 7: was 150)
 
 function getLive(since) {
   var cache = CacheService.getScriptCache();
@@ -1440,13 +1462,36 @@ function getLive(since) {
 
 // `live` = { requestId, setup, events, saved } from the Live Game page, or
 // null when the scorer discards a game (clears the TV).
-function pushLive(live) {
-  var cache = CacheService.getScriptCache();
-  if (!live) {
-    cache.removeAll([LIVE_CACHE_KEY, LIVE_VERSION_KEY]);
-    return { ok: true, cleared: true };
+//
+// baseVersion (Phase 7): the live version the phone last saw. If the slot has
+// moved on since (a watch tap, a watch save or rematch), nothing is written
+// and the current record comes back as { conflict: true, current } so the
+// phone can replay its own taps on top of it. `fresh` (a new game or a
+// discard) always wins. Phones from before Phase 7 send neither and keep the
+// old last-write-wins behavior.
+function pushLive(live, baseVersion, fresh) {
+  var checked = fresh || (baseVersion !== undefined && baseVersion !== null && baseVersion !== '');
+  var lock = checked ? liveLock() : null;
+  if (lock) lock.waitLock(10000);
+  try {
+    if (lock && !fresh) {
+      var current = readLiveRecord();
+      if (current && current.live && current.version !== String(baseVersion)) {
+        return { ok: false, conflict: true, current: current };
+      }
+    }
+    if (!live) {
+      CacheService.getScriptCache().removeAll([LIVE_CACHE_KEY, LIVE_VERSION_KEY]);
+      return { ok: true, cleared: true };
+    }
+    if (!live.setup || !Array.isArray(live.events)) throw new Error('Live update is missing the game setup or events');
+    return { ok: true, version: storeLive(live) };
+  } finally {
+    if (lock) lock.releaseLock();
   }
-  if (!live.setup || !Array.isArray(live.events)) throw new Error('Live update is missing the game setup or events');
+}
+
+function storeLive(live) {
   var now = new Date();
   var version = now.getTime() + '-' + Math.floor(Math.random() * 1e6);
   var payload = JSON.stringify({ live: live, updatedAt: now.toISOString(), version: version });
@@ -1454,6 +1499,282 @@ function pushLive(live) {
   var values = {};
   values[LIVE_CACHE_KEY] = payload;
   values[LIVE_VERSION_KEY] = version;
-  cache.putAll(values, LIVE_CACHE_SECONDS);
-  return { ok: true, version: version };
+  CacheService.getScriptCache().putAll(values, LIVE_CACHE_SECONDS);
+  return version;
+}
+
+function readLiveRecord() {
+  var raw = CacheService.getScriptCache().get(LIVE_CACHE_KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+// Live-slot writes that read first (tap, rematch, a phone push with
+// baseVersion) take this lock. It's the document lock when the script is
+// bound to the Sheet, so they never queue behind a slow logGame holding the
+// script lock.
+function liveLock() {
+  var lock = null;
+  try { lock = LockService.getDocumentLock(); } catch (err) { lock = null; }
+  return lock || LockService.getScriptLock();
+}
+
+// ---- Live rules engine (server copy of js/live-score.js replayLiveGame) ----
+// Same rules, same output fields the watch needs. tests/live-engine-parity
+// replays thousands of random games through both and compares them.
+
+function liveTeamOf(setup, side) {
+  return side === 'A' ? setup.sideA : setup.sideB;
+}
+
+function liveCourtsOf(setup, scores, servingSide) {
+  if (setup.format !== 'Doubles') {
+    var right = scores[servingSide] % 2 === 0;
+    return {
+      A: right ? { right: setup.sideA[0], left: null } : { right: null, left: setup.sideA[0] },
+      B: right ? { right: setup.sideB[0], left: null } : { right: null, left: setup.sideB[0] }
+    };
+  }
+  var courts = {};
+  ['A', 'B'].forEach(function (side) {
+    var team = liveTeamOf(setup, side);
+    var even = scores[side] % 2 === 0;
+    courts[side] = even ? { right: team[0], left: team[1] } : { right: team[1], left: team[0] };
+  });
+  return courts;
+}
+
+function liveGameIsOver(scores, target) {
+  var high = Math.max(scores.A, scores.B);
+  return high >= target && Math.abs(scores.A - scores.B) >= 2;
+}
+
+function liveReplay(setup, events) {
+  var doubles = setup.format === 'Doubles';
+  var target = Number(setup.target) || 11;
+  var scores = { A: 0, B: 0 };
+  var servingSide = setup.firstServingSide === 'B' ? 'B' : 'A';
+  var serverNumber = doubles ? 2 : null;
+  var server = liveTeamOf(setup, servingSide)[0];
+  var lastElapsed = 0;
+  var rallies = [];
+  for (var i = 0; i < events.length; i++) {
+    var ev = events[i];
+    if (liveGameIsOver(scores, target)) break;
+    var elapsedSec = Math.max(lastElapsed, Math.round(((Number(ev.at) || 0) - (Number(setup.startedAt) || 0)) / 1000));
+    lastElapsed = elapsedSec;
+    var rally = { servingSide: servingSide, server: server, serverNumber: serverNumber, result: ev.result === 'Point' ? 'Point' : 'Fault', elapsedSec: elapsedSec };
+    if (rally.result === 'Point') {
+      scores[servingSide] += 1;
+    } else if (doubles && serverNumber === 1) {
+      serverNumber = 2;
+      var team = liveTeamOf(setup, servingSide);
+      server = team[0] === server ? team[1] : team[0];
+    } else {
+      servingSide = servingSide === 'A' ? 'B' : 'A';
+      serverNumber = doubles ? 1 : null;
+      server = doubles ? liveCourtsOf(setup, scores, servingSide)[servingSide].right : liveTeamOf(setup, servingSide)[0];
+    }
+    rally.scoreA = scores.A;
+    rally.scoreB = scores.B;
+    rallies.push(rally);
+  }
+  var over = liveGameIsOver(scores, target);
+  var receivingSide = servingSide === 'A' ? 'B' : 'A';
+  var parts = [scores[servingSide], scores[receivingSide]];
+  if (doubles) parts.push(serverNumber);
+  return {
+    target: target,
+    doubles: doubles,
+    scores: scores,
+    servingSide: servingSide,
+    receivingSide: receivingSide,
+    server: server,
+    serverNumber: serverNumber,
+    rallies: rallies,
+    over: over,
+    winner: over ? (scores.A > scores.B ? 'A' : 'B') : null,
+    call: parts.join('-'),
+    gamePoint: !over && scores[servingSide] + 1 >= target && scores[servingSide] + 1 - scores[receivingSide] >= 2,
+    elapsedSec: lastElapsed
+  };
+}
+
+// ---- Watch scoring (Phase 7) ----
+// A watch (Apple Watch Shortcuts now, a native watch app later) scores the
+// game the phone started. The server's event list is the source of truth:
+// liveTap adds Point / Fault / Undo to it, liveSave saves a finished game to
+// the league, liveRematch starts the next game with sides swapped. Every
+// answer carries `text`, one short message a watch can show as is.
+
+var LIVE_TAPS = ['Point', 'Fault', 'Undo', 'Score'];
+
+function liveFirstName(name) {
+  return String(name || '').split(' ')[0];
+}
+
+function liveSideLabel(setup, side) {
+  var team = setup.teams && setup.teams[side];
+  if (team && team.name) return team.name;
+  return liveTeamOf(setup, side).map(liveFirstName).join(' & ');
+}
+
+function liveScoreLine(setup, state) {
+  return liveSideLabel(setup, 'A') + ' ' + state.scores.A + ' · ' + liveSideLabel(setup, 'B') + ' ' + state.scores.B;
+}
+
+function liveOverText(setup, state, saved) {
+  var w = state.winner;
+  var l = w === 'A' ? 'B' : 'A';
+  var line = liveSideLabel(setup, w) + ' win ' + state.scores[w] + '-' + state.scores[l];
+  return saved ? 'Saved · ' + line : 'Game over · ' + line + '\nRun Save to put it in the league.';
+}
+
+function liveTapText(kind, setup, before, after, saved) {
+  if (after.over) return liveOverText(setup, after, saved);
+  var serves = liveFirstName(after.server) + ' serves';
+  if (kind === 'Point') return (after.gamePoint ? 'Game point · ' : 'Point · ') + after.call + '\n' + serves;
+  if (kind === 'Fault') {
+    if (after.servingSide !== before.servingSide) return 'Side out · ' + after.call + '\n' + serves;
+    return '2nd server · ' + after.call + '\n' + serves;
+  }
+  if (kind === 'Undo') return 'Undone · ' + after.call + '\n' + serves;
+  return (after.gamePoint ? 'Game point · ' : '') + after.call + '\n' + serves + '\n' + liveScoreLine(setup, after);
+}
+
+function liveSummary(rec, state, text) {
+  var live = rec.live;
+  var setup = live.setup;
+  return {
+    ok: true,
+    text: text,
+    version: rec.version,
+    requestId: live.requestId,
+    format: setup.format,
+    sides: { A: liveSideLabel(setup, 'A'), B: liveSideLabel(setup, 'B') },
+    players: { A: setup.sideA, B: setup.sideB },
+    colors: setup.colors || null,
+    scores: state.scores,
+    call: state.call,
+    servingSide: state.servingSide,
+    server: state.server,
+    serverNumber: state.serverNumber,
+    gamePoint: state.gamePoint,
+    over: state.over,
+    winner: state.winner,
+    rallies: live.events.length,
+    saved: live.saved || null
+  };
+}
+
+function liveTap(tap, tapId) {
+  if (LIVE_TAPS.indexOf(tap) === -1) throw new Error('Tap must be Point, Fault, Undo, Score, Save or Rematch.');
+  var lock = liveLock();
+  lock.waitLock(10000);
+  try {
+    var rec = readLiveRecord();
+    if (!rec || !rec.live) throw new Error('No live game right now. Start one on the phone.');
+    var live = rec.live;
+    var before = liveReplay(live.setup, live.events);
+    var id = String(tapId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+    if (tap === 'Score' || (id && (live.tapIds || []).indexOf(id) !== -1)) {
+      return liveSummary(rec, before, before.over ? liveOverText(live.setup, before, live.saved) : liveTapText('Score', live.setup, before, before));
+    }
+    if (live.saved) throw new Error('This game is already saved. Run Rematch or start the next one on the phone.');
+    if (tap === 'Undo') {
+      if (!live.events.length) throw new Error('Nothing to undo yet.');
+      live.events.pop();
+    } else {
+      if (before.over) return liveSummary(rec, before, liveOverText(live.setup, before, null));
+      live.events.push({ result: tap, at: Date.now(), by: 'watch' });
+    }
+    if (id) live.tapIds = (live.tapIds || []).concat([id]).slice(-20);
+    var after = liveReplay(live.setup, live.events);
+    rec = { live: live, version: storeLive(live) };
+    return liveSummary(rec, after, liveTapText(tap, live.setup, before, after, null));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Runs inside doPost's script lock (it writes the Games sheet). Uses the
+// same requestId guard as logGame, so a phone that also taps Save for this
+// game gets the same saved game back instead of a second copy.
+function liveSave() {
+  var rec = readLiveRecord();
+  if (!rec || !rec.live) throw new Error('No live game to save.');
+  var live = rec.live;
+  var setup = live.setup;
+  var state = liveReplay(setup, live.events);
+  if (live.saved) return liveSummary(rec, state, liveOverText(setup, state, live.saved));
+  if (!state.over) throw new Error('The game isn\'t over yet (' + state.call + ').');
+  if (setup.bracket) throw new Error('Bracket games save from the phone, so the bracket updates too.');
+  var requestId = String(live.requestId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+  var cache = CacheService.getScriptCache();
+  var key = requestId ? 'logGame:' + requestId : '';
+  var cached = key ? cache.get(key) : null;
+  var result;
+  if (cached) {
+    result = JSON.parse(cached);
+  } else {
+    var rallies = state.rallies.map(function (r) {
+      return { servingSide: r.servingSide, server: r.server, serverNumber: r.serverNumber, result: r.result, scoreA: r.scoreA, scoreB: r.scoreB, elapsedSec: r.elapsedSec };
+    });
+    result = logGame(new Date(Number(setup.startedAt) || Date.now()).toISOString(), setup.format, setup.sideA, setup.sideB, state.scores.A, state.scores.B, rallies);
+    if (key) cache.put(key, JSON.stringify(result), 600);
+  }
+  var saved = { gameId: result.game.GameId, deltaA: result.game.EloDeltaA, deltaB: result.game.EloDeltaB, by: 'watch' };
+  var lock = liveLock();
+  lock.waitLock(10000);
+  try {
+    var now = readLiveRecord();
+    if (now && now.live && now.live.requestId === live.requestId) {
+      now.live.saved = saved;
+      rec = { live: now.live, version: storeLive(now.live) };
+    } else {
+      live.saved = saved;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return liveSummary(rec, state, liveOverText(setup, state, saved));
+}
+
+// The next game with the same players, sides swapped (colors and team names
+// go with the people). The side that lost serves first.
+function liveRematch() {
+  var lock = liveLock();
+  lock.waitLock(10000);
+  try {
+    var rec = readLiveRecord();
+    if (!rec || !rec.live) throw new Error('No game to rematch. Start one on the phone.');
+    var prev = rec.live;
+    var prevState = liveReplay(prev.setup, prev.events);
+    if (!prev.saved) throw new Error(prevState.over ? 'Save this game first (run Save).' : 'This game is still going (' + prevState.call + ').');
+    var s = prev.setup;
+    var setup = {
+      format: s.format,
+      sideA: s.sideB.slice(),
+      sideB: s.sideA.slice(),
+      firstServingSide: prevState.winner === 'A' ? 'A' : 'B', // old B lost -> it's new A; old A lost -> new B
+      target: s.target,
+      from: 'watch',
+      startedAt: Date.now()
+    };
+    if (s.colors) setup.colors = { A: s.colors.B, B: s.colors.A };
+    if (s.teams) setup.teams = { A: s.teams.B || null, B: s.teams.A || null };
+    try {
+      var elo = {};
+      playersSheetToObjects().forEach(function (p) { elo[p.Name] = Number(p.Elo) || 1000; });
+      var avg = function (names) { return names.reduce(function (t, n) { return t + (elo[n] || 1000); }, 0) / names.length; };
+      setup.oddsA = predictedWinProbability(avg(setup.sideA), avg(setup.sideB));
+    } catch (err) {
+      setup.oddsA = null;
+    }
+    var live = { requestId: Utilities.getUuid(), setup: setup, events: [], saved: null };
+    var next = { live: live, version: storeLive(live) };
+    var state = liveReplay(setup, []);
+    return liveSummary(next, state, 'Rematch · ' + liveSideLabel(setup, 'A') + ' vs ' + liveSideLabel(setup, 'B') + '\n' + liveFirstName(state.server) + ' serves first · ' + state.call);
+  } finally {
+    lock.releaseLock();
+  }
 }
