@@ -1,0 +1,69 @@
+# Pickleballers Apple Watch app (Phase 8).
+# Generate the Xcode project with XcodeGen:  brew install xcodegen && xcodegen
+# (run inside this watch/ folder), then open Pickleballers.xcodeproj.
+name: Pickleballers
+options:
+  bundleIdPrefix: com.njohnsen.pickleballers
+  deploymentTarget:
+    watchOS: "10.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Set your team in Xcode (Signing & Capabilities) or here.
+    DEVELOPMENT_TEAM: ""
+packages:
+  LiveCore:
+    path: LiveCore
+targets:
+  Pickleballers:
+    type: application
+    platform: watchOS
+    sources:
+      - path: App
+    dependencies:
+      - package: LiveCore
+      - target: PickleballersWidget
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Pickleballers
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKWatchOnly: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.njohnsen.pickleballers.watchapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "4"
+  PickleballersWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: Widget
+    dependencies:
+      - package: LiveCore
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Pickleballers Score
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.njohnsen.pickleballers.watchapp.score
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+schemes:
+  Pickleballers:
+    build:
+      targets:
+        Pickleballers: all
+        PickleballersWidget: all
