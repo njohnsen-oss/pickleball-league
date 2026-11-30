@@ -1,0 +1,81 @@
+# Deploys Code.gs from this repo to Apps Script: always TEST first, then live
+# if you pick it. Runs only when you start it (Actions > Code.gs > Run workflow).
+# The web app URLs stay the same; only the version behind them changes.
+#
+# One-time setup (you do this; the sign-in file never goes in chat or the repo):
+# RUNBOOK.txt, "Deploy Code.gs from GitHub".
+name: Code.gs
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deploy to'
+        type: choice
+        options: [test, live]
+        default: test
+      rollback:
+        description: 'Roll back instead: that project''s version number to go back to (empty = deploy the repo''s Code.gs)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-gs
+  cancel-in-progress: false
+
+env:
+  # Not secrets: these only name the projects. Access still needs your sign-in.
+  TEST_SCRIPT: 1TjoBfwCm8-m1n6RqDjx9927xo3QokQ2bGopctfmkQ-nfz2XebbZPtsHe
+  TEST_DEPLOYMENT: AKfycbxl8QJBMHZJ82ypY3hflwcO2bkLTPS5GUhkAeTDyggZGIQpwWiSm7MJcvxDt2XK0jHr
+  LIVE_SCRIPT: 1hM-QYhiELY7XwGWD0yMwV_cJuApIoJIg7rkHcm-w99TSAL3CeWl3zj-7
+  LIVE_DEPLOYMENT: AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA
+
+jobs:
+  checks:
+    if: ${{ inputs.rollback == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Backend and engine tests
+        working-directory: tests
+        run: node run-all.js unit/
+
+  test:
+    needs: checks
+    # A rollback skips the checks and only touches the target you picked.
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || (inputs.rollback != '' && inputs.target == 'test')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Deploy to TEST
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          ROLLBACK: ${{ inputs.rollback }}
+        run: node .github/scripts/deploy-code-gs.js --label TEST --script "$TEST_SCRIPT" --deployment "$TEST_DEPLOYMENT" ${ROLLBACK:+--rollback "$ROLLBACK"}
+
+  live:
+    needs: test
+    if: ${{ !cancelled() && inputs.target == 'live' && (needs.test.result == 'success' || inputs.rollback != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Deploy to live
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          ROLLBACK: ${{ inputs.rollback }}
+        run: node .github/scripts/deploy-code-gs.js --label LIVE --script "$LIVE_SCRIPT" --deployment "$LIVE_DEPLOYMENT" ${ROLLBACK:+--rollback "$ROLLBACK"}
