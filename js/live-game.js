@@ -10,6 +10,13 @@
 // All scoring rules live in js/live-score.js and the shared drawing helpers in
 // js/live-render.js. This file stores the event list, replays it, draws the
 // result, and broadcasts it to the TV view (live-view.html).
+//
+// Watch scoring (Phase 7): a watch can add Point / Fault / Undo, save the game
+// or start a rematch on the backend (liveTap / liveSave / liveRematch), so the
+// backend's live record is the shared truth. This phone follows it (followLive)
+// and sends its own taps with the version it last saw; if the record moved on,
+// pushLive answers conflict and the phone replays its unsent taps on top of
+// the backend's list (adoptServerLive). Nothing is ever overwritten silently.
 
 const LIVE_STORAGE_KEY = 'pickleballLiveGame';
 const TAP_GUARD_MS = 350; // taps closer together than this are a double-tap
@@ -18,7 +25,7 @@ let roster = [];
 let draft = { format: 'Doubles', slots: { a1: '', a2: '', b1: '', b2: '' }, firstServingSide: 'A', target: LIVE_DEFAULT_TARGET,
   // Team colors (js/team-colors.js); each phone remembers the last pair used.
   colors: typeof loadLastTeamColors === 'function' ? loadLastTeamColors() : { A: '#C8FF2E', B: '#2EE6FF' } };
-let game = null; // { setup, events, requestId, saved: null | { gameId, deltaA, deltaB } }
+let game = null; // { setup, events, requestId, saved: null | { gameId, deltaA, deltaB }, syncVersion, pendingOps }
 let lastTapAt = 0;
 // After Start, Point/Fault wait for the TV's 1.2s start animation: the TV gets
 // the new game about one round trip after the broadcast lands, so the hold
@@ -513,8 +520,11 @@ function startGame() {
     events: [],
     requestId: newRequestId(),
     saved: null,
+    syncVersion: null, // the backend live version this phone last matched
+    pendingOps: [], // taps/undos not yet accepted by the backend, oldest first
   };
   storeGame();
+  broadcast.freshNext = true; // a new game replaces whatever the TV showed
   const now = Date.now();
   startHold = { startedAt: now, until: now + (broadcastEnabled() ? START_HOLD_MAX_MS : START_HOLD_MS), waitingForPush: broadcastEnabled() };
   render();
@@ -542,6 +552,7 @@ function tickStartHold() {
 function undo() {
   if (!game || game.saved || !game.events.length) return;
   game.events.pop();
+  queueOp({ op: 'undo' });
   storeGame();
   render();
   broadcastGame();
@@ -563,7 +574,9 @@ function tap(result) {
   if (!game || game.saved) return;
   const before = replayLiveGame(game.setup, game.events);
   if (before.over) return;
-  game.events.push({ result, at: now });
+  const id = newRequestId().slice(0, 12);
+  game.events.push({ result, at: now, id });
+  queueOp({ op: 'tap', result, at: now, id });
   storeGame();
   broadcastGame();
   try { if (navigator.vibrate) navigator.vibrate(result === 'Point' ? 12 : [8, 40, 8]); } catch (err) { /* no haptics */ }
@@ -690,9 +703,11 @@ function renderFinal(state) {
   }
   if (saved) {
     const fmt = (d) => `<span class="${d >= 0 ? 'delta-pos' : 'delta-neg'}">${d >= 0 ? '+' : ''}${d}</span>`;
+    const byWatch = game.saved.by === 'watch' ? ' from the watch' : '';
+    const impact = typeof game.saved.deltaA === 'number' ? ` Immediate model impact: Side A ${fmt(game.saved.deltaA)}, Side B ${fmt(game.saved.deltaB)}.` : '';
     let msg = game.saved.bracketOnly
       ? 'Saved to the bracket. Ratings are off for this bracket, so the league doesn’t count it.'
-      : `Saved as ${escapeHtml(game.saved.gameId)}. Immediate model impact: Side A ${fmt(game.saved.deltaA)}, Side B ${fmt(game.saved.deltaB)}.`;
+      : `Saved as ${escapeHtml(game.saved.gameId)}${byWatch}.${impact}`;
     if (setup.bracket && game.saved.bracket && !game.saved.bracketOnly) msg += ' Bracket updated.';
     if (game.saved.bracketError) {
       showStatus('live-save-status', 'error', `${msg} But the bracket didn’t update: ${escapeHtml(game.saved.bracketError)} <button type="button" class="small" id="live-bk-retry">Try again</button>`, true);
@@ -829,7 +844,72 @@ function backToSetup(keepLineup, swapSides) {
 // just retry in the background.
 
 const LIVE_BROADCAST_KEY = 'pickleballLiveBroadcast'; // 'off' turns it off on this phone
-const broadcast = { inFlight: false, pending: false, status: 'idle', okAt: 0, ms: 0, error: '', failures: 0, retryTimer: null };
+const broadcast = { inFlight: false, pending: false, freshNext: false, status: 'idle', okAt: 0, ms: 0, error: '', failures: 0, retryTimer: null };
+
+function queueOp(op) {
+  if (!game) return;
+  if (!Array.isArray(game.pendingOps)) game.pendingOps = [];
+  game.pendingOps.push(op);
+}
+
+// The backend's live record moved on (a watch tap, save or rematch). Take its
+// event list and replay this phone's unsent taps on top. Returns what changed
+// so the caller can say so: { changed, watchTaps, rematch, savedByWatch }.
+function adoptServerLive(current) {
+  const srv = current && current.live;
+  const out = { changed: false, watchTaps: [], rematch: false, savedByWatch: false };
+  if (!srv) {
+    // Cleared somewhere else: keep this game; the next push puts it back.
+    if (game) game.syncVersion = null;
+    return out;
+  }
+  if (!game || srv.requestId !== game.requestId) {
+    if (game && !game.saved && game.events.length) {
+      // Another game went live while this one is still going: this phone keeps
+      // its game and its next push takes the TV back (the old behavior).
+      broadcast.freshNext = true;
+      return out;
+    }
+    game = {
+      setup: srv.setup,
+      events: (srv.events || []).slice(),
+      requestId: srv.requestId,
+      saved: srv.saved ? { ...srv.saved } : null,
+      syncVersion: current.version,
+      pendingOps: [],
+    };
+    storeGame();
+    return { ...out, changed: true, rematch: srv.setup && srv.setup.from === 'watch' };
+  }
+  const events = (srv.events || []).slice();
+  const seen = new Set(events.map((e) => e.id).filter(Boolean));
+  (game.pendingOps || []).forEach((op) => {
+    if (op.op === 'undo') events.pop();
+    else if (!op.id || !seen.has(op.id)) events.push({ result: op.result, at: op.at, id: op.id });
+  });
+  const known = new Set(game.events.map((e) => e.at + ':' + e.result));
+  out.watchTaps = events.filter((e) => e.by === 'watch' && !known.has(e.at + ':' + e.result)).map((e) => e.result);
+  out.changed = JSON.stringify(events) !== JSON.stringify(game.events) || Boolean(srv.saved) !== Boolean(game.saved);
+  game.events = events;
+  if (srv.saved && !game.saved) {
+    game.saved = { ...srv.saved };
+    out.savedByWatch = srv.saved.by === 'watch';
+  }
+  game.syncVersion = current.version;
+  storeGame();
+  return out;
+}
+
+function announceRemote(res) {
+  if (!res.changed) return;
+  render();
+  if (res.rematch) showToast('⌚ Rematch started from the watch', null);
+  else if (res.savedByWatch) showToast('⌚ Saved from the watch', null);
+  else if (res.watchTaps.length) {
+    const s = replayLiveGame(game.setup, game.events);
+    showToast(`⌚ ${res.watchTaps[res.watchTaps.length - 1]} · ${s.call}`, s.servingSide);
+  }
+}
 
 function broadcastEnabled() {
   try { return localStorage.getItem(LIVE_BROADCAST_KEY) !== 'off'; } catch (err) { return true; }
@@ -862,8 +942,24 @@ async function broadcastGame() {
   broadcast.pending = false;
   setBroadcastStatus('sending');
   const started = performance.now();
+  const sentFor = game ? game.requestId : null;
+  const sentOps = game && Array.isArray(game.pendingOps) ? game.pendingOps.length : 0;
+  const body = { passcode, live: liveSnapshot() };
+  if (!game || broadcast.freshNext) body.fresh = true;
+  else if (game.syncVersion) body.baseVersion = game.syncVersion;
+  broadcast.freshNext = false;
   try {
-    await apiPost('pushLive', { passcode, live: liveSnapshot() });
+    const res = await apiPost('pushLive', body);
+    if (res && res.conflict) {
+      // The backend has newer taps (a watch): replay ours on top, then send again.
+      const adopted = adoptServerLive(res.current);
+      announceRemote(adopted);
+      if (game && (game.pendingOps || []).length) broadcast.pending = true;
+    } else if (game && game.requestId === sentFor && res && res.version) {
+      game.syncVersion = res.version;
+      if (Array.isArray(game.pendingOps)) game.pendingOps.splice(0, sentOps);
+      storeGame();
+    }
     broadcast.ms = Math.round(performance.now() - started);
     broadcast.okAt = Date.now();
     broadcast.failures = 0;
@@ -884,6 +980,42 @@ async function broadcastGame() {
   } finally {
     broadcast.inFlight = false;
     if (broadcast.pending) broadcastGame();
+  }
+}
+
+// Follow the backend's live record while a game is on this phone, so watch
+// taps, saves and rematches show up here within about a second. Long-polls
+// getLive like the TV; pauses while hidden or while this phone is sending.
+const follow = { running: false, timer: null, failures: 0 };
+
+function scheduleFollow(delay) {
+  clearTimeout(follow.timer);
+  follow.timer = setTimeout(followLive, delay);
+}
+
+async function followLive() {
+  let passcode = '';
+  try { passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || ''; } catch (err) { passcode = ''; }
+  if (!game || !passcode || !broadcastEnabled() || document.visibilityState === 'hidden') { scheduleFollow(2000); return; }
+  if (follow.running) return;
+  follow.running = true;
+  const since = game.syncVersion || '';
+  let delay = 40;
+  const started = Date.now();
+  try {
+    const data = await apiGet('getLive', since ? { since } : null);
+    follow.failures = 0;
+    // A backend that answers straight away (no long poll) gets a gentler pace.
+    if (since && data && data.version === since && Date.now() - started < 1500) delay = 1500;
+    const busy = broadcast.inFlight || broadcast.pending || (game && (game.pendingOps || []).length);
+    if (game && data && data.version && data.version !== game.syncVersion && !busy) announceRemote(adoptServerLive(data));
+    if (!since || (data && data.version === 'none')) delay = 1500;
+  } catch (err) {
+    follow.failures += 1;
+    delay = Math.min(15000, 1000 * 2 ** Math.min(follow.failures, 4));
+  } finally {
+    follow.running = false;
+    scheduleFollow(delay);
   }
 }
 
@@ -1098,6 +1230,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !game) return;
   if (!game.saved && !replayLiveGame(game.setup, game.events).over) requestWakeLock();
   if (broadcast.status === 'error' || broadcast.status === 'idle') broadcastGame(); // catch the TV up after the phone slept
+  scheduleFollow(0); // and pick up anything a watch did meanwhile
 });
 
 /* Matchmaking opens this page with the lineup in the link
@@ -1137,3 +1270,4 @@ if (livePrefill && !game) {
 }
 loadRoster();
 if (game) broadcastGame(); // a resumed game: bring the TV up to date
+scheduleFollow(game ? 300 : 2000);
