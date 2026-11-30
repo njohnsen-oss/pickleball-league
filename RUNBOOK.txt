@@ -20,6 +20,8 @@ TEST        A copy of the sheet with its own Apps Script project and web app
             URL. Use it to try backend changes before the real league.
 Watch app   watch/ (see watch/README.txt). Not shipped anywhere yet.
 Tests       tests/ (see tests/README.txt).
+Plan        NEXT-STEPS.txt: what's left, and the handoff for a new Claude
+            session (Claude Code also reads CLAUDE.md automatically).
 
 
 2. SHIP A SITE CHANGE

@@ -4,3 +4,4 @@
 .DS_Store
 tests/node_modules/
 tests/*.png
+!CLAUDE.md

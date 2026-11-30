@@ -1,0 +1,320 @@
+NEXT STEPS: HANDOFF FOR NOAH'S PERSONAL CLAUDE
+===============================================
+Written 2026-11-30 at the end of Phase 9a, so work can continue from a fresh
+Claude session (for example Claude Code on Noah's own computer) with no gaps.
+If you are that Claude: read this whole file, then RUNBOOK.txt, before doing
+anything. Then tell Noah in 3 lines where things stand and ask which step to
+start. Do not start building before he picks.
+
+Contents
+  A. Where things stand right now
+  B. Noah's house rules (follow every one, every time)
+  C. How to work on this repo (clone, test, preview, ship, undo)
+  D. How the app is built (map of the code)
+  E. Gotchas already learned the hard way
+  F. The plan: steps left, in order
+  G. Ideas Noah has mentioned but not started (ask before touching)
+
+
+A. WHERE THINGS STAND RIGHT NOW
+-------------------------------
+Repo        github.com/njohnsen-oss/pickleball-league (public), branch main.
+            Last commit of the handoff session: "Phase 9a: deploy Code.gs from
+            GitHub" (592671f), plus this file.
+Site        https://njohnsen-oss.github.io/pickleball-league/
+            Published by GitHub Actions ("Site" workflow) only after all tests
+            pass. Pages source = GitHub Actions (switched 2026-11-30).
+Backend     Code.gs (Apps Script web app, bound to the "Pickleball Database"
+            Google Sheet, owned by Noah's FreightWise Google account).
+            Live deployment is on version 32; TEST deployment on version 7.
+            Both run exactly the Code.gs that is in the repo today.
+Live URL    https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec
+TEST URL    https://script.google.com/macros/s/AKfycbxl8QJBMHZJ82ypY3hflwcO2bkLTPS5GUhkAeTDyggZGIQpwWiSm7MJcvxDt2XK0jHr/exec
+            (Script and deployment IDs for both are in .github/workflows/code-gs.yml.)
+Site on TEST data: open the site with ?api=<TEST URL, URL-encoded>. A strip on
+            every page says it isn't the live league; "Use the live league" undoes it.
+Service worker cache name: pickleball-static-v25-watch-1 (service-worker.js).
+Tests       33 tests (14 unit, 19 page; see tests/README.txt), about 5 min.
+            Green on GitHub for the last push.
+Watch app   watch/ (SwiftUI, watchOS 10+). Its GitHub build ("Watch app"
+            workflow) has never completed: the first run was cancelled because
+            GitHub had no Mac runner free. Noah said he'll rerun it himself.
+Waiting on Noah
+  1. One-time secret for deploying Code.gs from GitHub:
+     SETUP-CODE-GS-DEPLOY.txt. You may walk him through it on his computer,
+     but he does every sign-in, and the key file is only ever piped into
+     `gh secret set`. Never read, print or paste it.
+  2. Rerun the watch build (Actions > Watch app > Run workflow) when he wants.
+
+Score history: an honest multi-reviewer "roast" of the whole project scored it
+5.4/10 (verdict REVISE). The agreed plan to reach about 8.4 is Phases 9a-9d
+(section F). 9a, the safety net, is done.
+
+
+B. NOAH'S HOUSE RULES
+---------------------
+ 1. Preview before anything reaches main. Use a branch + pull request: the PR
+    runs every test, and Noah merging it is his OK. Show him screenshots or a
+    TEST-data link for anything he'll see.
+ 2. Read-only unless he says to edit or build.
+ 3. Passcodes: never type, enter, store or guess them. Noah sets
+    ADMIN_PASSCODE and SCORER_PASSCODE himself (Apps Script > Project
+    Settings > Script Properties). He unlocks Admin on devices himself.
+    Tests use the fake passcodes in tests/helpers/fake-backend.js.
+ 4. Secrets and keys (GitHub secrets, Apple keys, the clasp file): Noah creates
+    them himself. Never ask him to paste one into chat; never print one.
+ 5. Before ANY change to data in the Sheet: tell Noah first, then make a
+    backup copy (Drive > Make a copy, "Pickleball Database backup YYYY-MM-DD").
+ 6. Free tiers only. He doesn't want to pay for anything yet.
+ 7. Don't copy branded designs (other apps, venues, logos). Inspired-by is fine.
+ 8. Fast, short answers. He's often on his phone: numbered steps, no walls of text.
+ 9. Each phase is its own set of commits; every commit title starts "Phase N:".
+    Small commits, one topic each.
+10. Ask before deleting old stylesheets, images or fonts: show the exact list
+    of what would go, then wait (his "theme rule 7").
+11. He decides when to rerun the watch build; don't trigger it unasked.
+12. Docs in this repo are .txt files (.gitignore drops *.md, except CLAUDE.md).
+13. Test data never uses real player names, and tests never call the live
+    backend (tests/helpers/browser.js blocks it and fails the test).
+14. Ship the live backend only when Noah says so. TEST first, always.
+
+
+C. HOW TO WORK ON THIS REPO
+---------------------------
+Setup (Node 22 and GitHub CLI signed in as Noah):
+  gh repo clone njohnsen-oss/pickleball-league
+  cd pickleball-league/tests && npm ci && npx playwright install chromium
+
+Every change:
+  1. git switch -c phase-9b-throttle        (one branch per chunk of work)
+  2. Make the change. Add or update tests for it (tests/unit or tests/pages).
+  3. cd tests && npm test                    (all must pass; ~5 min)
+     node run-all.js <word>                  (just the tests matching <word>)
+     SHOTS=1 node pages/<name>.test.js       (saves screenshots for previews)
+  4. If service-worker.js caches a file you changed, bump STATIC_CACHE.
+  5. git commit -m "Phase 9b: <what changed>"
+  6. git push -u origin HEAD && gh pr create --fill
+  7. Show Noah: what changed in 3 lines, screenshots, and the PR link.
+  8. Noah merges. GitHub tests again and publishes the site (~5 min).
+
+Backend (Code.gs) changes, after the PR is merged:
+  1. gh workflow run code-gs.yml -f target=test    (needs the CLASPRC_JSON secret)
+  2. Check it on TEST (site with ?api=<TEST URL>).
+  3. Only when Noah says go: gh workflow run code-gs.yml -f target=live
+     (live always redeploys TEST first).
+  Without the secret: give Noah the manual steps in RUNBOOK.txt part 4.
+  Keep backend changes backward compatible: phones may still be running the
+  old page for a while. Ship the backend before a site change that needs it.
+
+Undo: RUNBOOK.txt parts 3 (site) and 5 (backend).
+
+Your access, honestly: you can reach GitHub through Noah's gh login. The Sheet
+and Apps Script belong to his FreightWise Google account, which a personal
+Claude can't open. Change the backend only through the Code.gs workflow, and
+anything in the Sheet or Apps Script UI by giving Noah click-by-click steps.
+
+
+D. HOW THE APP IS BUILT
+-----------------------
+Site: static HTML + vanilla JS (globals, no build step, no framework).
+  Pages  index (leaderboard), log-game, live-game (phone scorer), live-view
+         (TV / spectator), history, players, player (profile), matchup,
+         matchmaking, teams, brackets, settings.
+  js/config.js    API URL (built-in live URL, ?api= override remembered in
+                  localStorage "pickleballApiUrl"), the "not the live league" strip.
+  js/api.js       GET/POST to the backend, with a local cache.
+  js/admin.js     Unlock: passcode kept on the device in localStorage
+                  ("pickleballAdminPasscode", role in "pickleballAdminRole").
+  js/live-score.js   THE scoring engine (rally scoring, 0-0-2 start, side outs,
+                     win by 2, game point). Also loads in Node for tests.
+  js/live-game.js    phone scorer: setup, taps, undo, save, rematch, TV link,
+                     live sync with the backend (push + follow, see below).
+  js/live-view.js    TV: waiting screen, live board, final, standby, brackets.
+  js/live-render.js, js/team-colors.js   shared drawing and team colors.
+  js/rankings.js, dupr-style.js, leaderboard.js, player.js   ratings views
+                     (League rating, DUPR-style estimate with an optional
+                     anchor to a real DUPR, Win %, point differential).
+  js/matchmaker.js, matchmaking.js   check-in and balanced rounds.
+  js/teams-model.js, teams.js        set teams (regular pairs) + team board.
+  js/bracket-engine.js, brackets.js, bracket-sync.js   single elimination
+                     and round robin, can count toward ratings or not.
+  css/style.css (base), css/night.css (dark/TV), css/arena.css (bridge to
+  the theme). theme/ is the "Chrome Arena" theme pack (Phase 6): tokens,
+  pickleballers-theme.css, fonts (Inter, Graduate), logos, textures.
+  service-worker.js: network first, offline fallback (cache name above).
+
+Backend: Code.gs (~1800 lines). doGet = reads, doPost = writes.
+  Reads   getLeaderboard getGames getPlayers getPlayerStats getGameRallies
+          getCalibrationRecommendations getLeagueName getLogGameData
+          getTeams getBrackets getBracket getSetupStatus getLive(since)
+  Writes  logGame editGame deleteGame addPlayer archivePlayer unarchivePlayer
+          addTeam updateTeam removeTeam createBracket updateBracket
+          removeBracket setDuprAnchor setLeagueName setupSheet
+          recomputeRatings verifyAdmin pushLive liveTap liveSave liveRematch
+  Roles   passcodeRole(): ADMIN_PASSCODE can do everything; SCORER_PASSCODE
+          can only record results (log/live/watch/bracket scores).
+  Script Properties: ADMIN_PASSCODE, SCORER_PASSCODE, LEAGUE_NAME, DUPR_ANCHOR.
+  Sheet tabs and columns (checkHeaders() rejects a tab whose headers differ,
+  so never add/rename columns without a migration plan):
+    Players  PlayerId Name Elo GamesPlayed Wins Losses Archived
+    Games    GameId Date Format SideA_Player1 SideA_Player2 SideB_Player1
+             SideB_Player2 ScoreA ScoreB Winner EloDeltaA EloDeltaB
+             EloDeltaA1 EloDeltaA2 EloDeltaB1 EloDeltaB2
+    Rallies  GameId Seq ElapsedSec ServingSide Server ServerNumber Result ScoreA ScoreB
+    Teams    TeamId Player1 Player2 Name Color CreatedAt Archived
+    Brackets BracketId Name Status Version UpdatedAt Data (Data = JSON, max 45,000 chars)
+  Something outside this repo reads Players and Games every week (a Slack
+  power-rankings post on Noah's work account): don't rename those tabs/columns.
+
+Live game sync (Phase 7):
+  One live game at a time, held in Apps Script CacheService ("liveGame" +
+  "liveGameVersion", 6-hour expiry, ~90 KB max). The backend copy is the
+  truth. The phone pushes the whole game with the version it last saw
+  (pushLive baseVersion); if someone else moved it, it gets {conflict,current}
+  and replays its unsent taps on top. Phones and TVs follow with getLive?since=
+  long-polls (backend waits up to 5 s for a change). Watch/Shortcut taps go
+  straight to the backend (liveTap Point|Fault|Undo|Score|Save|Rematch, plus
+  liveSave and liveRematch); every reply has a `text` for the watch to show.
+  Watch tap to TV takes about 1.0-1.4 s.
+
+The scoring engine exists 3 times and must stay identical:
+  js/live-score.js (site) = Code.gs liveReplay (backend) = watch/LiveCore (Swift).
+  tests/unit/live-engine-parity.test.js checks JS vs Code.gs on 4,000 random games.
+  The Swift copy is checked on GitHub's Macs against
+  watch/LiveCore/Tests/LiveCoreTests/Fixtures/engine-vectors.json
+  (150 games with expected results, made with js/live-score.js).
+
+Watch app (Phase 8): watch/README.txt. XcodeGen project.yml, LiveCore Swift
+  package, WidgetKit complication. Bundle IDs com.njohnsen.pickleballers.watchapp
+  (.score for the widget). Workflows: watch-app.yml (build on Mac runner),
+  watch-testflight.yml (manual; needs Apple keys Noah adds as secrets, and a
+  paid Apple Developer account, so not free).
+
+Tests: tests/README.txt. Fake backend = the real Code.gs in a Node vm with
+  in-memory sheets; 95 real game scores with made-up names.
+
+
+E. GOTCHAS ALREADY LEARNED
+--------------------------
+- Apps Script deploy: edit the EXISTING deployment and pick "New version".
+  "New deployment" makes a new URL the site doesn't know.
+- CacheService values cap at 100 KB; the live record is kept under 90 KB.
+- Live lock: getDocumentLock(), falling back to getScriptLock().
+- Reading Script Properties: one getProperties() call, not several
+  getProperty() calls (it was a big part of the watch-to-TV delay).
+- CSS: url() inside a custom property resolves against the stylesheet that
+  USES it, so theme textures are referenced as ../theme/textures/... from css/.
+- The theme's .pb-ball class clashed with the app's; the app's SVG classes
+  are ball-svg / ball-holes and the variable is --ball-img.
+- GitHub Actions: use node24 action versions (checkout@v6, setup-node@v6,
+  configure-pages@v6, upload-pages-artifact@v5, deploy-pages@v5). The watch
+  workflows still use checkout@v4 / upload-artifact@v4 (work, but warn).
+- Page tests need port 8765; run-all.js starts its own server or reuses one.
+- A page test that loads the app BEFORE pointing it at the fake backend will
+  hit the live league: set localStorage first (see the manifest.json trick in
+  tests/pages/tv-sync.test.js) or use routeFakeBackend().
+- Provisional players (few games) never appear on the leaderboard podium.
+- The repo is public: no secrets, passcodes, personal emails or sheet IDs in it.
+
+
+F. THE PLAN: STEPS LEFT, IN ORDER
+---------------------------------
+Each step: goal, approach, how to prove it works. Ask Noah before starting
+each phase; build in small PRs.
+
+F0. Finish 9a (Noah)
+  - Add the CLASPRC_JSON secret: SETUP-CODE-GS-DEPLOY.txt. Then run
+    Code.gs with target=test. Expected: "Code.gs already matches the repo".
+  - Rerun the watch build when he chooses.
+  - Optional cleanup PR: bump watch workflows to checkout@v6 /
+    upload-artifact@v6; add tests/unit/engine-vectors.test.js that replays
+    engine-vectors.json through js/live-score.js, so a JS engine change that
+    would break the watch fails on Linux too.
+  - Optional: scrub the remaining real names (comments in Code.gs,
+    js/leaderboard.js, js/teams-model.js, css/night.css; watch Swift test and
+    widget sample; engine-vectors.json labels). Use made-up names that keep
+    the same initials and alphabetical order (the tests use Nate Jordan,
+    Jody Jarvis, Jamie Cole, Jamie Tate, Max Arden, Alex Ford, Tyler Eaton,
+    Sam Price, Logan Jett, Leah Hale, Jesse Hart).
+
+F1. Phase 9b: Lock the door (security)
+  a. Passcode throttle. Count wrong passcodes in CacheService. After 5 wrong
+     tries in 10 minutes, refuse every passcode for 1 minute with a clear
+     "Too many wrong tries, wait a minute" message. Settings (admin) shows a
+     warning: "N wrong passcode tries in the last hour". Note: one shared
+     counter means a stranger could lock scorers out for a minute at a time;
+     tell Noah that tradeoff.
+     Prove: unit test on the fake backend (5 wrong -> locked, right one also
+     refused while locked, works again after the minute: fake the clock).
+  b. Per-device keys instead of the raw passcode. Admin, on a device that is
+     already unlocked, taps "Add this device" (name + role). Backend makes a
+     random key, stores only its hash with name/role/created/lastUsed in a
+     DEVICE_KEYS Script Property (watch the 9 KB per-property limit), and
+     returns the key once. Phones/watch store the key, not the passcode.
+     Settings lists devices with "Revoke". The passcode keeps working (for
+     enrolling and as a fallback) so nothing breaks on rollout. The watch app
+     and Shortcuts need the same option. Prove: backend unit tests
+     (enroll, use, revoke, revoked key refused, hash not reversible) and a
+     page test for the Settings list.
+  c. Public vs restricted reads: Noah decides. Today anyone with the site
+     can read the league (names, games). Options: keep public; or require a
+     viewer key to read. Ask, don't build until he picks.
+
+F2. Phase 9c: Courts (scale)
+  a. One live slot per court. Cache keys become liveGame:<court> and
+     liveGameVersion:<court>; court 1 keeps today's keys so old phones still
+     work. ?court=N on live-game, live-view (TV) and every live action;
+     a court picker on the phone scorer; a court setting in the watch app
+     and an extra field in the Shortcut. Prove: page test with two phones
+     and two TVs on courts 1 and 2 that never cross; unit tests on the
+     backend keys; old (no court) calls still land on court 1.
+  b. Back up the live game outside CacheService (cache can drop it). The
+     phone already keeps the whole game in localStorage: if getLive comes
+     back empty while the phone has an unsaved game, the phone re-pushes it
+     (fresh). Optionally also write a compact copy to a "LiveBackup" sheet
+     tab at most every 30 s and at game over (tell Noah: that's a new tab).
+     Prove: test that empties the fake cache mid-game and checks the phone
+     restores it.
+  c. Measure logGame time on TEST (a game with many rallies). Only if it's
+     over ~5 s, find the slow part (likely the full ratings refit) and
+     optimize. Report the numbers to Noah either way.
+
+F3. Phase 9d: Polish (correctness and upkeep)
+  a. Rally IDs: give every event an id (phone taps already send one; watch
+     taps should too) and make Undo name the id it removes, so an Undo from
+     the phone can't remove the watch's newer rally (today undo = remove the
+     last event). The scoring rules don't change; the ids only ride along,
+     but every place that adds or removes events must handle them (phone,
+     liveTap, pushLive replay, watch app). Prove: a watch-sync style page
+     test where a phone Undo and a watch tap cross.
+  b. Block stale pages: pushLive without baseVersion/fresh comes only from
+     phones still running a pre-Phase-7 page and can overwrite watch taps.
+     Refuse it with "This page is out of date. Reload it." and make the
+     phone show that message. Prove: backend unit test + page test.
+  c. Clock skew: phone taps are stamped with the phone's clock, watch taps
+     with Google's. Have getLive/pushLive replies include serverNow so phones
+     keep an offset, and stamp phone events in server time. Prove: test with
+     a phone clock 90 s off; rally ElapsedSec stays in order.
+  d. Shortcuts help: Noah shares his Apple Watch Shortcut as an iCloud link
+     (he does this; you can't). Add a Settings help section with that link,
+     what each action does, and the request it sends (POST to the web app
+     URL: {"action":"liveTap","tap":"Point|Fault|Undo|Score|Save|Rematch",
+     "passcode": the scorer's own passcode, entered by them}).
+  e. Merge the 3 stylesheets (style.css, night.css, arena.css) into one
+     clear set on top of theme/. Before deleting ANY file, show Noah the
+     exact list (house rule 10). Prove: screenshots of every page before and
+     after (tests with SHOTS=1) look the same; all tests pass.
+
+After 9d: ask Noah to rerun a roast of the whole project to confirm the score.
+
+
+G. IDEAS NOAH HAS MENTIONED (not started; ask first)
+----------------------------------------------------
+- Faster TV link with Firebase (free Spark plan). He chose "speed-ups only"
+  for now; revisit only if he asks. Must stay free.
+- Shipping the watch app (TestFlight needs a paid Apple Developer account).
+- App Store / Google Play versions of the app.
+- Player photos in the initials circles.
+- Real DUPR: the anchor already exists (Settings); he's making his own DUPR
+  account. No DUPR club or player invites for now.
+- The league plays at Crush Yard; colors stay "close, not exact".
