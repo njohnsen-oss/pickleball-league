@@ -1,0 +1,11 @@
+{
+  "name": "pickleballers-tests",
+  "private": true,
+  "description": "Checks for the FreightWise Pickleballers site and backend. See README.txt.",
+  "scripts": {
+    "test": "node run-all.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
