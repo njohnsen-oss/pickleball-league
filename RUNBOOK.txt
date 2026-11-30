@@ -63,12 +63,40 @@ Always TEST first, then live.
    deployment ID as before.
 
 
+From GitHub instead (after the one-time setup in 4b):
+1. Actions > Code.gs > Run workflow.
+2. Deploy to: test. Run. It runs the backend tests, then deploys TEST.
+3. Try it on TEST (step 5 above). Then run it again with Deploy to: live.
+   Live always redeploys TEST first, so the two never drift apart.
+4. Green check = deployed, same URL, and the web app answered afterwards.
+
+
+4b. ONE-TIME SETUP: DEPLOY Code.gs FROM GITHUB
+----------------------------------------------
+You do this yourself (or with an AI assistant on your own computer). The
+sign-in file is a key to your Apps Script: it never goes in chat, a commit,
+or a screenshot. Full step-by-step: SETUP-CODE-GS-DEPLOY.txt. Short version:
+1. Turn on the Apps Script API: https://script.google.com/home/usersettings
+2. On a computer with Node.js:  npx @google/clasp@latest login
+   Sign in with the Google account that owns the league sheet.
+3. With GitHub CLI signed in (gh auth login), pipe the key file straight in:
+   gh secret set CLASPRC_JSON --repo njohnsen-oss/pickleball-league < ~/.clasprc.json
+   (Windows command is in the guide.)
+4. Run Actions > Code.gs with Deploy to: test to check it works.
+If it ever says "sign-in refused": repeat steps 2 and 3.
+To cut GitHub off: delete the CLASPRC_JSON secret, and remove "clasp" at
+https://myaccount.google.com/connections
+
+
 5. UNDO A BACKEND CHANGE
 ------------------------
 1. Live Apps Script project > Deploy > Manage deployments > pencil icon.
 2. Version > pick the previous number > Deploy.
 3. Takes effect within about a minute. No data is touched.
 4. Put the old Code.gs back in the repo too, so the two match.
+From GitHub: Actions > Code.gs > Run workflow > Deploy to: live, and type
+the version number to go back to in the rollback box. (TEST and live
+have different version numbers; the run log shows both.)
 
 
 6. PASSCODES

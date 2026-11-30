@@ -1,0 +1,118 @@
+SETUP: DEPLOY Code.gs FROM GITHUB (one time, about 10 minutes)
+================================================================
+Goal: add a GitHub secret named CLASPRC_JSON to njohnsen-oss/pickleball-league,
+so Actions > "Code.gs" can deploy the backend to TEST and live.
+
+Do it yourself, or open an AI assistant on your computer (for example Claude
+Code) and say:
+  "Follow SETUP-CODE-GS-DEPLOY.txt in github.com/njohnsen-oss/pickleball-league.
+   Stop and ask me at every sign-in."
+
+
+RULES (for Noah and for any assistant helping)
+----------------------------------------------
+- The file .clasprc.json is a sign-in key to Noah's Google account.
+- Never open, print, cat, type out, copy into chat, commit, or screenshot it.
+- It moves only by being piped straight into `gh secret set` (step 5).
+- Noah does every sign-in, "Allow" screen and one-time code himself.
+- Sign in to Google with the FreightWise account that owns the
+  "Pickleball Database" sheet.
+- Don't change any files in the repo. This setup only adds a secret.
+- Only ever run the test target from this guide (step 6). Live is Noah's call.
+
+
+0. WHAT YOU NEED
+----------------
+- Node.js 20 or newer. Check:  node -v      (get it at https://nodejs.org)
+- GitHub CLI.          Check:  gh --version (get it at https://cli.github.com)
+Commands below show Mac/Linux first, then Windows PowerShell.
+
+
+1. TURN ON THE APPS SCRIPT API (Noah, in the browser)
+-----------------------------------------------------
+Open https://script.google.com/home/usersettings
+Set "Google Apps Script API" to On.
+
+
+2. SIGN IN TO GOOGLE FOR CLASP (Noah approves in the browser)
+-------------------------------------------------------------
+  npx @google/clasp@latest login
+A browser opens. Pick the FreightWise account > Allow.
+The terminal then says you're logged in.
+If Google says the app is blocked by your admin: stop here. FreightWise's
+Google settings don't allow it; keep deploying by hand (RUNBOOK.txt part 4).
+
+Check the key file exists, without reading it:
+  Mac/Linux:   test -s ~/.clasprc.json && echo found
+  Windows:     Test-Path "$HOME\.clasprc.json"
+
+
+3. SIGN IN TO GITHUB CLI (Noah enters the code)
+-----------------------------------------------
+  gh auth login
+Choose: GitHub.com > HTTPS > Login with a web browser.
+Noah copies the one-time code from the terminal into the browser page.
+Check:
+  gh auth status
+
+
+4. CHECK REPO ACCESS
+--------------------
+  gh repo view njohnsen-oss/pickleball-league --json viewerPermission -q .viewerPermission
+Expect: ADMIN
+
+
+5. CREATE THE SECRET (piped, nothing is shown)
+----------------------------------------------
+  Mac/Linux:
+    gh secret set CLASPRC_JSON --repo njohnsen-oss/pickleball-league < ~/.clasprc.json
+  Windows:
+    Get-Content -Raw "$HOME\.clasprc.json" | gh secret set CLASPRC_JSON --repo njohnsen-oss/pickleball-league
+
+Check (shows names and dates only, never values):
+  gh secret list --repo njohnsen-oss/pickleball-league
+Expect: CLASPRC_JSON with today's date.
+
+
+6. TRY IT ON TEST ONLY
+----------------------
+  gh workflow run code-gs.yml --repo njohnsen-oss/pickleball-league -f target=test
+Wait about 10 seconds, then follow it until it ends:
+  Mac/Linux:
+    id=$(gh run list --workflow code-gs.yml --repo njohnsen-oss/pickleball-league --limit 1 --json databaseId -q '.[0].databaseId')
+    gh run watch "$id" --repo njohnsen-oss/pickleball-league --exit-status
+    gh run view "$id" --repo njohnsen-oss/pickleball-league --log | grep "TEST:"
+  Windows:
+    $id = gh run list --workflow code-gs.yml --repo njohnsen-oss/pickleball-league --limit 1 --json databaseId -q '.[0].databaseId'
+    gh run watch $id --repo njohnsen-oss/pickleball-league --exit-status
+    gh run view $id --repo njohnsen-oss/pickleball-league --log | Select-String "TEST:"
+Or on GitHub: Actions > Code.gs.
+
+Good result, in the "Deploy to TEST" step:
+  TEST: deployment is on version N
+  TEST: Code.gs already matches the repo ... Nothing to do.
+     (or: TEST: deployment moved from version N to N+1 (same URL))
+  TEST: web app answers ("...")
+The live league is not touched by this run.
+
+
+7. TIDY UP (optional)
+---------------------
+GitHub keeps its own copy now. To remove the copy on this computer:
+  Mac/Linux:   rm ~/.clasprc.json
+  Windows:     Remove-Item "$HOME\.clasprc.json"
+Don't run `clasp logout`: it can cancel the key GitHub now uses.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+"Turn on the Apps Script API"     Do step 1, wait a few minutes, rerun step 6.
+"Google sign-in refused"          The key expired or was removed. Redo 2 and 5.
+"...does not have permission"     Signed in with the wrong Google account.
+                                  Redo 2 with the account that owns the sheet,
+                                  then 5.
+"CLASPRC_JSON secret is missing"  Step 5 didn't save. Run it again.
+
+To switch it all off later:
+  gh secret delete CLASPRC_JSON --repo njohnsen-oss/pickleball-league
+and remove "clasp" at https://myaccount.google.com/connections
