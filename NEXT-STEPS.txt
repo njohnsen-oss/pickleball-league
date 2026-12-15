@@ -184,7 +184,11 @@ The scoring engine exists 3 times and must stay identical:
   watch/LiveCore/Tests/LiveCoreTests/Fixtures/engine-vectors.json
   (150 games with expected results, made with js/live-score.js).
 
-Watch app (Phase 8): watch/README.txt. XcodeGen project.yml, LiveCore Swift
+Watch app (Phase 8; App Store ready in Phase 14): watch/README.txt and
+  watch/APP-STORE.txt (sign-up day steps, listing, review notes). Practice
+  game = demo mode (LiveCore DemoGame). Site pages privacy.html and
+  support.html are the App Store's privacy policy and support URLs.
+  XcodeGen project.yml, LiveCore Swift
   package, WidgetKit complication. Bundle IDs com.njohnsen.pickleballers.watchapp
   (.score for the widget). Workflows: watch-app.yml (build on Mac runner),
   watch-testflight.yml (manual; needs Apple keys Noah adds as secrets, and a
