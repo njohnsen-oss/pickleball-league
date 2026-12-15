@@ -20,7 +20,9 @@ struct RootView: View {
                             store.endPractice()
                         } label: {
                             Image(systemName: "xmark")
+                                .foregroundStyle(Arena.text)
                         }
+                        .tint(Arena.surface2)
                         .accessibilityLabel("End practice game")
                     }
                 } else if store.hasPasscode {
@@ -29,7 +31,9 @@ struct RootView: View {
                             SettingsView(firstRun: false)
                         } label: {
                             Image(systemName: "gearshape")
+                                .foregroundStyle(Arena.text)
                         }
+                        .tint(Arena.surface2)
                         .accessibilityLabel("Settings")
                     }
                 }
