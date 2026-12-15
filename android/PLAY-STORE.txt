@@ -1,0 +1,111 @@
+PICKLEBALLERS FOR ANDROID: TESTING AND GOOGLE PLAY
+===================================================
+Phase 16, 2026-12-15. Everything free is done. Google Play costs $25 once,
+which Noah decides on (not bought yet).
+
+Where things stand
+  - Built on every change by GitHub (Actions > Android app): tests, a test
+    APK, and the Google Play bundle (.aab).
+  - Targets Android 16 (API 36), which Google Play has required since
+    2026-08-31. Works on Android 8 and later.
+  - Practice game, so anyone (and Google's reviewers) can try the scorer
+    without a passcode.
+  - Privacy policy and Help pages are on the site (links in part 4).
+
+
+1. TESTING WITH THE LEAGUE NOW (free)
+-------------------------------------
+Android phones can install the test APK directly (android/README.txt,
+"Try it on an Android phone"). That's allowed in the US through 2026. From
+2027 Google requires apps to come from a registered developer; its free
+"limited distribution" account covers up to 50 devices, which fits a league.
+
+
+2. SIGN-UP DAY FOR GOOGLE PLAY (Noah)
+------------------------------------
+1. play.google.com/console > sign up as a personal account. $25 once.
+   Google checks your ID; that can take a few days.
+2. Make the upload key on the Windows PC (once; keep it safe, you need it for
+   every update). It needs Java's keytool (Android Studio includes it):
+     keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   Pick a password when it asks. Back up upload.jks somewhere safe.
+3. GitHub > the repo > Settings > Secrets and variables > Actions, add:
+     ANDROID_KEYSTORE_BASE64   the key file as text. In PowerShell:
+                               [Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks")) | Set-Clipboard
+                               then paste.
+     ANDROID_KEYSTORE_PASSWORD the password you picked
+     ANDROID_KEY_ALIAS         upload
+     ANDROID_KEY_PASSWORD      the same password (unless you set a second one)
+   Never paste these into a chat.
+4. Actions > Android app > Run workflow. The pickleballers-play-bundle
+   download is now signed.
+5. Play Console > Create app: name "Pickleballers", app, free. Let Google
+   manage the app signing key (Play App Signing) when it asks.
+6. Fill in the listing (part 4), Data safety (part 5), content rating
+   (questionnaire: no violence, no user chat, no ads: rated Everyone) and
+   target audience (13 and older).
+7. Testing > Closed testing > create a track, upload the bundle, add the
+   league's Google accounts as testers and send them the opt-in link.
+   Google's rule for new personal accounts: at least 12 testers opted in for
+   14 days in a row before you can apply for production (the public store).
+8. After the 14 days: Production > apply for access, then release.
+
+
+3. UPDATES
+----------
+Every run numbers its build by itself (versionCode = the run number).
+Upload the newest signed bundle to the testing track or production.
+
+
+4. THE LISTING (copy into Play Console)
+---------------------------------------
+App name (30 max):          Pickleballers
+Short description (80 max): Your pickleball league: standings, game history and the live score.
+Category:                   Sports
+Privacy policy:             https://njohnsen-oss.github.io/pickleball-league/privacy.html
+Website / support:          https://njohnsen-oss.github.io/pickleball-league/support.html
+
+Full description:
+Your pickleball league in one app: standings, every game, and the live score.
+
+Score the live game with big Point and Fault buttons that buzz. Pickleballers
+calls the score the way players do (6-4-2), shows who serves next, and buzzes
+differently for a side out, second server and game point, so you can keep
+your eyes on the ball. The TV scoreboard and every other phone follow each
+rally.
+
+- The live score in a notification while a game is on
+- Home screen widget: the live score, or the top of the standings
+- Standings and ratings, game history, player stats, brackets and teams
+- Log a finished game in seconds
+- Singles and doubles, traditional side-out scoring, win by 2, with Undo
+- Practice game: try the scorer with made-up players, no passcode needed
+
+Logging and scoring league games needs your league's admin or scorekeeper
+passcode.
+
+Screenshots: phone screenshots are a next step (the Android build will take
+them on GitHub's emulator, like the iPhone's).
+
+
+5. DATA SAFETY ANSWERS (Play Console > App content > Data safety)
+-----------------------------------------------------------------
+Does the app collect or share data? Collects, doesn't share.
+  App activity > Other actions: the game taps sent to the league server.
+    Collected, not shared, required for the app to work, not optional,
+    purpose: App functionality.
+Encrypted in transit: Yes.
+Can people ask for their data to be deleted? Yes: through the league admin
+  (the privacy policy says how).
+No ads, no account sign-in, no location, no contacts.
+
+
+6. ACCESS FOR GOOGLE'S REVIEWERS (App content > App access)
+-----------------------------------------------------------
+"All functionality is available without special access" is not quite true,
+so pick "Some functionality is restricted" and paste:
+  Standings, history and player pages are open to everyone. Logging and
+  scoring league games needs the league's scorekeeper passcode, which only
+  league members have. The scorer can be tried without it: open the Score
+  tab and tap Practice game. Practice games use made-up players and are never
+  sent to the server.
