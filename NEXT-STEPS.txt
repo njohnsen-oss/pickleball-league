@@ -36,15 +36,18 @@ Site on TEST data: open the site with ?api=<TEST URL, URL-encoded>. A strip on
 Service worker cache name: pickleball-static-v25-watch-1 (service-worker.js).
 Tests       33 tests (14 unit, 19 page; see tests/README.txt), about 5 min.
             Green on GitHub for the last push.
-Watch app   watch/ (SwiftUI, watchOS 10+). Its GitHub build ("Watch app"
-            workflow) has never completed: the first run was cancelled because
-            GitHub had no Mac runner free. Noah said he'll rerun it himself.
+Apps        apple/: iPhone app + Apple Watch app + widgets (Phase 15;
+            watch Phases 8, 14). Built by "Apple apps" on GitHub's Macs with
+            Xcode 26 on every change to apple/. android/: Android app (Phase
+            16), built by "Android app". Store steps: apple/APP-STORE.txt,
+            android/PLAY-STORE.txt. Noah said: don't buy anything yet ($99/yr
+            Apple, $25 once Google).
 Waiting on Noah
   1. One-time secret for deploying Code.gs from GitHub:
      SETUP-CODE-GS-DEPLOY.txt. You may walk him through it on his computer,
      but he does every sign-in, and the key file is only ever piped into
      `gh secret set`. Never read, print or paste it.
-  2. Rerun the watch build (Actions > Watch app > Run workflow) when he wants.
+  2. Joining Apple's Developer Program / Google Play when he chooses (not yet).
 
 Score history: an honest multi-reviewer "roast" of the whole project scored it
 5.4/10 (verdict REVISE). The agreed plan to reach about 8.4 is Phases 9a-9d
@@ -72,7 +75,8 @@ B. NOAH'S HOUSE RULES
     Small commits, one topic each.
 10. Ask before deleting old stylesheets, images or fonts: show the exact list
     of what would go, then wait (his "theme rule 7").
-11. He decides when to rerun the watch build; don't trigger it unasked.
+11. He decides when to rerun the app builds by hand; pushes to apple/ or
+    android/ build them anyway (he asked for that on 2026-12-15).
 12. Docs in this repo are .txt files (.gitignore drops *.md, except CLAUDE.md).
 13. Test data never uses real player names, and tests never call the live
     backend (tests/helpers/browser.js blocks it and fails the test).
@@ -178,21 +182,27 @@ Live game sync (Phase 7):
   Watch tap to TV takes about 1.0-1.4 s.
 
 The scoring engine exists 3 times and must stay identical:
-  js/live-score.js (site) = Code.gs liveReplay (backend) = watch/LiveCore (Swift).
+  js/live-score.js (site) = Code.gs liveReplay (backend) = apple/LiveCore (Swift)
+  = android/.../LiveCore.kt (Kotlin). The Supabase backend's core.js is a 5th.
   tests/unit/live-engine-parity.test.js checks JS vs Code.gs on 4,000 random games.
   The Swift copy is checked on GitHub's Macs against
-  watch/LiveCore/Tests/LiveCoreTests/Fixtures/engine-vectors.json
-  (150 games with expected results, made with js/live-score.js).
+  apple/LiveCore/Tests/LiveCoreTests/Fixtures/engine-vectors.json
+  (150 games with expected results, made with js/live-score.js); the Kotlin
+  copy against the same games (made-up names) in android/app/src/test/resources.
 
-Watch app (Phase 8; App Store ready in Phase 14): watch/README.txt and
-  watch/APP-STORE.txt (sign-up day steps, listing, review notes). Practice
-  game = demo mode (LiveCore DemoGame). Site pages privacy.html and
-  support.html are the App Store's privacy policy and support URLs.
-  XcodeGen project.yml, LiveCore Swift
-  package, WidgetKit complication. Bundle IDs com.njohnsen.pickleballers.watchapp
-  (.score for the widget). Workflows: watch-app.yml (build on Mac runner),
-  watch-testflight.yml (manual; needs Apple keys Noah adds as secrets, and a
-  paid Apple Developer account, so not free).
+Apple apps (apple/README.txt, APP-STORE.txt): one XcodeGen project.yml.
+  Phone/ (site in native tabs via WKWebView, native Score tab, Live Activity),
+  PhoneWidgets/ (home/lock widget + Live Activity UI), Watch/ + WatchScore/
+  (watch app + complication), Shared/ (LiveStore, haptics, keychain, colors),
+  LiveCore/ (Swift package). Practice game = demo mode (LiveCore DemoGame;
+  launch args -demo YES -demoTaps PPF -startTab score). Bundle IDs
+  com.njohnsen.pickleballers (+ .widgets, .watchkitapp, .watchkitapp.score).
+  Workflows: apple-apps.yml (build, App Store checks, screenshots),
+  apple-testflight.yml (manual; needs the paid account's keys as secrets).
+  Site pages privacy.html and support.html are the stores' policy/support URLs.
+Android app (android/README.txt, PLAY-STORE.txt): Kotlin + Compose, WebView
+  tabs, native Score screen, live-score notification, Glance widget.
+  Workflow android-app.yml (tests, test APK, Play bundle, emulator screenshots).
 
 Tests: tests/README.txt. Fake backend = the real Code.gs in a Node vm with
   in-memory sheets; 95 real game scores with made-up names.
