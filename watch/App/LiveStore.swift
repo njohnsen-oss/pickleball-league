@@ -9,6 +9,11 @@ import LiveCore
 /// Rematch, and shows each tap at once (replayed locally with LiveEngine) while
 /// the request is on its way. The backend stays the source of truth: the next
 /// getLive answer replaces whatever the watch guessed.
+///
+/// Practice games (Phase 14) run entirely on the watch: no passcode, nothing
+/// sent to the league, made-up players. Launch arguments `-demo YES`,
+/// `-demoFormat Singles` and `-demoTaps PPF…` open one already played to a
+/// point (the App Store screenshots use them).
 @MainActor
 final class LiveStore: ObservableObject {
     @Published private(set) var record: LiveRecord?
@@ -18,12 +23,21 @@ final class LiveStore: ObservableObject {
     @Published private(set) var messageIsError = false
     @Published private(set) var sending = false
     @Published private(set) var connected = false
+    @Published private(set) var isPractice = false
     @Published var passcode: String = Keychain.read("passcode") ?? ""
     @Published var leagueURL: String = LeagueConfig.savedURL(UserDefaults.standard.string(forKey: "leagueURL")) ?? LeagueConfig.defaultURL.absoluteString
 
     private var followTask: Task<Void, Never>?
     private var lastTapAt = Date.distantPast
     private var optimisticEvents: [LiveEvent]?
+
+    init() {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "demo") {
+            startPractice(format: defaults.string(forKey: "demoFormat") ?? "Doubles",
+                          taps: defaults.string(forKey: "demoTaps") ?? "")
+        }
+    }
 
     var hasPasscode: Bool { !passcode.isEmpty }
     var game: LiveGame? { record?.live }
@@ -45,7 +59,7 @@ final class LiveStore: ObservableObject {
     // MARK: Following the live game
 
     func startFollowing() {
-        guard followTask == nil else { return }
+        guard followTask == nil, !isPractice else { return }
         followTask = Task { [weak self] in
             var failures = 0
             while !Task.isCancelled {
@@ -81,6 +95,7 @@ final class LiveStore: ObservableObject {
     }
 
     private func apply(_ fresh: LiveRecord) {
+        guard !isPractice else { return } // a league answer arriving late
         let before = state
         let sameGame = fresh.live?.requestId == record?.live?.requestId
         record = fresh
@@ -95,13 +110,53 @@ final class LiveStore: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    // MARK: Practice games
+
+    func startPractice(format: String = "Doubles", taps: String = "") {
+        stopFollowing()
+        let now = Date().timeIntervalSince1970 * 1000
+        var practice = DemoGame.newGame(format: format, at: now)
+        if !taps.isEmpty { practice.events = DemoGame.events(taps, startedAt: now) }
+        isPractice = true
+        record = nil
+        state = nil
+        optimisticEvents = nil
+        message = ""
+        messageIsError = false
+        showPractice(practice)
+    }
+
+    func endPractice() {
+        isPractice = false
+        record = nil
+        state = nil
+        message = ""
+        messageIsError = false
+        startFollowing()
+    }
+
+    private func showPractice(_ practice: LiveGame) {
+        let before = state
+        let sameGame = record?.live?.requestId == practice.requestId
+        record = LiveRecord(live: practice, version: "practice")
+        let after = LiveEngine.replay(practice.setup, practice.events)
+        if sameGame { Haptics.play(RallyChange.between(before, after)) }
+        state = after
+    }
+
     // MARK: Actions
 
     func tap(_ result: String) {
-        guard hasPasscode, let live = game, live.saved == nil, let current = state, !current.over else { return }
+        guard isPractice || hasPasscode, let live = game, live.saved == nil, let current = state, !current.over else { return }
         // Two taps closer than this are one tap that bounced.
         guard Date().timeIntervalSince(lastTapAt) > 0.35 else { return }
         lastTapAt = Date()
+        if isPractice {
+            var next = live
+            next.events.append(LiveEvent(result: result, at: Date().timeIntervalSince1970 * 1000, by: DemoGame.source))
+            showPractice(next)
+            return
+        }
         var events = optimisticEvents ?? live.events
         events.append(LiveEvent(result: result, at: Date().timeIntervalSince1970 * 1000, by: "watch"))
         show(events: events, for: live)
@@ -109,6 +164,12 @@ final class LiveStore: ObservableObject {
     }
 
     func undo() {
+        if isPractice {
+            guard var next = game, !next.events.isEmpty else { return }
+            next.events.removeLast()
+            showPractice(next)
+            return
+        }
         guard hasPasscode, let live = game, live.saved == nil else { return }
         var events = optimisticEvents ?? live.events
         guard !events.isEmpty else { return }
@@ -118,13 +179,18 @@ final class LiveStore: ObservableObject {
     }
 
     func saveGame() {
-        guard hasPasscode, game != nil else { return }
+        guard !isPractice, hasPasscode, game != nil else { return }
         message = "Saving…"
         messageIsError = false
         send { try await $0.save() }
     }
 
     func rematch() {
+        if isPractice {
+            guard let live = game else { return }
+            showPractice(DemoGame.rematch(live, at: Date().timeIntervalSince1970 * 1000))
+            return
+        }
         guard hasPasscode else { return }
         message = "Starting the rematch…"
         messageIsError = false
@@ -132,6 +198,7 @@ final class LiveStore: ObservableObject {
     }
 
     func refresh() {
+        guard !isPractice else { return }
         Task {
             if let fresh = try? await api.getLive() { apply(fresh) }
         }

@@ -1,6 +1,8 @@
 # Ships the Apple Watch app to TestFlight WITHOUT a Mac. Only works once you
 # have the Apple Developer Program ($99/yr). It never runs by itself: start it
-# from the Actions tab ("Run workflow"). Untested until then.
+# from the Actions tab ("Run workflow"). Untested until then. The same upload
+# is what you submit to the App Store; watch/APP-STORE.txt has the whole plan.
+# Built with Xcode 26 and the watchOS 26 SDK, as App Store Connect requires.
 #
 # One-time setup (you do these, never paste keys into a chat):
 #   1. App Store Connect > Apps > + New App: platform watchOS (watch-only),
@@ -19,10 +21,16 @@ on:
 
 jobs:
   ship:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+
+      - name: Use Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
 
       - name: Install XcodeGen and generate the project
         working-directory: watch

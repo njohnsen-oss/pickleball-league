@@ -7,14 +7,23 @@ struct RootView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if store.hasPasscode {
+                if store.isPractice || store.hasPasscode {
                     ScoreView()
                 } else {
                     SettingsView(firstRun: true)
                 }
             }
             .toolbar {
-                if store.hasPasscode {
+                if store.isPractice {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            store.endPractice()
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .accessibilityLabel("End practice game")
+                    }
+                } else if store.hasPasscode {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink {
                             SettingsView(firstRun: false)
@@ -57,7 +66,7 @@ struct ScoreView: View {
                 } else {
                     NoGameView()
                 }
-                if !store.connected {
+                if !store.connected && !store.isPractice {
                     Text("Connecting to the league…")
                         .font(.system(size: 11))
                         .foregroundStyle(Arena.text3)
@@ -78,7 +87,7 @@ struct ScoreView: View {
             Button("Save") { store.saveGame() }
             Button("Not yet", role: .cancel) {}
         }
-        .navigationTitle("Pickleballers")
+        .navigationTitle(store.isPractice ? "Practice" : "Pickleballers")
     }
 }
 
@@ -198,7 +207,25 @@ struct FinishedPanel: View {
                 .font(.system(size: 15, weight: .heavy))
                 .foregroundStyle(Arena.team(game.setup, winner))
                 .multilineTextAlignment(.center)
-            if game.saved != nil {
+            if store.isPractice {
+                Text("Practice game, not saved to the league.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Arena.text2)
+                    .multilineTextAlignment(.center)
+                Button("Play again") { store.rematch() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Arena.lime)
+                    .foregroundStyle(Arena.bg)
+                Button {
+                    store.undo()
+                } label: {
+                    Label("Undo last rally", systemImage: "arrow.uturn.backward")
+                        .font(.system(size: 12))
+                }
+                .buttonStyle(.bordered)
+                Button("Done") { store.endPractice() }
+                    .buttonStyle(.bordered)
+            } else if game.saved != nil {
                 Label("Saved", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Arena.lime)
@@ -241,6 +268,8 @@ struct NoGameView: View {
                 .multilineTextAlignment(.center)
             Button("Check again") { store.refresh() }
                 .buttonStyle(.bordered)
+            Button("Practice game") { store.startPractice() }
+                .buttonStyle(.bordered)
         }
         .padding(.top, 6)
     }
@@ -282,6 +311,14 @@ struct SettingsView: View {
                 if !firstRun { dismiss() }
             }
             .disabled(passcode.trimmingCharacters(in: .whitespaces).isEmpty)
+            Section {
+                Button("Practice game") {
+                    if !firstRun { dismiss() }
+                    store.startPractice()
+                }
+            } footer: {
+                Text("Score a made-up game to try the app. No passcode needed, and nothing is saved to the league.")
+            }
         }
         .navigationTitle(firstRun ? "Set up" : "Settings")
         .onAppear {

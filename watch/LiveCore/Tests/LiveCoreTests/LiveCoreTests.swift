@@ -80,4 +80,40 @@ final class LiveCoreTests: XCTestCase {
         XCTAssertTrue(LiveEngine.replay(setup, events).gamePoint)
         XCTAssertEqual(add("Point"), .gameOver)
     }
+
+    /// Practice games: made-up players, the league's rules, rematch swaps ends.
+    func testPracticeGame() {
+        let game = DemoGame.newGame(at: 0)
+        XCTAssertTrue(DemoGame.isPractice(game))
+        XCTAssertFalse(DemoGame.isPractice(nil))
+        XCTAssertEqual(game.setup.label(.a), "Alex & Sam")
+        XCTAssertEqual(LiveEngine.replay(game.setup, game.events).call, "0-0-2")
+
+        // The App Store screenshot scenes (same answers as js/live-score.js).
+        func play(_ taps: String) -> LiveState { LiveEngine.replay(game.setup, DemoGame.events(taps, startedAt: 0)) }
+        let mid = play("PPFPFFPPPFFPPFPFPPFFPP")
+        XCTAssertEqual(mid.call, "6-7-1")
+        XCTAssertEqual(mid.server, "Jordan Blake")
+        let gamePoint = play("PPFPFFPPPFFPPFPFPPFFPPFFPPP")
+        XCTAssertEqual(gamePoint.call, "10-6-1")
+        XCTAssertTrue(gamePoint.gamePoint)
+        let finished = play("PPFPFFPPPFFPPFPFPPFFPPFFPPPP")
+        XCTAssertTrue(finished.over)
+        XCTAssertEqual(finished.winner, .a)
+        XCTAssertEqual(DemoGame.events("P x F", startedAt: 0).map(\.result), ["Point", "Fault"])
+
+        var played = game
+        played.events = DemoGame.events("PPFPFFPPPFFPPFPFPPFFPPFFPPPP", startedAt: 0)
+        let next = DemoGame.rematch(played, at: 5_000)
+        XCTAssertEqual(next.setup.sideA, game.setup.sideB)
+        XCTAssertEqual(next.setup.sideB, game.setup.sideA)
+        XCTAssertEqual(next.setup.colors?.a, "#2EE6FF")
+        XCTAssertEqual(next.setup.firstServingSide, "A") // the losers, now side A, serve first
+        XCTAssertTrue(next.events.isEmpty)
+        XCTAssertNotEqual(next.requestId, game.requestId)
+        XCTAssertEqual(LiveEngine.replay(next.setup, []).server, "Jordan Blake")
+
+        let singles = DemoGame.newGame(format: "Singles", at: 0)
+        XCTAssertEqual(LiveEngine.replay(singles.setup, []).call, "0-0")
+    }
 }
