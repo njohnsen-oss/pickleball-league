@@ -12,7 +12,7 @@ Projects (Supabase org "Pickleballers", free plan, US East Ohio):
   pickleballers        live      tgrolwvczrxyaywkvhmn
   pickleballers-test   TEST      dyctyyfhuxmrihgarfrm
 Backend URL (Edge Function "league"):
-  live  https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league   (not deployed yet)
+  live  https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league
   TEST  https://dyctyyfhuxmrihgarfrm.supabase.co/functions/v1/league
 Code    supabase/functions/league/
           index.ts        the web endpoint (GET reads, POST writes, CORS)
@@ -26,6 +26,8 @@ Tables  supabase/migrations/ (schema `league`, not reachable from the
           leagues        league name and DUPR anchor (were Script Properties)
           live_games     the game being scored, one row per court (was the cache)
           request_results  so a retried Save never makes a second game
+          snapshots      a copy of every league table, taken nightly at 3:15 am
+                         Central and kept 30 days (the free plan has no backups)
 Passcodes  Edge Function secrets ADMIN_PASSCODE and SCORER_PASSCODE, set by
         Noah in each project: Dashboard > Edge Functions > Secrets. Same two
         roles as today. Changing one takes effect at once, no redeploy.
@@ -65,24 +67,41 @@ watch and Shortcut send no Supabase sign-in, and the passcodes guard writes.
 Database changes: a new file in supabase/migrations/, applied to TEST first.
 
 
-5. CUTOVER PLAN (Noah's merge is the switch)
---------------------------------------------
+5. CUTOVER (Noah's merge is the switch)
+---------------------------------------
+Ready on 2026-12-15: the live project has the tables, the function, the
+league as of the night before (14 players, 131 games, all 23 answers equal
+to Code.gs) and nightly snapshots. The cutover PR changes the site's and
+the watch's built-in URL; phones that saved the old URL move over too.
 1. Noah backs up the Sheet (Drive > Make a copy, "Pickleball Database
-   backup YYYY-MM-DD") and sets the passcodes in the live project.
-2. Tables + function go to the live project; the latest Sheet data is
-   copied in (read-only on the Sheet side) and compared again.
-3. PR: js/config.js DEFAULT_API_URL -> the live function URL, the watch
-   app's LeagueConfig.defaultURL too. Noah merges = cutover.
-4. Noah points the Apple Watch Shortcut at the new URL.
-5. Code.gs refuses writes with "The league has moved" so nothing lands in
-   the old Sheet by mistake. Reads keep working for old bookmarks.
-6. The weekly power rankings post reads the league from the new backend
-   (getLeaderboard / getGames, no key needed) instead of the Sheet.
-Undo before step 5: switch DEFAULT_API_URL back. Games saved on Supabase in
-between are copied back to the Sheet by script.
+   backup YYYY-MM-DD").
+2. Noah sets ADMIN_PASSCODE and SCORER_PASSCODE in the live project
+   (Dashboard > pickleballers > Edge Functions > Secrets), same values as
+   the Apps Script ones so every unlocked phone keeps working.
+3. Claude refreshes the live copy from the Sheet (picks up games logged
+   since) and compares again. No games should be logged from here to step 4.
+4. Noah merges the Phase 10 PR, then the cutover PR. The site publishes in
+   ~8 minutes; phones pick it up on their next load.
+5. Noah points the Apple Watch Shortcut at the live URL above.
+6. Retire the old backend: deploy the new Code.gs (RUNBOOK part 4), then
+   add the Script Property LEAGUE_MOVED_TO = the live URL. From then on it
+   refuses every write with "The league has moved"; reads keep working.
+7. The weekly power rankings post reads the league from the live URL
+   (getLeaderboard, getGames; no key needed) instead of the Sheet.
+Undo before step 6: revert the cutover PR (RUNBOOK part 3). Games saved on
+Supabase in between get copied back to the Sheet by script before reverting.
+Undo after step 6: also delete LEAGUE_MOVED_TO.
 
 
-6. KNOWN DIFFERENCES FROM CODE.GS
+6. BACKUPS AND RESTORE
+----------------------
+Nightly snapshots live in league.snapshots (30 days). To take one now, in
+the SQL editor: select league.take_snapshot();
+Restoring is a short SQL script per table; ask Claude, and take a snapshot
+first. Before big changes, also export with the CLI: supabase db dump.
+
+
+7. KNOWN DIFFERENCES FROM CODE.GS
 ---------------------------------
 - Scores must be whole numbers 0-99 (the Sheet took anything numeric).
 - A live game is kept until replaced; like the old cache, one older than

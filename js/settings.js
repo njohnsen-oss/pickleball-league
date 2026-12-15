@@ -24,7 +24,7 @@ async function testConnection(url) {
     data = JSON.parse(text);
   } catch (err) {
     throw new Error(
-      'That URL didn\'t return valid data — confirm it\'s the Apps Script Web App URL ending in "/exec", and that the deployment\'s access is set to "Anyone".'
+      'That URL didn\'t return valid data — confirm it\'s the league backend URL (see SUPABASE.txt).'
     );
   }
 

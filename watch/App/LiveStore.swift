@@ -19,7 +19,7 @@ final class LiveStore: ObservableObject {
     @Published private(set) var sending = false
     @Published private(set) var connected = false
     @Published var passcode: String = Keychain.read("passcode") ?? ""
-    @Published var leagueURL: String = UserDefaults.standard.string(forKey: "leagueURL") ?? LeagueConfig.defaultURL.absoluteString
+    @Published var leagueURL: String = LeagueConfig.savedURL(UserDefaults.standard.string(forKey: "leagueURL")) ?? LeagueConfig.defaultURL.absoluteString
 
     private var followTask: Task<Void, Never>?
     private var lastTapAt = Date.distantPast

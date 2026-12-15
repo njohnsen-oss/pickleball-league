@@ -286,7 +286,19 @@ function doGet(e) {
   }
 }
 
+// Phase 10: the league moved to Supabase (SUPABASE.txt). Once Noah sets the
+// Script Property LEAGUE_MOVED_TO (the new backend URL), every write here is
+// refused, so an old page, bookmark or Shortcut can't save a game into the
+// retired Sheet. Reads keep working. Unset it to undo.
+var LEAGUE_MOVED_MESSAGE = 'The league has moved to its new home. Reload the app (or update your Shortcut) and try again.';
+
+function leagueMovedTo() {
+  return PropertiesService.getScriptProperties().getProperty('LEAGUE_MOVED_TO') || '';
+}
+
 function doPost(e) {
+  var movedTo = leagueMovedTo();
+  if (movedTo) return jsonOutput({ error: LEAGUE_MOVED_MESSAGE, text: LEAGUE_MOVED_MESSAGE, movedTo: movedTo });
   // Live display updates skip the script lock: they only touch CacheService
   // (last write wins) and must never queue behind a slow logGame recompute.
   var fastBody = null;
