@@ -55,7 +55,10 @@ done_with() {
 
 # iPhone: the largest current iPhone (6.9-inch screenshots).
 IOS=$(runtime iOS)
-PHONE=$(newest 'iPhone [0-9]+ Pro Max')
+# The highest-numbered Pro Max this iOS runtime supports (6.9-inch, 1320x2868).
+PHONE=$(xcrun simctl list runtimes -j | jq -r --arg id "$IOS" '.runtimes[] | select(.identifier == $id) | [.supportedDeviceTypes[] | select(.name | test("^iPhone [0-9]+ Pro Max$"))] | sort_by(.name | capture("iPhone (?<n>[0-9]+)").n | tonumber) | last | .identifier // empty')
+[ -n "$PHONE" ] || PHONE=$(newest 'iPhone [0-9]+ Pro Max')
+echo "iPhone simulator: $PHONE"
 if [ -n "$IOS" ] && [ -n "$PHONE" ] && [ -d "$PHONE_APP" ]; then
   udid=$(boot "$PHONE" iphone "$IOS")
   xcrun simctl install "$udid" "$PHONE_APP"
