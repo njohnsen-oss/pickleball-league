@@ -403,3 +403,16 @@ async function loadLeaderboard() {
 
 document.getElementById('export-btn').addEventListener('click', exportLeaderboardCsv);
 loadLeaderboard();
+
+// December and January: a link to the year in review (wrapped.html).
+function showWrappedTeaser(now) {
+  const link = document.getElementById('wrapped-teaser');
+  if (!link) return;
+  const month = now.getMonth();
+  if (month !== 11 && month !== 0) return;
+  const year = month === 11 ? now.getFullYear() : now.getFullYear() - 1;
+  document.getElementById('wrapped-teaser-title').textContent = `${year} Wrapped`;
+  link.href = `wrapped.html?year=${year}`;
+  link.hidden = false;
+}
+showWrappedTeaser(new Date());
