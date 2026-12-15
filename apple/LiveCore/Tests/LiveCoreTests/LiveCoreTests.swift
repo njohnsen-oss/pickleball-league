@@ -45,7 +45,7 @@ final class LiveCoreTests: XCTestCase {
 
     func testDecodesWhatTheBackendSends() throws {
         let json = """
-        {"live":{"requestId":"r1","setup":{"format":"Doubles","sideA":["Noah Johnsen","Jon Jenson"],"sideB":["Jared Cave","Magus Adam"],
+        {"live":{"requestId":"r1","setup":{"format":"Doubles","sideA":["Alex Rivera","Sam Lee"],"sideB":["Jordan Blake","Riley Chen"],
         "firstServingSide":"A","target":11,"startedAt":1764500000000,"colors":{"A":"#C8FF2E","B":"#2EE6FF"},
         "teams":{"A":{"id":"t1","name":"Dink Dynasty"},"B":null},"oddsA":0.61,"bracket":{"id":"b1","match":"m1"}},
         "events":[{"result":"Point","at":1764500003000,"id":"abc"},{"result":"Fault","at":1764500009000,"by":"watch"}],
@@ -54,7 +54,7 @@ final class LiveCoreTests: XCTestCase {
         let rec = try JSONDecoder().decode(LiveRecord.self, from: Data(json.utf8))
         let live = try XCTUnwrap(rec.live)
         XCTAssertEqual(live.setup.label(.a), "Dink Dynasty")
-        XCTAssertEqual(live.setup.label(.b), "Jared & Magus")
+        XCTAssertEqual(live.setup.label(.b), "Jordan & Riley")
         XCTAssertEqual(live.setup.colorHex(.b), "#2EE6FF")
         XCTAssertEqual(live.events.last?.by, "watch")
         let s = LiveEngine.replay(live.setup, live.events)

@@ -18,7 +18,7 @@ struct ScoreEntry: TimelineEntry {
     let over: Bool
 
     static let idle = ScoreEntry(date: .now, labelA: "", labelB: "", scoreA: 0, scoreB: 0, call: "", server: "", live: false, over: false)
-    static let sample = ScoreEntry(date: .now, labelA: "Dink Dynasty", labelB: "Jared & Magus", scoreA: 6, scoreB: 4, call: "6-4-2", server: "Noah", live: true, over: false)
+    static let sample = ScoreEntry(date: .now, labelA: "Alex & Sam", labelB: "Jordan & Riley", scoreA: 6, scoreB: 4, call: "6-4-2", server: "Alex", live: true, over: false)
 }
 
 struct ScoreProvider: TimelineProvider {
