@@ -2,7 +2,9 @@
 # App Store screenshots of the iPhone and watch apps (Phases 14-15), taken in
 # Apple's simulators on GitHub's Macs. The Score screens are practice games
 # with made-up players, opened straight to a moment by launch arguments (see
-# Shared/LiveStore.swift); the iPhone also shows the live standings tab.
+# Shared/LiveStore.swift); the iPhone also shows its More tab. (Not the
+# Standings tab: it is the live league site, with real players' names, and
+# App Store screenshots are public.)
 # The simulators' screens are the exact sizes App Store Connect asks for.
 #
 #   bash screenshots.sh <products folder> <output folder>
@@ -62,10 +64,10 @@ if [ -n "$IOS" ] && [ -n "$PHONE" ] && [ -d "$PHONE_APP" ]; then
     sleep 8
     snap "$udid" "iphone-${scene%%|*}"
   done
-  # The standings tab loads the live league site.
-  xcrun simctl launch --terminate-running-process "$udid" "$PHONE_ID" -startTab standings >/dev/null
-  sleep 15
-  snap "$udid" iphone-4-standings
+  # More: everything else in the league. Native, so no real names.
+  xcrun simctl launch --terminate-running-process "$udid" "$PHONE_ID" -startTab more >/dev/null
+  sleep 6
+  snap "$udid" iphone-4-more
   done_with "$udid"
 else
   echo "::warning::No iPhone simulator or app; skipped the iPhone screenshots"
