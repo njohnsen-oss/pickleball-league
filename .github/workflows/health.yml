@@ -1,0 +1,59 @@
+# Daily health check of the league backend (Phase 13, idea #3).
+# 1. Keeps both free Supabase projects awake: a free project pauses after
+#    7 days without requests, which a quiet holiday week could hit.
+# 2. Checks the backend answers properly. If it doesn't, this run fails and
+#    GitHub emails you about the failed run.
+# Reads only: it asks for the setup status and the leaderboard, never writes.
+# Run it any time: Actions > Health > Run workflow. See RUNBOOK.txt section 11.
+name: Health
+
+on:
+  schedule:
+    - cron: '47 13 * * *' # 7:47 am Central (13:47 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: live
+            url: https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league
+          - name: TEST
+            url: https://dyctyyfhuxmrihgarfrm.supabase.co/functions/v1/league
+    name: ${{ matrix.name }}
+    steps:
+      - name: Backend answers
+        env:
+          URL: ${{ matrix.url }}
+        run: |
+          node - <<'EOF'
+          const url = process.env.URL;
+          async function get(action) {
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const res = await fetch(`${url}?action=${action}&_=${Date.now()}`, { cache: 'no-store' });
+                const body = await res.json();
+                if (body && body.error) throw new Error(body.error);
+                return body;
+              } catch (err) {
+                if (attempt === 3) throw new Error(`${action}: ${err.message}`);
+                await new Promise((r) => setTimeout(r, 5000 * attempt)); // a paused or cold project wakes slowly
+              }
+            }
+          }
+          (async () => {
+            const t0 = Date.now();
+            const status = await get('getSetupStatus');
+            if (!status.ok || !(status.playerCount > 0)) throw new Error('setup status looks wrong: ' + JSON.stringify(status));
+            const board = await get('getLeaderboard');
+            if (!Array.isArray(board)) throw new Error('leaderboard is not a list');
+            console.log(`OK: ${status.playerCount} players, ${status.gameCount} games, leaderboard ${board.length} rows, ${Date.now() - t0} ms`);
+          })().catch((err) => { console.error('::error::' + err.message); process.exit(1); });
+          EOF
