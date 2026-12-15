@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pickleballers</string>
+    <string name="widget_description">The live score during a game, the top of the standings the rest of the time.</string>
+</resources>
