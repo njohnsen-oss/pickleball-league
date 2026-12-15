@@ -10,17 +10,17 @@ const blank = (v) => (v === null || v === undefined ? '' : v);
 const iso = (d) => (d instanceof Date ? d.toISOString() : String(d || ''));
 
 export function createPgStore(sql, leagueSlug) {
-  let leagueId = null;
-
-  async function league() {
-    if (leagueId) return leagueId;
+  // Looked up once per request, never kept between requests: a league that
+  // is re-imported or restored gets a new id, and a warm function instance
+  // must not keep reading the old (deleted) one.
+  async function lookUpLeague() {
     const rows = await sql`select id from league.leagues where slug = ${leagueSlug}`;
     if (!rows.length) throw new Error('This league isn’t set up yet (' + leagueSlug + ')');
-    leagueId = rows[0].id;
-    return leagueId;
+    return rows[0].id;
   }
 
-  function txOf(q) {
+  function txOf(q, L) {
+    const league = async () => L;
     let playerIds = null; // name -> id, loaded once per request
     async function idsByName() {
       if (!playerIds) {
@@ -315,18 +315,18 @@ export function createPgStore(sql, leagueSlug) {
   }
 
   async function locked(key, fn) {
-    const L = await league();
+    const L = await lookUpLeague();
     return sql.begin(async (t) => {
       await t`select pg_advisory_xact_lock(hashtextextended(${key + ':' + L}, 0))`;
       // json() lives on the root sql object; expose it on the transaction too.
       t.json = sql.json;
-      return fn(txOf(t));
+      return fn(txOf(t, L));
     });
   }
 
   const root = sql;
   return {
-    read: (fn) => fn(txOf(root)),
+    read: async (fn) => fn(txOf(root, await lookUpLeague())),
     write: (fn) => locked('league', fn),
     live: (court, fn) => locked('live:' + court, fn),
   };
