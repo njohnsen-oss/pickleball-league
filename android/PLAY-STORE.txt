@@ -15,8 +15,9 @@ Where things stand
 
 1. TESTING WITH THE LEAGUE NOW (free)
 -------------------------------------
-Android phones can install the test APK directly (android/README.txt,
-"Try it on an Android phone"). That's allowed in the US through 2026. From
+Android phones can install the test APK directly from one link (android/
+README.txt, "Try it on an Android phone"); share that link with the league.
+That's allowed in the US through 2026. From
 2027 Google requires apps to come from a registered developer; its free
 "limited distribution" account covers up to 50 devices, which fits a league.
 

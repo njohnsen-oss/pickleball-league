@@ -1,6 +1,8 @@
 # Builds the Android app (android/) on GitHub's free Linux runners on every
 # change to it: runs the tests, makes a test APK anyone can install on an
-# Android phone, and the bundle Google Play takes. Nothing is published here.
+# Android phone, and the bundle Google Play takes. Nothing goes to Google
+# Play from here. On main, the test APK also goes to the "android-test"
+# release so the league can download it from one link.
 # Download them from the run page: "pickleballers-test-apk" and
 # "pickleballers-play-bundle"; Google Play screenshots: "android-screenshots".
 # See android/README.txt and android/PLAY-STORE.txt.
@@ -36,9 +38,19 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
+      # Maven Central sometimes says "429 Too Many Requests" to GitHub's
+      # runners. That's not our code, so wait and try again (up to 3 times).
       - name: Engine, model and practice-game tests
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
+            grep -qE "status code 429|Too Many Requests|Could not GET|Connection reset|timed out" "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::warning::Downloads were refused (attempt $attempt); trying again in a minute."
+            sleep 60
+          done
+          exit 1
 
       - name: Use the Google Play upload key (once it's in GitHub secrets)
         env:
@@ -82,6 +94,38 @@ jobs:
           name: pickleballers-play-bundle
           path: android/app/build/outputs/bundle/release/app-release.aab
 
+  # After a merge to main: the test APK at one link anyone in the league can
+  # open on their phone, no GitHub account needed (android/README.txt):
+  # .../releases/download/android-test/pickleballers-test.apk
+  test-link:
+    name: Test APK download link
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: pickleballers-test-apk
+
+      - name: Put the test APK on the "Android test app" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv app-debug.apk pickleballers-test.apk
+          NOTES="Test build ${GITHUB_RUN_NUMBER} for the league (commit ${GITHUB_SHA::7}). Open pickleballers-test.apk on an Android phone (Android 8 or later) and allow the install. To update, uninstall the old one first. Not on Google Play yet."
+          if gh release view android-test >/dev/null 2>&1; then
+            gh release upload android-test pickleballers-test.apk --clobber
+            gh release edit android-test --notes "$NOTES"
+          else
+            gh release create android-test pickleballers-test.apk --prerelease \
+              --title "Android test app" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          echo "Download: https://github.com/${GH_REPO}/releases/download/android-test/pickleballers-test.apk"
+
   screenshots:
     name: Google Play screenshots
     needs: build
@@ -101,7 +145,15 @@ jobs:
 
       - name: Build the test APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
+            grep -qE "status code 429|Too Many Requests|Could not GET|Connection reset|timed out" "$RUNNER_TEMP/gradle.log" || exit 1
+            echo "::warning::Downloads were refused (attempt $attempt); trying again in a minute."
+            sleep 60
+          done
+          exit 1
 
       - name: Let the emulator use the processor's virtualization
         run: |
