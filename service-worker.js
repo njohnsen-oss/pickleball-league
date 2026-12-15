@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'pickleball-static-v25-watch-1';
+const STATIC_CACHE = 'pickleball-static-v26-supabase';
 const STATIC_ASSETS = [
   './',
   './index.html',
