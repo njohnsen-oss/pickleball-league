@@ -68,6 +68,23 @@ public struct LeagueAPI: Sendable {
         }
     }
 
+    /// The standings, best first (provisional players after the ranked ones).
+    public func getLeaderboard() async throws -> [LeaderboardRow] {
+        var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+        parts.queryItems = [URLQueryItem(name: "action", value: "getLeaderboard")]
+        var request = URLRequest(url: parts.url!)
+        request.timeoutInterval = 15
+        let (data, _) = try await session.data(for: request)
+        if let err = try? JSONDecoder().decode(ErrorOnly.self, from: data), let message = err.error {
+            throw LeagueError.server(message)
+        }
+        do {
+            return try JSONDecoder().decode([LeaderboardRow].self, from: data)
+        } catch {
+            throw LeagueError.badResponse
+        }
+    }
+
     /// "Point", "Fault", "Undo", "Score", "Save" or "Rematch".
     public func tap(_ tap: String, tapId: String = UUID().uuidString) async throws -> TapResponse {
         try await post(["action": "liveTap", "tap": tap, "tapId": tapId])

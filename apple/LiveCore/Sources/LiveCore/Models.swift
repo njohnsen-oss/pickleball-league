@@ -132,6 +132,43 @@ public struct TapResponse: Codable, Sendable {
     public var saved: SavedInfo?
 }
 
+/// One row of `getLeaderboard` (the fields the widgets show).
+public struct LeaderboardRow: Codable, Sendable, Equatable {
+    public var name: String
+    public var rating: Double
+    public var wins: Int
+    public var losses: Int
+    public var provisional: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case name = "Name", rating = "Elo", wins = "Wins", losses = "Losses", provisional = "IsProvisional"
+    }
+
+    public init(name: String, rating: Double, wins: Int, losses: Int, provisional: Bool = false) {
+        self.name = name
+        self.rating = rating
+        self.wins = wins
+        self.losses = losses
+        self.provisional = provisional
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        rating = (try? c.decode(Double.self, forKey: .rating)) ?? 1000
+        wins = (try? c.decode(Int.self, forKey: .wins)) ?? 0
+        losses = (try? c.decode(Int.self, forKey: .losses)) ?? 0
+        provisional = (try? c.decode(Bool.self, forKey: .provisional)) ?? false
+    }
+
+    /// "Jamie C." (first name and last initial), like the site's podium.
+    public var shortName: String {
+        let parts = name.split(separator: " ")
+        guard parts.count > 1, let initial = parts.last?.first else { return name }
+        return "\(parts[0]) \(initial)."
+    }
+}
+
 public func firstName(_ name: String) -> String {
     String(name.split(separator: " ").first ?? Substring(name))
 }

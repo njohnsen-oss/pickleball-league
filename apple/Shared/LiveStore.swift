@@ -1,10 +1,10 @@
 import Foundation
 import SwiftUI
-import WatchKit
 import WidgetKit
 import LiveCore
 
-/// Everything the watch shows comes from here. It follows the backend's live
+/// The live game, for the watch app and the iPhone app's Score tab.
+/// Everything they show comes from here. It follows the backend's live
 /// game (long-polling getLive like the TV), sends Point / Fault / Undo / Save /
 /// Rematch, and shows each tap at once (replayed locally with LiveEngine) while
 /// the request is on its way. The backend stays the source of truth: the next
@@ -44,6 +44,14 @@ final class LiveStore: ObservableObject {
 
     private var api: LeagueAPI {
         LeagueAPI(baseURL: URL(string: leagueURL) ?? LeagueConfig.defaultURL, passcode: passcode)
+    }
+
+    /// The iPhone app picks up the passcode the site was unlocked with.
+    func adoptPasscode(_ code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != passcode else { return }
+        passcode = trimmed
+        Keychain.write("passcode", trimmed)
     }
 
     func saveSettings(passcode: String, leagueURL: String) {

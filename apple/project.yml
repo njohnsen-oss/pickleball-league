@@ -1,0 +1,160 @@
+# Pickleballers for iPhone and Apple Watch (Phase 15; the watch app is Phase 8).
+# One project: the iPhone app carries the watch app and the widgets.
+# Generate it with XcodeGen (brew install xcodegen, then run `xcodegen` in this
+# apple/ folder), then open Pickleballers.xcodeproj. GitHub's Macs do this on
+# every change (Actions > Apple apps).
+name: Pickleballers
+options:
+  bundleIdPrefix: com.njohnsen.pickleballers
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Set your team in Xcode (Signing & Capabilities) or here.
+    DEVELOPMENT_TEAM: ""
+packages:
+  LiveCore:
+    path: LiveCore
+targets:
+  # The iPhone app.
+  Pickleballers:
+    type: application
+    platform: iOS
+    sources:
+      - path: Phone
+        excludes:
+          - PrivacyInfo.xcprivacy
+      - path: Phone/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Shared
+    dependencies:
+      - package: LiveCore
+      - target: PickleballersWidgets
+      # The watch app rides along inside the iPhone app.
+      - target: PickleballersWatch
+        embed: true
+        copy:
+          destination: productsDirectory
+          subpath: $(CONTENTS_FOLDER_PATH)/Watch
+    info:
+      path: Phone/Info.plist
+      properties:
+        CFBundleDisplayName: Pickleballers
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: com.njohnsen.pickleballers
+            CFBundleURLSchemes: [pickleballers]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSSupportsLiveActivities: true
+        # Only HTTPS (Apple's own encryption): no export paperwork needed.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.njohnsen.pickleballers
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+
+  # Home and lock screen widget, and the lock-screen live score.
+  PickleballersWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PhoneWidgets
+      - path: Shared/Theme.swift
+      - path: Shared/LiveScoreAttributes.swift
+    dependencies:
+      - package: LiveCore
+    info:
+      path: PhoneWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Pickleballers Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.njohnsen.pickleballers.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+
+  # The Apple Watch app. It also works on its own (no iPhone app needed).
+  PickleballersWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch
+        excludes:
+          - PrivacyInfo.xcprivacy
+      - path: Watch/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Shared/LiveStore.swift
+      - path: Shared/Support.swift
+      - path: Shared/Theme.swift
+    dependencies:
+      - package: LiveCore
+      - target: PickleballersWatchScore
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Pickleballers
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.njohnsen.pickleballers
+        WKRunsIndependentlyOfCompanionApp: true
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_NAME: Pickleballers
+        PRODUCT_BUNDLE_IDENTIFIER: com.njohnsen.pickleballers.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+
+  # The watch-face complication.
+  PickleballersWatchScore:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: WatchScore
+    dependencies:
+      - package: LiveCore
+    info:
+      path: WatchScore/Info.plist
+      properties:
+        CFBundleDisplayName: Pickleballers Score
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.njohnsen.pickleballers.watchkitapp.score
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+schemes:
+  Pickleballers:
+    build:
+      targets:
+        Pickleballers: all
+        PickleballersWidgets: all
+        PickleballersWatch: all
+        PickleballersWatchScore: all
+  PickleballersWatch:
+    build:
+      targets:
+        PickleballersWatch: all
+        PickleballersWatchScore: all

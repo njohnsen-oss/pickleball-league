@@ -1,0 +1,144 @@
+# Builds the iPhone app and the Apple Watch app (apple/) on GitHub's free
+# macOS runners on every change to them, so they're known to compile without
+# a Mac. Free for public repos. Nothing is signed or shipped here; see
+# apple/README.txt and apple/APP-STORE.txt.
+#
+# Built with Xcode 26 and the iOS 26 / watchOS 26 SDKs (the App Store has
+# required them since 2026-04-28), checked for what the App Store looks at,
+# and App Store screenshots taken in the simulators (download them from the
+# run page: "app-screenshots").
+name: Apple apps
+
+on:
+  push:
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple-apps.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: apple-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk 'NR==1 {split($2, v, "."); print v[1]}')
+          if [ "$MAJOR" -lt 26 ]; then echo "::error::The App Store needs Xcode 26 or later"; exit 1; fi
+          xcodebuild -showsdks | grep -iE 'ios|watch'
+
+      - name: Engine and model tests (LiveCore)
+        working-directory: apple/LiveCore
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: apple
+        run: xcodegen generate
+
+      - name: Build for the simulators (unsigned)
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild -project Pickleballers.xcodeproj -scheme Pickleballers \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 60
+
+      - name: Build for real devices, as the App Store gets it (unsigned)
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild -project Pickleballers.xcodeproj -scheme Pickleballers -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+
+      - name: App Store checks
+        working-directory: apple
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Pickleballers.app
+          WATCH="$APP/Watch/Pickleballers.app"
+          plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist" 2>/dev/null; }
+          fail() { echo "::error::$1"; exit 1; }
+          echo "iPhone app: $(lipo -archs "$APP/Pickleballers"), $(du -sh "$APP" | cut -f1), version $(plist "$APP" CFBundleShortVersionString) ($(plist "$APP" CFBundleVersion))"
+          [ -d "$APP/PlugIns/PickleballersWidgets.appex" ] || fail "The widgets are missing from the iPhone app"
+          [ "$(plist "$APP" NSSupportsLiveActivities)" = "true" ] || fail "Live Activities aren't switched on"
+          [ -d "$WATCH" ] || fail "The watch app isn't inside the iPhone app"
+          # Apple Watch Series 9 and later need arm64; older watches arm64_32.
+          ARCHS=$(lipo -archs "$WATCH/Pickleballers")
+          echo "Watch app: $ARCHS"
+          echo "$ARCHS" | grep -qw arm64 || fail "The watch app has no arm64 slice (the App Store requires it)"
+          echo "$ARCHS" | grep -qw arm64_32 || fail "The watch app has no arm64_32 slice (older watches need it)"
+          [ -d "$WATCH/PlugIns/PickleballersWatchScore.appex" ] || fail "The watch-face complication is missing"
+          [ "$(plist "$WATCH" WKCompanionAppBundleIdentifier)" = "com.njohnsen.pickleballers" ] || fail "The watch app doesn't name the iPhone app"
+          for a in "$APP" "$WATCH"; do
+            [ -f "$a/PrivacyInfo.xcprivacy" ] || fail "Privacy manifest missing in $a"
+            plutil -lint "$a/PrivacyInfo.xcprivacy"
+            [ "$(plist "$a" ITSAppUsesNonExemptEncryption)" = "false" ] || fail "ITSAppUsesNonExemptEncryption should be false in $a"
+            [ -f "$a/Assets.car" ] || fail "The app icon catalog is missing in $a"
+          done
+
+      - name: Keep the generated project (download it from the run page)
+        uses: actions/upload-artifact@v5
+        with:
+          name: Pickleballers-xcodeproj
+          path: apple/Pickleballers.xcodeproj
+
+  screenshots:
+    name: App Store screenshots
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        working-directory: apple
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for the simulators
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild -project Pickleballers.xcodeproj -scheme Pickleballers \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 20
+
+      - name: Take the screenshots (practice games, made-up players)
+        working-directory: apple
+        run: bash screenshots.sh build/Build/Products/Debug-iphonesimulator shots
+
+      - name: Keep the screenshots (download them from the run page)
+        uses: actions/upload-artifact@v5
+        with:
+          name: app-screenshots
+          path: apple/shots
+
+      - name: Print small copies of the screenshots (so they can be checked from the log)
+        working-directory: apple/shots
+        run: |
+          mkdir -p ../small
+          for f in *.png; do
+            sips -Z 700 "$f" --out "../small/$f" >/dev/null
+            echo "BEGIN-PNG $f"
+            base64 -i "../small/$f" | fold -w 160
+            echo "END-PNG $f"
+          done

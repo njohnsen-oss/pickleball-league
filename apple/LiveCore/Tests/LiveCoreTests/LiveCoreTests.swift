@@ -81,6 +81,18 @@ final class LiveCoreTests: XCTestCase {
         XCTAssertEqual(add("Point"), .gameOver)
     }
 
+    func testDecodesTheLeaderboard() throws {
+        let json = #"[{"PlayerId":"p2","Name":"Alex Rivera","Elo":1184,"GamesPlayed":20,"Wins":14,"Losses":6,"Archived":false,"WinPct":0.7,"IsProvisional":false,"Confidence":88},{"Name":"Sam","Elo":1000,"Wins":0,"Losses":1,"IsProvisional":true}]"#
+        let rows = try JSONDecoder().decode([LeaderboardRow].self, from: Data(json.utf8))
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].shortName, "Alex R.")
+        XCTAssertEqual(rows[0].rating, 1184)
+        XCTAssertEqual(rows[0].wins, 14)
+        XCTAssertFalse(rows[0].provisional)
+        XCTAssertEqual(rows[1].shortName, "Sam")
+        XCTAssertTrue(rows[1].provisional)
+    }
+
     /// Practice games: made-up players, the league's rules, rematch swaps ends.
     func testPracticeGame() {
         let game = DemoGame.newGame(at: 0)

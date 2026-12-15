@@ -1,21 +1,22 @@
-PICKLEBALLERS FOR APPLE WATCH: GETTING IT TO TESTFLIGHT AND THE APP STORE
-==========================================================================
-Phase 14, 2026-12-15. Everything free is done. The only step left is the
-Apple Developer Program ($99/yr), which Noah decides on. No Mac is needed:
-GitHub's Macs build, sign and upload the app.
+PICKLEBALLERS FOR IPHONE AND APPLE WATCH: TESTFLIGHT AND THE APP STORE
+=======================================================================
+Phases 14-15, 2026-12-15. Everything free is done. The only step left is the
+Apple Developer Program ($99/yr), which Noah decides on (not bought yet). No
+Mac is needed: GitHub's Macs build, sign and upload the apps. One App Store
+listing covers both: the iPhone app carries the watch app.
 
 Where things stand
-  - Built with Xcode 26 and the watchOS 26 SDK, which App Store Connect has
-    required since 2026-04-28. The app has both slices Apple needs
-    (arm64 for Series 9 and later, arm64_32 for older watches).
+  - Built with Xcode 26 and the iOS 26 / watchOS 26 SDKs, which App Store
+    Connect has required since 2026-04-28. The watch app has both slices
+    Apple needs (arm64 for Series 9 and later, arm64_32 for older watches).
   - Practice game (demo mode): anyone, including App Review, can try the app
     without a league passcode. Nothing from a practice game leaves the watch.
-  - Privacy manifest (App/PrivacyInfo.xcprivacy) and the "no export
-    paperwork" flag (ITSAppUsesNonExemptEncryption = NO) are in the app.
+  - Privacy manifests (Phone/ and Watch/PrivacyInfo.xcprivacy) and the "no
+    export paperwork" flag (ITSAppUsesNonExemptEncryption = NO) are in both.
   - Privacy policy and Help pages are on the site (links below).
-  - Screenshots: Actions > Watch app > latest run > Artifacts >
-    watch-screenshots. Every push to watch/ makes fresh ones.
-  - The Watch app workflow checks all of this on every change.
+  - Screenshots (iPhone 6.9-inch and watch): Actions > Apple apps > latest
+    run > Artifacts > app-screenshots. Every push to apple/ makes fresh ones.
+  - The Apple apps workflow checks all of this on every change.
 
 
 1. SIGN-UP DAY (Noah, about an hour, from your phone or the Windows PC)
@@ -24,11 +25,11 @@ Where things stand
    on your iPhone (easiest), or developer.apple.com/programs/enroll. $99/yr.
    Approval can take a day or two.
 2. developer.apple.com > Certificates, Identifiers & Profiles > Identifiers >
-   + > App IDs > App: register com.njohnsen.pickleballers.watchapp
-   (description "Pickleballers").
+   + > App IDs > App: register com.njohnsen.pickleballers (description
+   "Pickleballers"). The upload registers the widget and watch IDs itself.
 3. App Store Connect > Apps > + > New App:
-     Platform watchOS, Name "Pickleballers" (if taken: "Pickleballers Scorer"),
-     Language English (U.S.), Bundle ID the one above, SKU pickleballers-watch,
+     Platform iOS, Name "Pickleballers" (if taken: "Pickleballers League"),
+     Language English (U.S.), Bundle ID the one above, SKU pickleballers,
      Full access.
 4. App Store Connect > Users and Access > Integrations > App Store Connect
    API > Team Keys > +: name "GitHub upload", access App Manager. Download
@@ -41,7 +42,7 @@ Where things stand
      ASC_KEY_P8      open the .p8 in Notepad, copy everything, paste
      APPLE_TEAM_ID   developer.apple.com > Account > Membership details > Team ID
    Never paste these into a chat. Then delete the .p8 download.
-6. GitHub > Actions > "Watch app to TestFlight" > Run workflow. About 20
+6. GitHub > Actions > "Apps to TestFlight" > Run workflow. About 20
    minutes. The build appears in App Store Connect > TestFlight soon after.
    Tell Claude if it fails; the log says why.
 
@@ -49,14 +50,15 @@ Where things stand
 2. TESTING WITH THE LEAGUE (TestFlight, league only)
 ----------------------------------------------------
 1. App Store Connect > the app > TestFlight > External Testing > + > group
-   "League". Add the build. What to Test: "Score the live league game from
-   your watch. Practice game works without a passcode."
+   "League". Add the build. What to Test: "The league in an app: standings,
+   logging games, and scoring the live game from the Score tab or your watch.
+   Practice game works without a passcode."
 2. Submit it for Beta App Review (usually about a day; only the first build
    of each version needs it). Use the review notes in part 5.
 3. Turn on Public Link and share it with the league.
-4. Players: install TestFlight on the iPhone paired with their watch, open
-   the link, tap Install. The app goes to the watch (if not: Watch app on the
-   iPhone > Available Apps > Install).
+4. Players: install TestFlight on their iPhone, open the link, tap Install.
+   The watch app goes to a paired watch (if not: Watch app on the iPhone >
+   Available Apps > Install).
 5. A TestFlight build stops working after 90 days. Run the upload again
    before then (the build number goes up by itself).
 
@@ -75,7 +77,7 @@ Where things stand
 4. THE LISTING (copy into App Store Connect)
 --------------------------------------------
 Name (30 max):        Pickleballers
-Subtitle (30 max):    Pickleball score on your wrist
+Subtitle (30 max):    Your pickleball league, live
 Category:             Sports
 Price:                Free
 Age rating:           answer No to every question (4+)
@@ -85,40 +87,44 @@ Privacy Policy URL:   https://njohnsen-oss.github.io/pickleball-league/privacy.h
 Keywords (100 max):   pickleball,score,scorekeeper,doubles,singles,league,serve,rally,tracker,referee,paddle,dink
 
 Promotional text (170 max):
-Call the score, track the serve and keep your league's live game in step
-with the phone and the TV, right from your Apple Watch.
+Standings, every game, and the live score on your lock screen. Score from
+your phone or your Apple Watch, and the TV scoreboard follows every rally.
 
 Description:
-Keep score of pickleball from your wrist.
+Your pickleball league in one app: standings, every game, and the live score.
 
-Tap Point when the serving side wins the rally and Fault when it loses it.
-Pickleballers calls the score the way players do (6-4-2), shows who serves
-next, and buzzes differently for a side out, second server and game point,
-so you can keep your eyes on the ball.
+Score the live game with big Point and Fault buttons on your iPhone or Apple
+Watch. Pickleballers calls the score the way players do (6-4-2), shows who
+serves next, and buzzes differently for a side out, second server and game
+point, so you can keep your eyes on the ball. The TV scoreboard and every
+other phone follow each rally.
 
-- Singles and doubles, traditional side-out scoring, games to 11, win by 2
-- Undo for any tap
-- Follows your league's live game: the phone and the TV scoreboard update
-  with every tap
-- Save the game to the league, then start the rematch with ends swapped
-- Watch-face complication with the live score
-- Practice game: try it with made-up players, no passcode needed
+- Live score on the lock screen and in the Dynamic Island
+- Home and lock screen widget: the live score, or the top of the standings
+- Standings and ratings, game history, player stats, brackets and teams
+- Log a finished game in seconds
+- Singles and doubles, traditional side-out scoring, win by 2, with Undo
+- Apple Watch app with a watch-face complication
+- Practice game: try the scorer with made-up players, no passcode needed
 
-Scoring a league game needs your league's admin or scorekeeper passcode.
+Logging and scoring league games needs your league's admin or scorekeeper
+passcode.
 
-Screenshots: the newest watch size in the watch-screenshots download (Ultra
-first). App Store Connect accepts these sizes as they are.
+Screenshots: from the app-screenshots download, the iphone-* files for
+the 6.9-inch iPhone slot and the watch-* files for Apple Watch (Ultra first).
+They're the sizes App Store Connect asks for.
 
 
 5. REVIEW NOTES (paste into App Review Information > Notes)
 -----------------------------------------------------------
-Pickleballers keeps score of pickleball games for a league. Scoring the
-league's live game needs the league's scorekeeper passcode, which only
-league members have, so there is no demo account. Every feature can be
-tried without it: open the app and tap Practice game on the first screen.
-Tap Point and Fault to score, Undo to take back a rally, and Play again when
-the game ends. Practice games use made-up players and are never sent to the
-server.
+Pickleballers is our pickleball league's app. Standings, history and player
+pages are open to everyone. Logging and scoring league games needs the
+league's scorekeeper passcode, which only league members have, so there is
+no demo account. The scorer can be tried without it: open the Score tab and
+tap Practice game (on Apple Watch: Practice game on the first screen). Tap
+Point and Fault to score, Undo to take back a rally, and Play again when the
+game ends; the lock-screen live score follows along. Practice games use
+made-up players and are never sent to the server.
 Sign-in required: No (leave the demo account fields empty).
 
 
@@ -129,8 +135,8 @@ Do you collect data? Yes.
     Used for: App Functionality
     Linked to the user's identity: No
     Used for tracking: No
-Nothing else. (This matches the app's privacy manifest. The passcode stays
-in the watch's keychain; practice games stay on the watch.)
+Nothing else. (This matches the apps' privacy manifests. The passcode stays
+in the device's keychain; practice games stay on the device.)
 Export compliance: already answered inside the app; App Store Connect won't
 ask.
 
@@ -140,6 +146,9 @@ ask.
 - The FreightWise name: keep it out of the App Store listing (it's your
   employer's name). The app is just "Pickleballers". Ask the company first
   if you ever want their name on it.
+- Lock-screen score on every phone: needs an Apple push key (comes with the
+  paid account) and a small addition to the league server. Until then it
+  updates on the phone that has the app open.
 - A contact address: the Help page sends people to the league admin or a
   GitHub issue. If you'd like an email there, make a free one just for the
   app (not your work address) and Claude adds it.
