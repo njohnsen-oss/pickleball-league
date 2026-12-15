@@ -2,7 +2,8 @@
 # Google Play screenshots of the Android app (Phase 16), taken in the
 # emulator on GitHub's Linux runners. The Score screens are practice games
 # with made-up players, opened straight to a moment by intent extras (see
-# MainActivity); the last one is the live standings tab.
+# MainActivity); the last one is the More tab. (Not Standings: it is the
+# live league site, with real players' names, and store screenshots are public.)
 #
 #   bash screenshots.sh <app-debug.apk> <output folder>
 set -euo pipefail
@@ -27,7 +28,7 @@ for scene in "1-rally|PPFPFFPPPFFPPFPFPPFFPP" "2-game-point|PPFPFFPPPFFPPFPFPPFF
   sleep 6
   adb exec-out screencap -p > "$OUT/android-${scene%%|*}.png"
 done
-adb shell am start -S -W -n "$APP/.MainActivity" --es startTab standings >/dev/null
-sleep 20
-adb exec-out screencap -p > "$OUT/android-4-standings.png"
+adb shell am start -S -W -n "$APP/.MainActivity" --es startTab more >/dev/null
+sleep 6
+adb exec-out screencap -p > "$OUT/android-4-more.png"
 ls -l "$OUT"
