@@ -1,0 +1,92 @@
+SUPABASE: THE LEAGUE'S NEW BACKEND (PHASE 10)
+=============================================
+The league is moving off the Google Sheet and Apps Script onto Supabase.
+The new backend answers exactly the same requests as Code.gs, so the site,
+the watch app and the Shortcut only change the URL they call.
+No passcodes, keys or secrets go in this file or anywhere in this repo.
+
+
+1. WHAT LIVES WHERE
+-------------------
+Projects (Supabase org "Pickleballers", free plan, US East Ohio):
+  pickleballers        live      tgrolwvczrxyaywkvhmn
+  pickleballers-test   TEST      dyctyyfhuxmrihgarfrm
+Backend URL (Edge Function "league"):
+  live  https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league   (not deployed yet)
+  TEST  https://dyctyyfhuxmrihgarfrm.supabase.co/functions/v1/league
+Code    supabase/functions/league/
+          index.ts        the web endpoint (GET reads, POST writes, CORS)
+          handler.js      every action, same answers as Code.gs doGet/doPost
+          core.js         rating model, checks, live scoring engine
+          store-pg.js     reads/writes the database
+          store-memory.js the same, in memory, for tests
+Tables  supabase/migrations/ (schema `league`, not reachable from the
+        Data API; only the function gets in):
+          players games rallies teams brackets   = the Sheet's tabs
+          leagues        league name and DUPR anchor (were Script Properties)
+          live_games     the game being scored, one row per court (was the cache)
+          request_results  so a retried Save never makes a second game
+Passcodes  Edge Function secrets ADMIN_PASSCODE and SCORER_PASSCODE, set by
+        Noah in each project: Dashboard > Edge Functions > Secrets. Same two
+        roles as today. Changing one takes effect at once, no redeploy.
+
+
+2. HOW WE KNOW IT MATCHES
+-------------------------
+tests/unit/supabase-parity.test.js runs Code.gs and the new backend side by
+side on 95 games and ~125 requests (reads, every write, passcodes, teams,
+brackets, live taps, save, rematch) plus 2,000 random games through both
+scoring engines, and fails on any difference. It runs with every other test.
+On 2026-12-14 the live league (14 players, 131 games) was copied into TEST
+and all 23 read answers (leaderboard, every game, every player's profile and
+rating history, singles suggestions, settings) matched Code.gs exactly.
+
+The rating math in core.js is ~60x faster than Code.gs (same results to the
+last bit): a full recalculation takes ~10 ms at 100 games, ~0.7 s at 800.
+Edge Functions allow 2 s of CPU per request, so past ~1,200 games saves will
+need incremental ratings. Plenty of room for now.
+
+
+3. PREVIEW ON A PHONE (TEST)
+----------------------------
+Open the site with the TEST backend:
+  https://njohnsen-oss.github.io/pickleball-league/?api=https%3A%2F%2Fdyctyyfhuxmrihgarfrm.supabase.co%2Ffunctions%2Fv1%2Fleague
+A strip on every page says it isn't the live league. "Use the live league"
+switches that phone back. Writes on TEST need the TEST passcodes.
+
+
+4. SHIP A BACKEND CHANGE
+------------------------
+Always TEST first. With the Supabase CLI signed in (scoped token):
+  supabase functions deploy league --project-ref dyctyyfhuxmrihgarfrm
+  (check on TEST, then the same with tgrolwvczrxyaywkvhmn)
+supabase/config.toml keeps JWT checks off for this function: the site,
+watch and Shortcut send no Supabase sign-in, and the passcodes guard writes.
+Database changes: a new file in supabase/migrations/, applied to TEST first.
+
+
+5. CUTOVER PLAN (Noah's merge is the switch)
+--------------------------------------------
+1. Noah backs up the Sheet (Drive > Make a copy, "Pickleball Database
+   backup YYYY-MM-DD") and sets the passcodes in the live project.
+2. Tables + function go to the live project; the latest Sheet data is
+   copied in (read-only on the Sheet side) and compared again.
+3. PR: js/config.js DEFAULT_API_URL -> the live function URL, the watch
+   app's LeagueConfig.defaultURL too. Noah merges = cutover.
+4. Noah points the Apple Watch Shortcut at the new URL.
+5. Code.gs refuses writes with "The league has moved" so nothing lands in
+   the old Sheet by mistake. Reads keep working for old bookmarks.
+6. The weekly power rankings post reads the league from the new backend
+   (getLeaderboard / getGames, no key needed) instead of the Sheet.
+Undo before step 5: switch DEFAULT_API_URL back. Games saved on Supabase in
+between are copied back to the Sheet by script.
+
+
+6. KNOWN DIFFERENCES FROM CODE.GS
+---------------------------------
+- Scores must be whole numbers 0-99 (the Sheet took anything numeric).
+- A live game is kept until replaced; like the old cache, one older than
+  6 hours is treated as gone.
+- Removed brackets and removed teams weren't copied over (the Sheet's
+  public reads don't list them); none existed at the first copy.
+- "Fix the Sheet" in Settings has nothing to fix any more and says so.
