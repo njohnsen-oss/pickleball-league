@@ -1,0 +1,123 @@
+// In-memory league data for tests: the same interface as store-pg.js.
+// Records are kept in the Sheet shape the handler works with.
+
+const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+
+export function createMemoryStore(seed = {}) {
+  const db = {
+    players: clone(seed.players || []),
+    games: clone(seed.games || []),
+    rallies: clone(seed.rallies || []),
+    teams: clone(seed.teams || []),
+    brackets: clone(seed.brackets || []),
+    settings: clone(seed.settings || { name: '', duprAnchor: null }),
+    requests: {},
+    live: {},
+  };
+  const nowMs = seed.now || (() => Date.now());
+
+  const tx = {
+    async players() { return clone(db.players); },
+    async games() { return clone(db.games); },
+    async rallySummary() {
+      const summary = {};
+      db.rallies.forEach((r) => {
+        const s = summary[r.GameId] || (summary[r.GameId] = { count: 0, durationSec: 0 });
+        s.count += 1;
+        s.durationSec = Math.max(s.durationSec, Number(r.ElapsedSec) || 0);
+      });
+      return summary;
+    },
+    async rallyCount() { return db.rallies.length; },
+    async gameRallies(gameId) { return clone(db.rallies.filter((r) => r.GameId === gameId).sort((a, b) => a.Seq - b.Seq)); },
+    async teams() { return clone(db.teams); },
+    async brackets() { return clone(db.brackets); },
+    async settings() { return clone(db.settings); },
+    async setSettings(patch) { Object.assign(db.settings, clone(patch)); },
+    async addPlayer(row) { db.players.push(clone(row)); },
+    async setPlayerArchived(id, archived) { db.players.forEach((p) => { if (p.PlayerId === id) p.Archived = archived; }); },
+    async saveStats(stats) {
+      db.players.forEach((p) => {
+        const s = stats[p.Name];
+        if (s) Object.assign(p, { Elo: s.Elo, GamesPlayed: s.GamesPlayed, Wins: s.Wins, Losses: s.Losses });
+      });
+    },
+    async nextGameId() {
+      let max = 0;
+      db.games.concat(db.rallies).forEach((g) => {
+        const m = /^g(\d+)$/.exec(String(g.GameId));
+        if (m) max = Math.max(max, Number(m[1]));
+      });
+      return 'g' + (max + 1);
+    },
+    async addGame(row) { db.games.push(clone(row)); },
+    async updateGame(row) {
+      const g = db.games.find((x) => x.GameId === row.GameId);
+      ['Date', 'Format', 'SideA_Player1', 'SideA_Player2', 'SideB_Player1', 'SideB_Player2', 'ScoreA', 'ScoreB'].forEach((k) => { g[k] = row[k]; });
+    },
+    async deleteGame(gameId) {
+      db.games = db.games.filter((g) => g.GameId !== gameId);
+      db.rallies = db.rallies.filter((r) => r.GameId !== gameId);
+    },
+    async saveGameRatings(rows) {
+      const byId = {};
+      rows.forEach((r) => { byId[r.GameId] = r; });
+      db.games.forEach((g) => {
+        const r = byId[g.GameId];
+        if (!r) return;
+        ['Winner', 'EloDeltaA', 'EloDeltaB', 'EloDeltaA1', 'EloDeltaA2', 'EloDeltaB1', 'EloDeltaB2'].forEach((k) => { g[k] = r[k]; });
+      });
+    },
+    async addRallies(gameId, rows) {
+      rows.forEach((r) => db.rallies.push({
+        GameId: gameId, Seq: r[0], ElapsedSec: r[1], ServingSide: r[2], Server: r[3],
+        ServerNumber: r[4], Result: r[5], ScoreA: r[6], ScoreB: r[7],
+      }));
+    },
+    async deleteRallies(gameId) {
+      const before = db.rallies.length;
+      db.rallies = db.rallies.filter((r) => r.GameId !== gameId);
+      return before - db.rallies.length;
+    },
+    async addTeam(row) { db.teams.push(clone(row)); },
+    async updateTeam(row) { const t = db.teams.find((x) => x.TeamId === row.TeamId); t.Name = row.Name; t.Color = row.Color; },
+    async archiveTeam(id) { db.teams.forEach((t) => { if (t.TeamId === id) t.Archived = true; }); },
+    async addBracket(row) { db.brackets.push(clone(row)); },
+    async updateBracket(row) { const i = db.brackets.findIndex((b) => b.BracketId === row.BracketId); db.brackets[i] = clone(row); },
+    async setBracketStatus(id, status) { db.brackets.forEach((b) => { if (b.BracketId === id) b.Status = status; }); },
+    async requestResult(key, maxAgeMs) {
+      const r = db.requests[key];
+      return r && nowMs() - r.at < maxAgeMs ? clone(r.result) : null;
+    },
+    async saveRequestResult(key, result) { db.requests[key] = { at: nowMs(), result: clone(result) }; },
+    async liveRecord(court) { return clone(db.live[court] || null); },
+    async liveVersion(court) { return db.live[court] ? db.live[court].version : null; },
+    async putLive(court, record) { db.live[court] = clone(record); },
+    async clearLive(court) { delete db.live[court]; },
+  };
+
+  // One write at a time, like the database's league lock.
+  let queue = Promise.resolve();
+  const serial = (fn) => {
+    const run = queue.then(() => fn(tx));
+    queue = run.catch(() => {});
+    return run;
+  };
+  // A failed write leaves nothing behind (the database rolls back).
+  const transactional = (fn) => serial(async () => {
+    const snapshot = clone({ ...db, live: db.live });
+    try {
+      return await fn(tx);
+    } catch (err) {
+      Object.assign(db, snapshot);
+      throw err;
+    }
+  });
+
+  return {
+    db,
+    read: (fn) => fn(tx),
+    write: transactional,
+    live: (court, fn) => transactional(fn),
+  };
+}
