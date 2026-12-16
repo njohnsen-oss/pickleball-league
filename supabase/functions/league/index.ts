@@ -29,7 +29,11 @@ Deno.serve(async (req: Request) => {
       const params = Object.fromEntries(new URL(req.url).searchParams.entries());
       result = await handle({ method: 'GET', params });
     } else if (req.method === 'POST') {
-      result = await handle({ method: 'POST', body: await req.text() });
+      // The caller's network address, for the passcode try limit. Supabase
+      // puts the real one first in x-forwarded-for.
+      const forwarded = req.headers.get('x-forwarded-for') || '';
+      const client = forwarded.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown';
+      result = await handle({ method: 'POST', body: await req.text(), client });
     } else {
       result = { error: 'Use GET or POST' };
     }

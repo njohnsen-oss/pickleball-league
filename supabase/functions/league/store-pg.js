@@ -325,7 +325,31 @@ export function createPgStore(sql, leagueSlug) {
   }
 
   const root = sql;
+  const at = (ms) => new Date(ms).toISOString();
   return {
+    // Passcode try limit: wrong tries per hashed network address, newest first.
+    async passcodeTries(key, sinceMs) {
+      const L = await lookUpLeague();
+      const rows = await sql`
+        select tried_at from league.passcode_tries
+        where league_id = ${L} and client_key = ${key} and not cleared and tried_at >= ${at(sinceMs)}
+        order by tried_at desc limit 20`;
+      return rows.map((r) => new Date(r.tried_at).getTime());
+    },
+    async addPasscodeTry(key, atMs, pruneBeforeMs) {
+      const L = await lookUpLeague();
+      await sql`delete from league.passcode_tries where league_id = ${L} and tried_at < ${at(pruneBeforeMs)}`;
+      await sql`insert into league.passcode_tries (league_id, client_key, tried_at) values (${L}, ${key}, ${at(atMs)})`;
+    },
+    async clearPasscodeTries(key) {
+      const L = await lookUpLeague();
+      await sql`update league.passcode_tries set cleared = true where league_id = ${L} and client_key = ${key} and not cleared`;
+    },
+    async wrongPasscodeTries(sinceMs) {
+      const L = await lookUpLeague();
+      const rows = await sql`select count(*)::int as n from league.passcode_tries where league_id = ${L} and tried_at >= ${at(sinceMs)}`;
+      return rows[0].n;
+    },
     read: async (fn) => fn(txOf(root, await lookUpLeague())),
     write: (fn) => locked('league', fn),
     live: (court, fn) => locked('live:' + court, fn),
