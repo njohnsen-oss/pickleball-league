@@ -162,7 +162,8 @@ function fakeAuth() {
 
   // 10. Undo: own game, within 15 minutes; admin can always undo.
   ok(/only undo a game you added/.test(err(await post({ action: 'undoMyGame', session: blakeTok2, gameId: logged.game.GameId }))), 'cannot undo someone else\'s game');
-  ok((await post({ action: 'undoMyGame', session: averyNow, gameId: logged.game.GameId })).ok !== false, 'player undoes own game');
+  const undone = await post({ action: 'undoMyGame', session: averyNow, gameId: logged.game.GameId });
+  ok(!undone.error && (await get({ action: 'getGames' })).every((g) => g.GameId !== logged.game.GameId), 'player undoes own game: ' + err(undone));
   minutes(16);
   const averyLater = (await post({ action: 'refreshSignIn', refreshToken: 'ref-' + averyNow })).session;
   ok(/more than 15 minutes/.test(err(await post({ action: 'undoMyGame', session: averyLater.accessToken, gameId: first.game.GameId }))), 'undo window is 15 minutes');
