@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'pickleball-static-v27-passcode-limit';
+const STATIC_CACHE = 'pickleball-static-v28-tv-layout';
 const STATIC_ASSETS = [
   './',
   './index.html',
