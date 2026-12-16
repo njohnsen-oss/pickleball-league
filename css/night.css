@@ -703,7 +703,7 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .tv-gamepoint.tv-winby2 { background: transparent; color: var(--neon); box-shadow: inset 0 0 0 0.12em var(--neon); animation: none; }
 
 /* Double-digit calls (10 – 10 – 1) shrink a step so they stay inside the TV's centre column. */
-.tv-call.long { font-size: clamp(26px, min(7.6vh, 4.9vw), 104px); }
+.tv-call.long { font-size: calc(clamp(26px, min(7.6vh, 4.9vw), 104px) * var(--fit, 1)); }
 
 /* ---- Matchmaking (Phase 2) ---- */
 .mm-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 6px; }
