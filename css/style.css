@@ -2130,7 +2130,8 @@ body.tv-page { padding-left: 0; }
 .tv-team-player { display: inline-flex; align-items: center; gap: 0.4em; max-width: 100%; min-width: 0; white-space: nowrap; }
 .tv-team-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tv-team-name { max-width: 100%; overflow-wrap: anywhere; }
-.tv-av { width: 1.65em; height: 1.65em; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: var(--tc); color: #fff; font-size: 0.6em; font-weight: 800; letter-spacing: 0.02em; }
+/* Same circle as before (about one letter tall); smaller initials so two wide letters like "MW" stay inside it. */
+.tv-av { width: 2.25em; height: 2.25em; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: var(--tc); color: #fff; font-size: 0.44em; font-weight: 800; letter-spacing: 0; }
 /* --fit (set by js/live-view.js) shrinks a score or call that would still be too wide on a given TV's fonts. */
 .tv-score { font-size: calc(min(clamp(76px, min(27vh, 17vw), 380px), 58cqi) * var(--fit, 1)); font-weight: 800; line-height: 0.92; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; text-shadow: 0 0.06em 0.25em rgba(0, 0, 0, 0.25); }
 .tv-score.bump { animation: tv-bump 0.65s cubic-bezier(0.2, 1.5, 0.4, 1); }

@@ -59,6 +59,7 @@ const list = (dir) => fs.readdirSync(path.join(__dirname, dir)).filter((f) => f.
       let tries = 0;
       while (!r.ok && tries < retries) { tries += 1; console.log(`  retry ${file}`); r = await run(file, timeoutMs); }
       console.log(`  ${r.ok ? 'ok  ' : 'FAIL'} ${file} (${r.secs}s)${r.ok && tries ? ' passed on retry' : ''}`);
+      if (r.ok && process.env.SHOTS_LOG) r.out.split('\n').filter((l) => l.startsWith('SHOT ')).forEach((l) => console.log(l)); // temporary
       if (!r.ok) { failed.push(file); console.log(r.out.split('\n').map((l) => '       ' + l).join('\n')); }
     }
   }

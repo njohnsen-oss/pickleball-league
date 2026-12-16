@@ -5,7 +5,7 @@
 //   - the call in the middle ("10 – 10 – 2") fits its middle column and never
 //     runs into the team cards on either side;
 //   - the middle column's pills and win-chance bar stay inside it;
-//   - player and team names stay inside their card;
+//   - player and team names stay inside their card, initials inside their circle;
 //   - on a TV-shaped screen the whole board fits without scrolling.
 // Boxes are measured on the drawn letters (not the CSS boxes), so a check
 // fails only when ink really touches ink.
@@ -61,7 +61,7 @@ function eventsTo(setup, want) {
   return { events, state: s };
 }
 
-const LOG_SHOTS = ['tv-1080p-long-names', 'tv-1080p-deuce-12-12', 'tv-720p-midgame', 'tv-browser-960-long-names', 'tv-4k-start',
+const LOG_SHOTS = ['tv-1080p-long-names', 'tv-1080p-deuce-12-12', 'tv-720p-midgame', 'tv-browser-960-long-names', 'tv-4k-start', 'tv-1080p-start', 'tv-720p-long-names',
   'screen-4x3-long-names', 'phone-portrait-long-names', 'phone-landscape-deuce-12-12'];
 let current = null;
 async function backend(route) {
@@ -120,6 +120,7 @@ function measure() {
       if (!inside(n.ink, card)) problems.push(`Team ${S} name "${n.el.textContent}" spills out of its card`);
     });
     if (overlap(score, pillBox)) problems.push(`Team ${S} score touches the Serving pill`);
+    team.querySelectorAll('.tv-av').forEach((av) => { if (!inside(ink(av), rect(av), 0.5)) problems.push(`Team ${S} initials "${av.textContent}" spill out of their circle`); });
     const offCenter = Math.abs((score.l + score.r) / 2 - (card.l + card.r) / 2) / card.w;
     if (offCenter > 0.02) problems.push(`Team ${S} score is ${(offCenter * 100).toFixed(1)}% off center`);
     sides[S] = { scorePx: Math.round(score.h), cardH: Math.round(card.h), offCenterPct: Math.round(offCenter * 1000) / 10 };
