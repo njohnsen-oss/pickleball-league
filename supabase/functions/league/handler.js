@@ -93,7 +93,10 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       return;
     }
     await store.addPasscodeTry(key, nowMs, nowMs - 2 * TRY_DAY_MS);
-    if (lockLeftMs([nowMs].concat(tries), nowMs) > 0) C.fail(TOO_MANY_TRIES);
+    // Read again after saving this try, so wrong tries sent all at once see
+    // each other and can't slip past the limit together.
+    const after = await store.passcodeTries(key, nowMs - TRY_WINDOW_MS);
+    if (lockLeftMs(after.length ? after : [nowMs].concat(tries), nowMs) > 0) C.fail(TOO_MANY_TRIES);
   }
 
   // ---- Reads ----

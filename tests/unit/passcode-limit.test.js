@@ -77,6 +77,22 @@ const TOO_MANY = /Too many wrong passcode tries/;
   for (let i = 0; i < 7; i++) await handle({ method: 'POST', body: JSON.stringify({ action: 'verifyAdmin', passcode: 'x' + i }) });
   ok((await handle({ method: 'POST', body: JSON.stringify({ action: 'verifyAdmin', passcode: A }) })).role === 'admin', 'no client, no limit');
 
+  // 13. Wrong tries sent all at once still lock: of 8 sent together, at most
+  // 5 get the plain answer, and the address is locked straight after.
+  // The database answers over the network, so here each read is taken first
+  // and handed back a moment later, the way parallel requests see it.
+  minutes(3 * 24 * 60);
+  const readTries = store.passcodeTries;
+  store.passcodeTries = async (...args) => {
+    const rows = await readTries(...args);
+    await new Promise((r) => setTimeout(r, 5));
+    return rows;
+  };
+  const burst = await Promise.all(Array.from({ length: 8 }, (_, i) => verify('burst' + i, '192.0.2.50')));
+  const plain = burst.filter((r) => /Incorrect passcode/.test(r.error || '')).length;
+  ok(plain <= 5, 'a burst gets at most 5 plain answers: ' + plain);
+  ok(TOO_MANY.test((await verify(A, '192.0.2.50')).error), 'locked right after a burst');
+
   console.log(`PASS passcode-limit: ${checks} checks`);
 })().catch((err) => {
   console.log('FAIL passcode-limit: ' + err.message);
