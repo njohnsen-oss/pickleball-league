@@ -17,6 +17,14 @@ const LIVE_WAIT_MAX_MS = 5000;
 const LIVE_WAIT_STEP_MS = 100;
 const LIVE_EXPIRY_MS = 6 * 60 * 60 * 1000; // the old cache's 6 hours
 const REQUEST_RESULT_MS = 10 * 60 * 1000;
+// Passcode try limit (Phase 9b): 5 wrong passcodes from one network address
+// within 10 minutes refuses every passcode from that address for 2 minutes.
+// The right passcode clears the count. Addresses are kept only as a hash.
+const TRY_LIMIT = 5;
+const TRY_WINDOW_MS = 10 * 60 * 1000;
+const TRY_LOCK_MS = 2 * 60 * 1000;
+const TRY_DAY_MS = 24 * 60 * 60 * 1000;
+const TOO_MANY_TRIES = 'Too many wrong passcode tries. Wait 2 minutes, then try again.';
 
 export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
@@ -45,6 +53,51 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   }
 
   const checkScorer = (passcode) => passcodeRole(passcode);
+
+  // ---- Passcode try limit ----
+
+  // A hash of the network address, salted with the admin passcode so the
+  // stored value can't be turned back into an address. Changing the admin
+  // passcode starts every count over, which is fine.
+  async function clientKeyOf(client) {
+    const data = new TextEncoder().encode(String(getEnv('ADMIN_PASSCODE') || '') + '|' + String(client));
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  }
+
+  // Milliseconds left on this address's lock, or 0. `tries` is newest first.
+  function lockLeftMs(tries, nowMs) {
+    const recent = tries.filter((t) => nowMs - t < TRY_WINDOW_MS);
+    if (recent.length < TRY_LIMIT) return 0;
+    return Math.max(0, TRY_LOCK_MS - (nowMs - recent[0]));
+  }
+
+  function matchesAnyPasscode(passcode) {
+    const admin = getEnv('ADMIN_PASSCODE');
+    const scorer = getEnv('SCORER_PASSCODE');
+    return Boolean(passcode && ((admin && sameSecret(passcode, admin)) || (scorer && sameSecret(passcode, scorer))));
+  }
+
+  // Runs before every write. Only a passcode that was sent and matches
+  // neither passcode counts as a wrong try; leaving it out doesn't.
+  // Without a client (tests that don't ask for it) there's no limit.
+  async function gatePasscode(passcode, client) {
+    if (!client || !store.passcodeTries) return;
+    const key = await clientKeyOf(client);
+    const nowMs = now().getTime();
+    const tries = await store.passcodeTries(key, nowMs - TRY_WINDOW_MS);
+    if (lockLeftMs(tries, nowMs) > 0) C.fail(TOO_MANY_TRIES);
+    if (!passcode) return;
+    if (matchesAnyPasscode(passcode)) {
+      if (tries.length) await store.clearPasscodeTries(key);
+      return;
+    }
+    await store.addPasscodeTry(key, nowMs, nowMs - 2 * TRY_DAY_MS);
+    // Read again after saving this try, so wrong tries sent all at once see
+    // each other and can't slip past the limit together.
+    const after = await store.passcodeTries(key, nowMs - TRY_WINDOW_MS);
+    if (lockLeftMs(after.length ? after : [nowMs].concat(tries), nowMs) > 0) C.fail(TOO_MANY_TRIES);
+  }
 
   // ---- Reads ----
 
@@ -464,8 +517,9 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     }
   }
 
-  async function doPost(body) {
+  async function doPost(body, client) {
     const action = body.action;
+    await gatePasscode(body.passcode, client);
     const court = courtOf(body.court);
     // Live actions skip the league write lock, so a watch tap never queues
     // behind a slow save (Code.gs: live lock vs script lock).
@@ -484,7 +538,12 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       return liveSave(court);
     }
     switch (action) {
-      case 'verifyAdmin': return { ok: true, role: passcodeRole(body.passcode) };
+      case 'verifyAdmin': {
+        const role = passcodeRole(body.passcode);
+        if (role !== 'admin' || !client || !store.wrongPasscodeTries) return { ok: true, role };
+        // Only the admin sees how many wrong tries came in over the last day.
+        return { ok: true, role, wrongTriesToday: await store.wrongPasscodeTries(now().getTime() - TRY_DAY_MS) };
+      }
       case 'setDuprAnchor': checkPasscode(body.passcode); return store.write((tx) => setDuprAnchor(tx, body.player, body.rating));
       case 'createBracket': checkPasscode(body.passcode); return store.write((tx) => createBracket(tx, body.bracket));
       case 'updateBracket': {
@@ -531,7 +590,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return (err && err.message) || String(err);
   }
 
-  return async function handle({ method, params = {}, body = '' }) {
+  return async function handle({ method, params = {}, body = '', client = '' }) {
     if (method === 'GET') {
       try {
         return await doGet(params);
@@ -543,7 +602,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     try { parsed = typeof body === 'string' ? JSON.parse(body) : body; } catch (e) { parsed = null; }
     if (!parsed || typeof parsed !== 'object') return { error: 'Send the request as JSON' };
     try {
-      return await doPost(parsed);
+      return await doPost(parsed, client);
     } catch (err) {
       const message = messageOf(err);
       if (parsed.action === 'liveSave' || (parsed.action === 'liveTap' && parsed.tap === 'Save')) return { error: message, text: 'Not saved: ' + message };

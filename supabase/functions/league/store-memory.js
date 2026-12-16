@@ -13,6 +13,7 @@ export function createMemoryStore(seed = {}) {
     settings: clone(seed.settings || { name: '', duprAnchor: null }),
     requests: {},
     live: {},
+    passcodeTries: [], // { key, at (ms), cleared }
   };
   const nowMs = seed.now || (() => Date.now());
 
@@ -114,8 +115,24 @@ export function createMemoryStore(seed = {}) {
     }
   });
 
+  // Passcode try limit: wrong tries per hashed network address.
+  const passcodeTries = async (key, sinceMs) => db.passcodeTries
+    .filter((t) => t.key === key && !t.cleared && t.at >= sinceMs)
+    .map((t) => t.at)
+    .sort((a, b) => b - a);
+  const addPasscodeTry = async (key, atMs, pruneBeforeMs) => {
+    db.passcodeTries = db.passcodeTries.filter((t) => t.at >= pruneBeforeMs);
+    db.passcodeTries.push({ key, at: atMs, cleared: false });
+  };
+  const clearPasscodeTries = async (key) => { db.passcodeTries.forEach((t) => { if (t.key === key) t.cleared = true; }); };
+  const wrongPasscodeTries = async (sinceMs) => db.passcodeTries.filter((t) => t.at >= sinceMs).length;
+
   return {
     db,
+    passcodeTries,
+    addPasscodeTry,
+    clearPasscodeTries,
+    wrongPasscodeTries,
     read: (fn) => fn(tx),
     write: transactional,
     live: (court, fn) => transactional(fn),

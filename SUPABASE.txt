@@ -26,11 +26,20 @@ Tables  supabase/migrations/ (schema `league`, not reachable from the
           leagues        league name and DUPR anchor (were Script Properties)
           live_games     the game being scored, one row per court (was the cache)
           request_results  so a retried Save never makes a second game
+          passcode_tries wrong passcodes, by a hash of the caller's network
+                         address (Phase 9b try limit, below)
           snapshots      a copy of every league table, taken nightly at 3:15 am
                          Central and kept 30 days (the free plan has no backups)
 Passcodes  Edge Function secrets ADMIN_PASSCODE and SCORER_PASSCODE, set by
         Noah in each project: Dashboard > Edge Functions > Secrets. Same two
         roles as today. Changing one takes effect at once, no redeploy.
+Try limit (Phase 9b): 5 wrong passcodes from one network address within
+        10 minutes refuses every passcode from that address for 2 minutes
+        ("Too many wrong passcode tries. Wait 2 minutes, then try again.").
+        The right passcode clears the count. Phones on the same Wi-Fi share
+        an address, so one person's typos can make the others wait too.
+        Settings shows the admin how many wrong tries came in over the last
+        day. Addresses are stored only as a hash salted with ADMIN_PASSCODE.
 
 
 2. HOW WE KNOW IT MATCHES
