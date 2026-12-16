@@ -2,6 +2,9 @@ let currentFormat = 'Singles';
 let players = [];
 let pendingPrefill = null;
 let lastSavedGameId = null;
+// How the last game was saved: 'session' (a signed-in player, js/auth.js)
+// or 'passcode'. A player can undo their own game for 15 minutes.
+let lastSavedWith = null;
 
 function readPrefill() {
   const params = new URLSearchParams(window.location.search);
@@ -339,11 +342,20 @@ document.getElementById('undo-game-btn').addEventListener('click', async () => {
   if (!lastSavedGameId || !window.confirm('Undo the game you just saved? Ratings will be recalculated.')) return;
   const btn = document.getElementById('undo-game-btn');
   const statusEl = document.getElementById('status');
-  const passcode = await getOrPromptPasscode();
-  if (!passcode) return;
+  let cred = null;
+  if (lastSavedWith === 'session') {
+    const session = await currentSessionToken();
+    if (session) cred = { session };
+  }
+  if (!cred) {
+    const passcode = await getOrPromptPasscode();
+    if (!passcode) return;
+    cred = { passcode };
+  }
   btn.disabled = true;
   try {
-    await apiPost('deleteGame', { passcode, gameId: lastSavedGameId });
+    if (cred.session) await apiPost('undoMyGame', { session: cred.session, gameId: lastSavedGameId });
+    else await apiPost('deleteGame', { passcode: cred.passcode, gameId: lastSavedGameId });
     invalidateAllCache();
     lastSavedGameId = null;
     document.getElementById('post-game-panel').style.display = 'none';
@@ -384,8 +396,17 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
     return;
   }
 
-  const passcode = await getOrPromptPasscode();
-  if (!passcode) return;
+  if (!isStaffUnlocked() && isPlayerSignedIn()) {
+    const me = signedInMe();
+    if (me && me.player && [...sideAPlayers, ...sideBPlayers].indexOf(me.player.Name) === -1) {
+      statusEl.className = 'status error';
+      statusEl.textContent = 'You can only log games you played in. Add yourself to a side.';
+      return;
+    }
+  }
+
+  const cred = await writeCredential();
+  if (!cred) return;
 
   submitBtn.disabled = true;
   statusEl.className = 'status';
@@ -393,7 +414,7 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
 
   try {
     const result = await apiPost('logGame', {
-      passcode,
+      ...cred,
       requestId: newRequestId(),
       date: new Date().toISOString(),
       format: currentFormat,
@@ -408,6 +429,7 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
     statusEl.className = 'status success';
     statusEl.innerHTML = `Saved! Immediate model impact: Side A ${fmt(deltaA)}, Side B ${fmt(deltaB)}.`;
     showPostGamePanel(sideAPlayers, sideBPlayers, scoreA, scoreB, result.game.GameId);
+    lastSavedWith = cred.session ? 'session' : 'passcode';
     document.getElementById('scoreA').value = '';
     document.getElementById('scoreB').value = '';
     syncPresetHighlight(document.getElementById('scoreA'));
@@ -416,6 +438,7 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
     await loadPlayers();
   } catch (err) {
     if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (isSignInError(err)) clearSignIn();
     statusEl.className = 'status error';
     statusEl.textContent = 'Error: ' + err.message;
   } finally {

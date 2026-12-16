@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Sign in — Pickleball</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" />
+  <link rel="preload" href="theme/fonts/graduate-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="theme/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="theme/css/pickleballers-theme.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/night.css" />
+  <link rel="stylesheet" href="css/arena.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Pickleball" />
+</head>
+<body>
+  <div class="league-banner" id="league-banner"></div>
+  <header class="top-bar"><h1>Your account</h1><button id="settings-btn" class="settings-link" title="Settings">⚙</button></header>
+  <main class="signin-page">
+    <div id="signin-status" class="status" role="status" aria-live="polite" style="display: none"></div>
+
+    <section id="claim-note" class="signin-card" style="display: none">
+      <div class="modal-kicker">Invite</div>
+      <p>You have an invite to link your account to your league player. Sign in below, and it links right after.</p>
+    </section>
+
+    <section id="email-step" class="signin-card" style="display: none">
+      <h2>Sign in</h2>
+      <p class="field-help">Players sign in with a code we email you. No password needed.</p>
+      <label for="signin-email">Email</label>
+      <input type="email" id="signin-email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
+      <button type="button" class="btn" id="send-code-btn">Email me a code</button>
+    </section>
+
+    <section id="code-step" class="signin-card" style="display: none">
+      <h2>Enter your code</h2>
+      <p class="field-help" id="code-help">We emailed a code. It can take a minute to arrive, so check spam too.</p>
+      <label for="signin-code">Code</label>
+      <input type="text" id="signin-code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="123456" />
+      <div class="button-row">
+        <button type="button" class="btn" id="verify-code-btn">Sign in</button>
+        <button type="button" class="btn secondary" id="change-email-btn">Use another email</button>
+      </div>
+      <button type="button" class="btn secondary" id="resend-code-btn">Send a new code</button>
+    </section>
+
+    <section id="account-step" style="display: none">
+      <div class="signin-card">
+        <div class="modal-kicker">Signed in</div>
+        <p class="account-email" id="account-email"></p>
+        <div id="account-player"></div>
+        <div id="claim-row" style="display: none">
+          <button type="button" class="btn" id="claim-btn">Link me to my player</button>
+        </div>
+      </div>
+
+      <div class="signin-card player-only-card" id="checkin-card" style="display: none">
+        <h2>Tonight</h2>
+        <p class="field-help" id="checkin-help"></p>
+        <button type="button" class="btn" id="checkin-btn">I’m here</button>
+      </div>
+
+      <div class="signin-card">
+        <h2>Your name</h2>
+        <p class="field-help">How you’d like your name shown on your account. Your name on the leaderboard stays as the admin set it.</p>
+        <label for="display-name">Name</label>
+        <input type="text" id="display-name" maxlength="40" autocomplete="name" />
+        <button type="button" class="btn" id="save-name-btn">Save</button>
+      </div>
+
+      <div class="signin-card">
+        <div class="button-row">
+          <a class="btn secondary" href="log-game.html" id="log-game-link" style="display: none">Log a game</a>
+          <button type="button" class="btn secondary" id="sign-out-btn">Sign out</button>
+        </div>
+        <button type="button" class="btn secondary danger-text" id="delete-account-btn">Delete my account</button>
+        <p class="field-help">Deleting removes your sign-in. Your games and rating stay in the league.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tab-bar">
+    <a href="index.html">
+      <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M17 5h2a2 2 0 0 1-2 2M7 5H5a2 2 0 0 0 2 2M7 3h10v6a5 5 0 0 1-10 0V3Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Leaderboard
+    </a>
+    <a href="log-game.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8" stroke-linecap="round"/></svg>
+      Log Game
+    </a>
+    <a href="live-game.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5M12 2.5V5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Live
+    </a>
+    <a href="brackets.html">
+      <svg viewBox="0 0 24 24"><path d="M2 4h5v4H2M2 16h5v4H2M7 6h3v12H7M10 12h6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="12" r="2.5"/></svg>
+      Brackets
+    </a>
+    <a href="history.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      History
+    </a>
+    <a href="players.html">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6M16 8a3 3 0 1 0 0-6M22 20c0-2.7-2-5-5-5.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Players
+    </a>
+  </nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/signin.js"></script>
+</body>
+</html>

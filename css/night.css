@@ -1096,3 +1096,38 @@ body.staff-unlocked:not(.admin-unlocked) nav.tab-bar a.admin-nav-item { display:
 @media (max-width: 680px) { .data-source-note { margin-left: 20px; margin-right: 20px; } }
 .team-sheet .live-share-card { max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .team-pick-players .player-grid { max-height: 32dvh; }
+
+/* Player sign-in (Phase 17, js/auth.js). A signed-in player who is linked to
+   a league player can log games they played in, like a scorekeeper on the
+   Log Game page only. The league function checks every request again. */
+.account-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--pb-layout-tap-min, 44px); max-width: 9.5em; padding: 0 12px; border: 1px solid var(--pb-border-strong, var(--line)); border-radius: 999px; color: var(--pb-chrome, var(--mist)); font-size: 0.78rem; font-weight: 700; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.account-btn.signed-in { border-color: color-mix(in srgb, var(--pb-lime) 55%, transparent); color: var(--neon); }
+body.player-signed-in:not(.staff-unlocked) #log-game-form.staff-only-section { display: block !important; }
+body.player-signed-in:not(.staff-unlocked) .admin-required-card.staff-locked-only { display: none !important; }
+body.player-signed-in:not(.admin-unlocked) nav.tab-bar a.admin-nav-item[href="log-game.html"] { display: flex !important; }
+.player-mode-note { display: none; }
+body.player-signed-in:not(.staff-unlocked) .player-mode-note { display: block; }
+
+.signin-page .signin-card { margin: 0 0 16px; padding: 16px; border: 1px solid var(--pb-border-strong, var(--line)); border-radius: 16px; background: var(--panel); }
+.signin-page .signin-card h2 { margin-top: 0; }
+.signin-page .signin-card > .btn, .signin-page .signin-card .button-row { margin-top: 10px; }
+.signin-page #signin-code { font-size: 1.6rem; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+.account-email { margin: 4px 0 8px; font-weight: 700; word-break: break-all; }
+.account-player-line { margin: 0; }
+.danger-text { color: var(--danger, #ff6b6b) !important; }
+#signin-status { margin-bottom: 16px; }
+
+/* Players page: who has an account, and the admin's invite link. */
+.linked-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--pb-lime) 14%, transparent); color: var(--neon); font-size: 0.68rem; font-weight: 700; vertical-align: middle; }
+.player-admin-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.invite-box { margin: 0 0 16px; padding: 14px; border: 1px solid color-mix(in srgb, var(--pb-lime) 45%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--pb-lime) 6%, transparent); }
+.invite-box input { width: 100%; box-sizing: border-box; font-size: 0.85rem; }
+.invite-box .button-row { margin-top: 8px; }
+
+/* Settings: games added by players, with Undo. */
+.player-games-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.player-games-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.player-games-list .pg-meta { display: block; color: var(--mist); font-size: 0.78rem; }
+
+/* Matchmaking: players who checked in on their phone. */
+.phone-checkin-tag { margin-left: 6px; color: var(--neon); font-size: 0.7rem; font-weight: 700; }

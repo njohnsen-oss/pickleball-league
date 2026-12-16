@@ -8,8 +8,12 @@
 // Errors come back as { error } (with `text` for watch actions), never as an
 // HTTP error, exactly like the Apps Script web app.
 //
-// createHandler({ store, env, now, sleep }) returns handle({ method, params, body }).
+// createHandler({ store, env, now, sleep, auth }) returns handle({ method, params, body }).
 // store: store-pg.js (Supabase) or store-memory.js (tests).
+// auth (Phase 17, player sign-in): Supabase Auth, called from index.ts; tests
+// pass a fake. Players sign in with a 6-digit email code, and a request can
+// carry their sign-in (`session`) instead of a passcode. The passcodes keep
+// working exactly as before.
 
 import * as C from './core.js';
 
@@ -24,9 +28,17 @@ const TRY_LIMIT = 5;
 const TRY_WINDOW_MS = 10 * 60 * 1000;
 const TRY_LOCK_MS = 2 * 60 * 1000;
 const TRY_DAY_MS = 24 * 60 * 60 * 1000;
+const TOO_MANY_CODE_TRIES = 'Too many wrong codes. Wait 2 minutes, then try again.';
 const TOO_MANY_TRIES = 'Too many wrong passcode tries. Wait 2 minutes, then try again.';
+// Player accounts (Phase 17).
+const INVITE_DAYS = 7;
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
+const PLAYER_UNDO_MS = 15 * 60 * 1000; // a player can undo their own game for 15 minutes
+const PLAYER_GAMES_DAYS = 30; // how far back the admin's "Added by players" list goes
+const LEAGUE_TIME_ZONE = 'America/Chicago'; // check-ins count for the league's day
+const SIGN_IN_AGAIN = 'Your sign-in has run out. Sign in again.';
 
-export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), auth = null }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
 
   // ---- Passcodes (Edge Function secrets ADMIN_PASSCODE, SCORER_PASSCODE) ----
@@ -236,13 +248,17 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
 
   async function deleteGame(tx, body) {
     checkPasscode(body.passcode);
+    return deleteGameById(tx, body.gameId);
+  }
+
+  async function deleteGameById(tx, gameId) {
     const [players, games] = await Promise.all([tx.players(), tx.games()]);
-    const i = games.findIndex((g) => g.GameId === body.gameId);
-    if (i === -1) C.fail('Game not found: ' + body.gameId);
-    await tx.deleteGame(body.gameId); // its rallies go with it
+    const i = games.findIndex((g) => g.GameId === gameId);
+    if (i === -1) C.fail('Game not found: ' + gameId);
+    await tx.deleteGame(gameId); // its rallies go with it
     games.splice(i, 1);
     const saved = await recomputeAndSave(tx, players, games);
-    return { deleted: { GameId: body.gameId }, leaderboard: C.leaderboard(players, saved) };
+    return { deleted: { GameId: gameId }, leaderboard: C.leaderboard(players, saved) };
   }
 
   async function addPlayer(tx, rawName) {
@@ -346,6 +362,245 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     if (trimmed.length > 60) C.fail('Keep the league name to 60 characters or fewer');
     await tx.setSettings({ name: trimmed });
     return { name: trimmed };
+  }
+
+  // ---- Player accounts (Phase 17) ----
+  // Sign-in goes through this function (not straight to Supabase Auth from
+  // the page), so no key is needed in the site and the TEST link signs in to
+  // TEST automatically. Nothing here changes what a passcode can do.
+
+  function needAuth() {
+    if (!auth) C.fail('Player sign-in isn’t turned on for this league yet.');
+    return auth;
+  }
+
+  // A wrong sign-in code or invite code counts toward the same kind of limit
+  // as a wrong passcode (5 in 10 minutes, then a 2-minute wait), kept apart
+  // from the passcode count so a player's typo never locks out a scorer.
+  function wrongGuess(message) {
+    const err = new Error(message);
+    err.wrongGuess = true;
+    throw err;
+  }
+
+  async function withGuessLimit(client, fn) {
+    if (!client || !store.passcodeTries) return fn();
+    const key = 'c' + (await clientKeyOf(client)).slice(0, 31);
+    const nowMs = now().getTime();
+    if (lockLeftMs(await store.passcodeTries(key, nowMs - TRY_WINDOW_MS), nowMs) > 0) C.fail(TOO_MANY_CODE_TRIES);
+    try {
+      return await fn();
+    } catch (err) {
+      if (err && err.wrongGuess) await store.addPasscodeTry(key, nowMs, nowMs - 2 * TRY_DAY_MS);
+      throw err;
+    }
+  }
+
+  function cleanEmail(v) {
+    const email = String(v || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) C.fail('Enter a valid email address.');
+    return email;
+  }
+
+  // The signed-in person behind a request's `session`, or a plain message.
+  async function sessionUser(token) {
+    if (!token || typeof token !== 'string') C.fail('Sign in first.');
+    const user = await needAuth().getUser(token);
+    if (!user || !user.id) C.fail(SIGN_IN_AGAIN);
+    return user;
+  }
+
+  function leagueDay() {
+    // en-CA formats as YYYY-MM-DD.
+    return new Intl.DateTimeFormat('en-CA', { timeZone: LEAGUE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now());
+  }
+
+  async function sha256Hex(text) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function cleanInviteCode(v) {
+    return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+  }
+
+  function newInviteCode() {
+    let code = '';
+    while (code.length < 10) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      for (const b of bytes) {
+        // 248 = 8 * 31: dropping higher bytes keeps every letter equally likely.
+        if (b < 248 && code.length < 10) code += INVITE_ALPHABET[b % 31];
+      }
+    }
+    return code;
+  }
+
+  async function aboutMe(tx, user) {
+    const [player, profile] = await Promise.all([tx.playerOfUser(user.id), tx.profile(user.id)]);
+    const here = player ? (await tx.checkIns(leagueDay())).indexOf(player.Name) !== -1 : false;
+    return {
+      email: user.email || '',
+      displayName: profile ? profile.displayName : '',
+      player: player && player.Archived !== true ? { PlayerId: player.PlayerId, Name: player.Name } : null,
+      checkedIn: here,
+      day: leagueDay(),
+    };
+  }
+
+  function sessionOut(s) {
+    return { accessToken: s.accessToken, refreshToken: s.refreshToken, expiresAt: s.expiresAt };
+  }
+
+  async function linkedPlayerOf(tx, user) {
+    const player = await tx.playerOfUser(user.id);
+    if (!player) C.fail('Your account isn’t linked to a player yet. Ask the league admin for an invite link.');
+    if (player.Archived === true) C.fail(player.Name + ' is archived. Ask the league admin.');
+    return player;
+  }
+
+  async function sendSignInCode(body) {
+    const email = cleanEmail(body.email);
+    await needAuth().sendCode(email);
+    return { ok: true, email };
+  }
+
+  async function verifySignInCode(body) {
+    const email = cleanEmail(body.email);
+    const code = String(body.code || '').replace(/\s/g, '');
+    if (!/^[0-9]{6,10}$/.test(code)) C.fail('Enter the code from the email.');
+    const s = await needAuth().verifyCode(email, code);
+    return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user)) };
+  }
+
+  async function refreshSignIn(body) {
+    if (!body.refreshToken) C.fail(SIGN_IN_AGAIN);
+    const s = await needAuth().refresh(String(body.refreshToken));
+    return { session: sessionOut(s) };
+  }
+
+  async function createInvite(tx, playerId) {
+    const player = (await tx.players()).filter((p) => p.PlayerId === playerId)[0];
+    if (!player) C.fail('Player not found: ' + playerId);
+    if (player.Archived === true) C.fail(player.Name + ' is archived. Unarchive them first.');
+    const code = newInviteCode();
+    const expiresAt = new Date(now().getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    await tx.addInvite(playerId, await sha256Hex(code), expiresAt); // older unused links for this player stop working
+    return { code, player: { PlayerId: player.PlayerId, Name: player.Name }, expiresAt, alreadyLinked: Boolean(await tx.playerUser(playerId)) };
+  }
+
+  async function claimPlayer(tx, user, rawCode) {
+    const code = cleanInviteCode(rawCode);
+    if (code.length !== 10) wrongGuess('That invite link isn’t complete. Ask the league admin for a new one.');
+    const invite = await tx.inviteByHash(await sha256Hex(code));
+    if (!invite) wrongGuess('That invite link doesn’t work. Ask the league admin for a new one.');
+    if (invite.UsedAt) C.fail('That invite link was already used. Ask the league admin for a new one.');
+    if (Date.parse(invite.ExpiresAt) <= now().getTime()) C.fail('That invite link has expired. Ask the league admin for a new one.');
+    const player = (await tx.players()).filter((p) => p.PlayerId === invite.PlayerId)[0];
+    if (!player || player.Archived === true) C.fail('That player isn’t active any more. Ask the league admin.');
+    const mine = await tx.playerOfUser(user.id);
+    if (mine && mine.PlayerId !== player.PlayerId) C.fail('Your account is already linked to ' + mine.Name + '. Ask the league admin if that’s wrong.');
+    const owner = await tx.playerUser(player.PlayerId);
+    if (owner && owner !== user.id) C.fail(player.Name + ' is already linked to another account. Ask the league admin.');
+    await tx.useInvite(invite.Hash, user.id);
+    if (!owner) await tx.linkPlayer(player.PlayerId, user.id);
+    return { ok: true, player: { PlayerId: player.PlayerId, Name: player.Name } };
+  }
+
+  async function setMyName(user, rawName) {
+    const name = String(rawName || '').trim().replace(/\s+/g, ' ');
+    if (!name) C.fail('Your name can’t be empty.');
+    if (name.length > 40) C.fail('Keep your name to 40 characters or fewer.');
+    await store.write((tx) => tx.setProfileName(user.id, name));
+    return { ok: true, displayName: name };
+  }
+
+  async function checkIn(user, here) {
+    return store.write(async (tx) => {
+      const player = await linkedPlayerOf(tx, user);
+      const day = leagueDay();
+      await tx.setCheckIn(player.PlayerId, day, here !== false);
+      return { ok: true, day, checkedIn: here !== false, player: player.Name };
+    });
+  }
+
+  async function getCheckIns(tx) {
+    const day = leagueDay();
+    return { day, names: await tx.checkIns(day) };
+  }
+
+  // A signed-in player logs a game they played in. It counts right away; the
+  // admin sees it under "Added by players" in Settings and can undo it.
+  async function logGameAsPlayer(tx, user, body) {
+    const player = await linkedPlayerOf(tx, user);
+    const names = [].concat(body.sideAPlayers || [], body.sideBPlayers || []);
+    if (names.indexOf(player.Name) === -1) C.fail('You can only log games you played in.');
+    return logGameOnce(tx, body.requestId ? C.cleanRequestId('p' + user.id.slice(0, 8) + '-' + body.requestId) : '', async () => {
+      const result = await logGame(tx, body.date, body.format, body.sideAPlayers, body.sideBPlayers, body.scoreA, body.scoreB, body.rallies);
+      await tx.setGameSource(result.game.GameId, user.id, 'player');
+      return result;
+    });
+  }
+
+  async function undoMyGame(tx, user, gameId) {
+    const meta = await tx.gameSource(String(gameId || ''));
+    if (!meta || meta.Source !== 'player' || meta.CreatedBy !== user.id) C.fail('You can only undo a game you added.');
+    if (now().getTime() - Date.parse(meta.AddedAt) > PLAYER_UNDO_MS) C.fail('It’s been more than 15 minutes. Ask the league admin to undo it.');
+    return deleteGameById(tx, String(gameId));
+  }
+
+  async function getAccounts(tx) {
+    const [linked, added, games] = await Promise.all([
+      tx.linkedPlayerIds(),
+      tx.playerGames(new Date(now().getTime() - PLAYER_GAMES_DAYS * 24 * 60 * 60 * 1000).toISOString()),
+      tx.games(),
+    ]);
+    const byId = {};
+    games.forEach((g) => { byId[g.GameId] = g; });
+    const side = (a, b) => [a, b].filter(Boolean).join(' & ');
+    const playerGames = added.filter((a) => byId[a.GameId]).map((a) => {
+      const g = byId[a.GameId];
+      return {
+        GameId: a.GameId, Date: g.Date, AddedAt: a.AddedAt, AddedBy: a.AddedBy || 'A deleted account',
+        Summary: side(g.SideA_Player1, g.SideA_Player2) + ' ' + g.ScoreA + '–' + g.ScoreB + ' ' + side(g.SideB_Player1, g.SideB_Player2),
+      };
+    }).sort((x, y) => (x.AddedAt < y.AddedAt ? 1 : -1));
+    return { linkedPlayerIds: linked, playerGames };
+  }
+
+  // Removes the sign-in. The player stays in the league with every game
+  // under their name; only the link to the account goes.
+  async function deleteMyAccount(user) {
+    await store.write((tx) => tx.unlinkUser(user.id));
+    await needAuth().deleteUser(user.id);
+    return { ok: true, deleted: true };
+  }
+
+  async function doAccountPost(action, body, client) {
+    switch (action) {
+      case 'sendSignInCode': return sendSignInCode(body);
+      case 'verifySignInCode': return withGuessLimit(client, () => verifySignInCode(body));
+      case 'refreshSignIn': return refreshSignIn(body);
+      case 'whoAmI': { const user = await sessionUser(body.session); return store.read((tx) => aboutMe(tx, user)); }
+      case 'claimPlayer': {
+        const user = await sessionUser(body.session);
+        const res = await withGuessLimit(client, () => store.write((tx) => claimPlayer(tx, user, body.code)));
+        return { ...res, me: await store.read((tx) => aboutMe(tx, user)) };
+      }
+      case 'setMyName': return setMyName(await sessionUser(body.session), body.name);
+      case 'checkIn': return checkIn(await sessionUser(body.session), body.here);
+      case 'undoMyGame': { const user = await sessionUser(body.session); return store.write((tx) => undoMyGame(tx, user, body.gameId)); }
+      case 'deleteMyAccount': return deleteMyAccount(await sessionUser(body.session));
+      case 'createInvite': checkPasscode(body.passcode); return store.write((tx) => createInvite(tx, String(body.playerId || '')));
+      case 'unlinkPlayer': checkPasscode(body.passcode); return store.write(async (tx) => {
+        const id = String(body.playerId || '');
+        if (!(await tx.players()).some((p) => p.PlayerId === id)) C.fail('Player not found: ' + id);
+        await tx.unlinkPlayer(id);
+        return { ok: true, PlayerId: id };
+      });
+      case 'getAccounts': checkPasscode(body.passcode); return store.read(getAccounts);
+      default: return undefined;
+    }
   }
 
   // ---- Live game (one slot per court; court 1 for now) ----
@@ -513,6 +768,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getTeams': return store.read(getTeams);
       case 'getBrackets': return store.read(getBrackets);
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
+      case 'getCheckIns': return store.read(getCheckIns);
       default: return { error: 'Unknown action: ' + action };
     }
   }
@@ -521,6 +777,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const action = body.action;
     await gatePasscode(body.passcode, client);
     const court = courtOf(body.court);
+    const account = await doAccountPost(action, body, client);
+    if (account !== undefined) return account;
     // Live actions skip the league write lock, so a watch tap never queues
     // behind a slow save (Code.gs: live lock vs script lock).
     if (action === 'pushLive') {
@@ -558,6 +816,10 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'archivePlayer': checkPasscode(body.passcode); return store.write((tx) => setPlayerArchived(tx, body.playerId, true));
       case 'unarchivePlayer': checkPasscode(body.passcode); return store.write((tx) => setPlayerArchived(tx, body.playerId, false));
       case 'logGame':
+        if (!body.passcode && body.session) {
+          const user = await sessionUser(body.session);
+          return store.write((tx) => logGameAsPlayer(tx, user, body));
+        }
         checkScorer(body.passcode);
         return store.write((tx) => logGameOnce(tx, C.cleanRequestId(body.requestId), () => logGame(tx, body.date, body.format, body.sideAPlayers, body.sideBPlayers, body.scoreA, body.scoreB, body.rallies)));
       case 'editGame': return store.write((tx) => editGame(tx, body));

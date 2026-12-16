@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'pickleball-static-v28-tv-layout';
+const STATIC_CACHE = 'pickleball-static-v29-sign-in';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const STATIC_ASSETS = [
   './matchmaking.html',
   './teams.html',
   './brackets.html',
+  './signin.html',
   './css/style.css',
   './css/night.css',
   './css/arena.css',
@@ -30,6 +31,8 @@ const STATIC_ASSETS = [
   './js/config.js',
   './js/api.js',
   './js/admin.js',
+  './js/auth.js',
+  './js/signin.js',
   './js/leaderboard.js',
   './js/log-game.js',
   './js/live-score.js',
