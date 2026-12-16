@@ -5,3 +5,4 @@
 tests/node_modules/
 tests/*.png
 !CLAUDE.md
+tests/tv-layout-shots/
