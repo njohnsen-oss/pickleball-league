@@ -96,6 +96,7 @@ function fakeAuth() {
   await phone.waitForSelector('#email-step', { state: 'visible' });
   out.claimNote = await phone.isVisible('#claim-note');
   out.claimLeftUrl = !/claim=/.test(phone.url());
+  await phone.waitForSelector('#account-btn', { state: 'visible' }); // the backend says sign-in is on
   out.headerButton = (await phone.textContent('#account-btn')).trim();
   await phone.fill('#signin-email', 'avery@example.com');
   await phone.click('#send-code-btn');

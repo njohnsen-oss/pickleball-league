@@ -11,7 +11,7 @@ function renderRow(p, archived) {
   const linked = linkedPlayerIds.has(p.PlayerId);
   if (linked) {
     const badge = document.createElement('span');
-    badge.className = 'linked-badge admin-only';
+    badge.className = 'linked-badge admin-only signin-only';
     badge.textContent = 'Account';
     badge.title = 'Signed in on their phone';
     tr.firstElementChild.appendChild(badge);
@@ -19,7 +19,7 @@ function renderRow(p, archived) {
   const actions = tr.querySelector('.player-admin-actions');
   if (!archived) {
     const invite = document.createElement('button');
-    invite.className = 'small secondary';
+    invite.className = 'small secondary signin-only';
     invite.textContent = linked ? 'Unlink' : 'Invite';
     invite.addEventListener('click', () => (linked ? unlinkPlayer(p, invite) : createInvite(p, invite)));
     actions.appendChild(invite);

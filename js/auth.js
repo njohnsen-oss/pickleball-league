@@ -9,8 +9,14 @@
 // Body classes: .account-signed-in (signed in) and .player-signed-in (signed
 // in and linked to a player, so they can log their own games and check in).
 // Hiding controls is UX; the league function checks every request again.
+//
+// Sign-in only shows when the backend says it has it (signInStatus), so the
+// site can go out before the live backend does: until then, nothing changes
+// for the live league. Anything marked .signin-only waits for that answer
+// (body.signin-available); the last answer is remembered per data source.
 
 const SIGN_IN_STORAGE_PREFIX = 'pickleballSignIn:';
+const SIGN_IN_AVAILABLE_PREFIX = 'pickleballSignInAvailable:';
 const SIGN_IN_EVENT = 'signinchange';
 
 function signInStorageKey() {
@@ -144,11 +150,45 @@ function buildAccountButton() {
   }
   const btn = document.createElement('a');
   btn.id = 'account-btn';
-  btn.className = 'account-btn';
+  btn.className = 'account-btn signin-only';
   btn.href = 'signin.html';
   actions.insertBefore(btn, actions.firstChild);
   applySignInState();
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildAccountButton);
-else buildAccountButton();
+function signInAvailableKey() {
+  return SIGN_IN_AVAILABLE_PREFIX + (typeof APPS_SCRIPT_URL === 'string' ? APPS_SCRIPT_URL : '');
+}
+
+function isSignInAvailable() {
+  try { return localStorage.getItem(signInAvailableKey()) === '1'; } catch (err) { return false; }
+}
+
+function applySignInAvailable(available) {
+  document.body.classList.toggle('signin-available', Boolean(available));
+}
+
+// Resolves true or false; asks the backend at most once per page.
+let signInCheck = null;
+function checkSignInAvailable() {
+  if (!signInCheck) {
+    signInCheck = (typeof APPS_SCRIPT_URL === 'string' && APPS_SCRIPT_URL ? apiGet('signInStatus') : Promise.reject(new Error('none')))
+      .then((res) => Boolean(res && res.available === true))
+      .catch((err) => (/Could not reach/.test(err.message) ? isSignInAvailable() : false))
+      .then((available) => {
+        try { localStorage.setItem(signInAvailableKey(), available ? '1' : '0'); } catch (err) { /* private browsing */ }
+        applySignInAvailable(available);
+        return available;
+      });
+  }
+  return signInCheck;
+}
+
+function startSignIn() {
+  applySignInAvailable(isSignInAvailable() || Boolean(getSignIn()));
+  buildAccountButton();
+  checkSignInAvailable();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startSignIn);
+else startSignIn();

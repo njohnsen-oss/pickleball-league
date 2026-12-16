@@ -212,6 +212,8 @@ function fakeAuth() {
   // 17. Without auth configured, sign-in says so; everything else works.
   const noAuth = createHandler({ store, env: { ADMIN_PASSCODE: A, SCORER_PASSCODE: S }, now, sleep: async () => {} });
   ok(/isn’t turned on/.test(err(await noAuth({ method: 'POST', body: JSON.stringify({ action: 'sendSignInCode', email: 'x@example.com' }) }))), 'no auth: clear message');
+  ok((await noAuth({ method: 'GET', params: { action: 'signInStatus' } })).available === false, 'no auth: the site keeps sign-in hidden');
+  ok((await get({ action: 'signInStatus' })).available === true, 'with auth: the site shows sign-in');
 
   // 18. auth-supabase.js: the calls it makes and the messages it gives.
   const calls = [];

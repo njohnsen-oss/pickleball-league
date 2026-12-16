@@ -768,6 +768,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getTeams': return store.read(getTeams);
       case 'getBrackets': return store.read(getBrackets);
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
+      case 'signInStatus': return { available: Boolean(auth) }; // the site shows sign-in only when this says so
       case 'getCheckIns': return store.read(getCheckIns);
       default: return { error: 'Unknown action: ' + action };
     }
