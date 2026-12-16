@@ -50,8 +50,6 @@ jobs:
         run: node run-all.js
         env:
           SHOTS_DIR: tv-layout-shots
-          SHOTS_LOG: '1'
-          LAYOUT_LOG: '1'
 
       # TV board screenshots at each screen size, for previewing a pull request.
       - name: Keep the TV layout screenshots
