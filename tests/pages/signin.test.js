@@ -172,7 +172,7 @@ function fakeAuth() {
     logTab: true,
     liveTabHidden: true,
     notInGame: /only log games you played in/,
-    addedByPlayer: ['Avery Test: Casey Test 11–5 Avery Test'], // Avery swapped in for Drew on side B,
+    addedByPlayer: ['Avery Test: Casey Test 11–5 Avery Test'], // Avery swapped in for Drew on side B
     afterUndo: 0,
     badge: 1,
     lockedAfterSignOut: true,
