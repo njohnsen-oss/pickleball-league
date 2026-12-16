@@ -61,6 +61,8 @@ function eventsTo(setup, want) {
   return { events, state: s };
 }
 
+const LOG_SHOTS = ['tv-1080p-long-names', 'tv-1080p-deuce-12-12', 'tv-720p-midgame', 'tv-browser-960-long-names', 'tv-4k-start',
+  'screen-4x3-long-names', 'phone-portrait-long-names', 'phone-landscape-deuce-12-12'];
 let current = null;
 async function backend(route) {
   const url = new URL(route.request().url());
@@ -167,6 +169,11 @@ function measure() {
       if (size.tv) results.push({ name: `${label}: board fits the screen`, ok: seen.fitsHeight, detail: 'page scrolls down' });
       if (process.env.LAYOUT_LOG) console.log(label, JSON.stringify(seen));
       if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, `${size.name}-${game.name}.png`) });
+      // Temporary while previewing on GitHub: a few pictures printed into the log.
+      if (process.env.SHOTS_LOG && LOG_SHOTS.includes(`${size.name}-${game.name}`)) {
+        const jpg = await page.screenshot({ type: 'jpeg', quality: 60 });
+        console.log(`SHOT ${size.name}-${game.name} ${jpg.toString('base64')}`);
+      }
     }
     await context.close();
   }
