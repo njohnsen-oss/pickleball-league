@@ -224,6 +224,10 @@ function initSettingsPage() {
       document.getElementById('passcode-input').value = '';
       applyAdminMode();
       refreshPasscodeStatus();
+      if (role === 'admin' && lastWrongTriesToday > 0) {
+        const n = lastWrongTriesToday;
+        statusEl.textContent += ` ${n} wrong passcode ${n === 1 ? 'try' : 'tries'} in the last day.`;
+      }
     } catch (err) {
       statusEl.textContent = 'Could not unlock: ' + err.message;
     }
