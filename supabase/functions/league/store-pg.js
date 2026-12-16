@@ -311,6 +311,121 @@ export function createPgStore(sql, leagueSlug) {
         const L = await league();
         await q`delete from league.live_games where league_id = ${L} and court = ${court}`;
       },
+
+      // ---- Player accounts (Phase 17) ----
+
+      async playerOfUser(userId) {
+        const L = await league();
+        const rows = await q`select legacy_id, name, archived from league.players where league_id = ${L} and user_id = ${userId}`;
+        return rows.length ? { PlayerId: rows[0].legacy_id, Name: rows[0].name, Archived: rows[0].archived } : null;
+      },
+
+      async playerUser(playerId) {
+        const L = await league();
+        const rows = await q`select user_id from league.players where league_id = ${L} and legacy_id = ${playerId}`;
+        return rows.length && rows[0].user_id ? rows[0].user_id : null;
+      },
+
+      async linkPlayer(playerId, userId) {
+        const L = await league();
+        await q`update league.players set user_id = ${userId} where league_id = ${L} and legacy_id = ${playerId}`;
+      },
+
+      async unlinkPlayer(playerId) {
+        const L = await league();
+        await q`update league.players set user_id = null where league_id = ${L} and legacy_id = ${playerId}`;
+      },
+
+      async unlinkUser(userId) {
+        const L = await league();
+        await q`update league.players set user_id = null where league_id = ${L} and user_id = ${userId}`;
+      },
+
+      async linkedPlayerIds() {
+        const L = await league();
+        const rows = await q`select legacy_id from league.players where league_id = ${L} and user_id is not null order by position`;
+        return rows.map((r) => r.legacy_id);
+      },
+
+      async addInvite(playerId, hash, expiresAt) {
+        const L = await league();
+        const rows = await q`select id from league.players where league_id = ${L} and legacy_id = ${playerId}`;
+        if (!rows.length) throw new Error('Player not found: ' + playerId);
+        await q`delete from league.claim_codes where league_id = ${L} and player_id = ${rows[0].id} and used_at is null`;
+        await q`
+          insert into league.claim_codes (league_id, player_id, code_hash, expires_at)
+          values (${L}, ${rows[0].id}, ${hash}, ${expiresAt})`;
+      },
+
+      async inviteByHash(hash) {
+        const L = await league();
+        const rows = await q`
+          select p.legacy_id, c.code_hash, c.expires_at, c.used_at
+          from league.claim_codes c join league.players p on p.id = c.player_id
+          where c.league_id = ${L} and c.code_hash = ${hash}`;
+        if (!rows.length) return null;
+        const r = rows[0];
+        return { PlayerId: r.legacy_id, Hash: r.code_hash, ExpiresAt: iso(r.expires_at), UsedAt: r.used_at ? iso(r.used_at) : null };
+      },
+
+      async useInvite(hash, userId) {
+        const L = await league();
+        await q`update league.claim_codes set used_at = now(), used_by = ${userId} where league_id = ${L} and code_hash = ${hash}`;
+      },
+
+      async setGameSource(gameId, userId, source) {
+        const L = await league();
+        await q`update league.games set created_by = ${userId}, source = ${source} where league_id = ${L} and legacy_id = ${gameId}`;
+      },
+
+      async gameSource(gameId) {
+        const L = await league();
+        const rows = await q`select created_by, source, created_at from league.games where league_id = ${L} and legacy_id = ${gameId}`;
+        return rows.length ? { CreatedBy: rows[0].created_by, Source: rows[0].source, AddedAt: iso(rows[0].created_at) } : null;
+      },
+
+      async playerGames(sinceIso) {
+        const L = await league();
+        const rows = await q`
+          select g.legacy_id, g.created_at, p.name as added_by
+          from league.games g
+          left join league.players p on p.league_id = g.league_id and p.user_id = g.created_by
+          where g.league_id = ${L} and g.source = 'player' and g.created_at >= ${sinceIso}
+          order by g.created_at desc limit 100`;
+        return rows.map((r) => ({ GameId: r.legacy_id, AddedAt: iso(r.created_at), AddedBy: r.added_by || '' }));
+      },
+
+      async checkIns(day) {
+        const L = await league();
+        const rows = await q`
+          select p.name from league.checkins c join league.players p on p.id = c.player_id
+          where c.league_id = ${L} and c.day = ${day} and not p.archived order by p.name`;
+        return rows.map((r) => r.name);
+      },
+
+      async setCheckIn(playerId, day, here) {
+        const L = await league();
+        if (here) {
+          await q`
+            insert into league.checkins (league_id, player_id, day)
+            select ${L}, p.id, ${day} from league.players p where p.league_id = ${L} and p.legacy_id = ${playerId}
+            on conflict (league_id, day, player_id) do update set checked_in_at = now()`;
+        } else {
+          await q`
+            delete from league.checkins c using league.players p
+            where c.player_id = p.id and p.league_id = ${L} and p.legacy_id = ${playerId}
+              and c.league_id = ${L} and c.day = ${day}`;
+        }
+      },
+
+      async profile(userId) {
+        const rows = await q`select display_name from public.profiles where id = ${userId}`;
+        return rows.length ? { displayName: rows[0].display_name } : null;
+      },
+
+      async setProfileName(userId, name) {
+        await q`update public.profiles set display_name = ${name} where id = ${userId}`;
+      },
     };
   }
 

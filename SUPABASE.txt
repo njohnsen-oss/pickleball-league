@@ -118,3 +118,37 @@ first. Before big changes, also export with the CLI: supabase db dump.
 - Removed brackets and removed teams weren't copied over (the Sheet's
   public reads don't list them); none existed at the first copy.
 - "Fix the Sheet" in Settings has nothing to fix any more and says so.
+
+
+8. PLAYER SIGN-IN (PHASE 17)
+----------------------------
+Players sign in on signin.html with a 6-digit code emailed by Supabase Auth.
+The league function makes the Auth calls (auth-supabase.js), so the site
+holds no key and a ?api= link signs in to that project's accounts. A
+request carries the player's sign-in as `session` instead of a passcode.
+Passcodes work exactly as before.
+
+What a signed-in player can do, once linked to their league player:
+- Log a game they played in (Log Game page). It counts right away. They can
+  undo it for 15 minutes; the admin sees it in Settings > Added by players
+  and can undo it any time.
+- Check in for tonight. Matchmaking adds phone check-ins to "who's here".
+- Change the name on their account (their leaderboard name doesn't change).
+- Delete their account: the sign-in goes, their games stay.
+
+Linking: the admin taps Invite next to a player on the Players page and
+sends the link. It works once, for 7 days; a newer invite for the same
+player replaces it. Only a hash of the code is stored (league.claim_codes).
+Unlink is next to a linked player. Wrong sign-in or invite codes count
+toward their own 5-in-10-minutes limit, apart from passcode tries.
+
+Tables (migration phase17_sign_in): league.claim_codes, league.checkins,
+league.games.created_by and .source, one account per player.
+
+Noah's setup per project (dashboard, not code):
+- Authentication > Email templates: put {{ .Token }} in "Magic link" and
+  "Confirm signup" so the email shows the 6-digit code.
+- The built-in email sender only mails the project's team members and
+  about 2 emails an hour. Before inviting other players, connect an email
+  sending service (Authentication > SMTP settings). That service is his to
+  pick and sign up for.
