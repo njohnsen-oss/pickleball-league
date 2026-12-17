@@ -125,18 +125,24 @@ tap Practice game (on Apple Watch: Practice game on the first screen). Tap
 Point and Fault to score, Undo to take back a rally, and Play again when the
 game ends; the lock-screen live score follows along. Practice games use
 made-up players and are never sent to the server.
-Sign-in required: No (leave the demo account fields empty).
+Sign-in required: No (leave the demo account fields empty). Player sign-in
+is optional and nothing in the review needs it.
 
 
 6. APP PRIVACY ANSWERS (App Store Connect > App Privacy)
 -------------------------------------------------------
-Do you collect data? Yes.
-  User Content > Gameplay Content
-    Used for: App Functionality
-    Linked to the user's identity: No
-    Used for tracking: No
-Nothing else. (This matches the apps' privacy manifests. The passcode stays
-in the device's keychain; practice games stay on the device.)
+Do you collect data? Yes. Each type below: Used for App Functionality only,
+Linked to the user's identity: Yes, Used for tracking: No.
+  Contact Info > Email Address   (player sign-in, optional)
+  Contact Info > Name            (the name on a player's account)
+  Identifiers > User ID          (the player account's ID)
+  User Content > Gameplay Content (games and live-game taps; games a
+                                  signed-in player adds are tied to them)
+Nothing else. (This matches the iPhone app's privacy manifest. The sign-in
+happens on the league site inside the app; the watch app has no sign-in.
+The passcode stays in the device's keychain; practice games stay on the
+device.) Apple asks for account deletion in apps that have accounts: it's
+"Delete my account" on the Sign in page.
 Export compliance: already answered inside the app; App Store Connect won't
 ask.
 
