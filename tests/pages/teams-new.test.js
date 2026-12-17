@@ -38,7 +38,7 @@ const { routeFakeBackend } = require('../helpers/fake-backend');
   out.afterDeselect = await p.textContent('#team-sheet-sub');
   // The notice's button forgets the other data source.
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-  await p.route('**/*', (r) => (r.request().url().includes('script.google.com') ? r.abort() : r.continue()));
+  await p.route('**/*', (r) => (r.request().url().includes('supabase.co') ? r.abort() : r.continue()));
   await p.click('#use-live-league');
   await p.waitForLoadState('load');
   out.apiAfter = await p.evaluate(() => localStorage.getItem('pickleballApiUrl'));

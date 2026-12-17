@@ -30,8 +30,11 @@
     <section class="admin-required-card staff-locked-only">
       <div class="admin-required-icon">🔒</div>
       <h2>Scorekeeper or Admin</h2>
-      <p>Unlock with the admin or scorekeeper passcode to log games.</p>
-      <button type="button" class="btn" id="unlock-log-game">Unlock</button>
+      <p>Unlock with the admin or scorekeeper passcode to log games.<span class="signin-only"> Players can sign in to log games they played in.</span></p>
+      <div class="button-row">
+        <button type="button" class="btn" id="unlock-log-game">Unlock</button>
+        <a class="btn secondary signin-only" href="signin.html" id="player-signin-link">Player sign-in</a>
+      </div>
     </section>
 
     <div id="empty-state" class="empty-state" style="display: none">
@@ -40,6 +43,7 @@
     </div>
 
     <div id="log-game-form" class="staff-only-section">
+      <p class="field-help player-mode-note">You’re signed in as a player, so you can log games you played in. They count right away, and you can undo one for 15 minutes.</p>
       <div class="toggle-group" id="format-toggle">
         <button type="button" class="active" data-format="Singles">Singles</button>
         <button type="button" data-format="Doubles">Doubles</button>
@@ -134,6 +138,7 @@
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/admin.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/team-colors.js"></script>
   <script src="js/teams-model.js"></script>
   <script src="js/log-game.js"></script>

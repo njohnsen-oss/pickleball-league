@@ -2115,6 +2115,9 @@ body.tv-page { padding-left: 0; }
 .tv-team {
   --tc: var(--tv-a); --tc-soft: rgba(49, 88, 207, 0.42);
   position: relative; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center;
+  /* One column the card's own width: a long name or serving line can't widen
+     it (which pushed the score off center). cqi below = % of the card's width. */
+  grid-template-columns: minmax(0, 1fr); container-type: inline-size;
   padding: clamp(12px, 2.4vmin, 34px) clamp(10px, 2vmin, 28px); border-radius: clamp(18px, 3.2vmin, 44px);
   background: radial-gradient(120% 90% at 50% 0%, var(--tc-soft), transparent 72%), rgba(255, 255, 255, 0.045);
   border: 2px solid rgba(255, 255, 255, 0.08); text-align: center; transition: border-color 0.3s, box-shadow 0.3s;
@@ -2123,18 +2126,23 @@ body.tv-page { padding-left: 0; }
 .tv-team.serving { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc), 0 0 clamp(24px, 7vmin, 110px) -12px var(--tc); }
 .tv-team::after { content: ''; position: absolute; inset: 0; background: var(--tc); opacity: 0; pointer-events: none; }
 .tv-team.scored::after { animation: tv-team-flash 1s ease-out; }
-.tv-team-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; font-size: clamp(15px, 3.3vmin, 46px); font-weight: 700; line-height: 1.2; }
-.tv-team-player { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
-.tv-av { width: 1.65em; height: 1.65em; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: var(--tc); color: #fff; font-size: 0.6em; font-weight: 800; letter-spacing: 0.02em; }
-.tv-score { font-size: clamp(76px, min(27vh, 17vw), 380px); font-weight: 800; line-height: 0.92; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; text-shadow: 0 0.06em 0.25em rgba(0, 0, 0, 0.25); }
+.tv-team-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; max-width: 100%; font-size: min(clamp(15px, 3.3vmin, 46px), 7.5cqi); font-weight: 700; line-height: 1.2; }
+.tv-team-player { display: inline-flex; align-items: center; gap: 0.4em; max-width: 100%; min-width: 0; white-space: nowrap; }
+.tv-team-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tv-team-name { max-width: 100%; overflow-wrap: anywhere; }
+/* Same circle as before (about one letter tall); smaller initials so two wide letters like "MW" stay inside it. */
+.tv-av { width: 2.25em; height: 2.25em; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: var(--tc); color: #fff; font-size: 0.44em; font-weight: 800; letter-spacing: 0; }
+/* --fit (set by js/live-view.js) shrinks a score or call that would still be too wide on a given TV's fonts. */
+.tv-score { font-size: calc(min(clamp(76px, min(27vh, 17vw), 380px), 58cqi) * var(--fit, 1)); font-weight: 800; line-height: 0.92; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; text-shadow: 0 0.06em 0.25em rgba(0, 0, 0, 0.25); }
 .tv-score.bump { animation: tv-bump 0.65s cubic-bezier(0.2, 1.5, 0.4, 1); }
-.tv-serving { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.38em 1em; border-radius: 999px; background: var(--tc); font-size: clamp(12px, 2.3vmin, 30px); font-weight: 800; visibility: hidden; white-space: nowrap; }
+.tv-serving { display: inline-flex; align-items: center; gap: 0.5em; max-width: 100%; box-sizing: border-box; padding: 0.38em 1em; border-radius: 999px; background: var(--tc); font-size: min(clamp(12px, 2.3vmin, 30px), 6cqi); font-weight: 800; visibility: hidden; white-space: nowrap; }
+.tv-serving-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tv-serving .live-ball-icon { width: 1em; height: 1em; }
 .tv-team.serving .tv-serving { visibility: visible; }
 
-.tv-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; width: clamp(150px, 24vw, 520px); text-align: center; }
+.tv-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; width: clamp(170px, 30vw, 700px); min-width: 0; text-align: center; }
 .tv-call-label { font-size: clamp(10px, 1.6vmin, 20px); font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; opacity: 0.6; }
-.tv-call { font-size: clamp(30px, min(9.5vh, 6.2vw), 130px); font-weight: 800; line-height: 1; color: var(--horizon); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tv-call { font-size: calc(clamp(30px, min(9.5vh, 6.2vw), 130px) * var(--fit, 1)); font-weight: 800; line-height: 1; color: var(--horizon); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tv-caption { font-size: clamp(12px, 2vmin, 26px); opacity: 0.78; font-weight: 600; }
 .tv-gamepoint { margin-top: 0.3em; padding: 0.35em 1em; border-radius: 999px; background: var(--horizon); color: var(--midnight); font-size: clamp(12px, 2.1vmin, 28px); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; animation: tv-glow 1.4s ease-in-out infinite; }
 .tv-gamepoint[hidden] { display: none; }
@@ -2280,10 +2288,10 @@ body.tv-page { padding-left: 0; }
   #tv-team-a { grid-area: a; }
   #tv-team-b { grid-area: b; }
   .tv-center { grid-area: c; width: 100%; }
-  .tv-team-players { flex-direction: column; align-items: center; font-size: clamp(14px, 4.3vw, 30px); }
-  .tv-score { font-size: clamp(76px, 27vw, 220px); }
-  .tv-serving { font-size: clamp(11px, 3.2vw, 22px); }
-  .tv-call { font-size: clamp(34px, 11vw, 90px); }
+  .tv-team-players { flex-direction: column; align-items: center; font-size: min(clamp(14px, 4.3vw, 30px), 8.5cqi); }
+  .tv-score { font-size: calc(min(clamp(76px, 27vw, 220px), 58cqi) * var(--fit, 1)); }
+  .tv-serving { font-size: min(clamp(11px, 3.2vw, 22px), 7.5cqi); }
+  .tv-call { font-size: calc(clamp(34px, 11vw, 90px) * var(--fit, 1)); }
   .tv-caption, .tv-chance { font-size: clamp(12px, 3.6vw, 24px); }
   .tv-chance { width: min(100%, 520px); }
   .tv-court .live-court-svg { height: auto; }

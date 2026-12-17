@@ -10,7 +10,8 @@ const mm$ = (id) => document.getElementById(id);
 let mmRoster = [];      // active players from the leaderboard
 let mmRatings = {};     // name -> league rating
 let mmRecent = [];      // recent games as { a, b } for the light repeat penalty
-let mmPicked = null;    // { game: index | 'sit', side: 'a' | 'b' | null, i } during a swap
+let mmPicked = null;
+let mmPhone = new Set();  // Phase 17: names checked in on their own phone today    // { game: index | 'sit', side: 'a' | 'b' | null, i } during a swap
 
 function mmToday() {
   const d = new Date();
@@ -60,7 +61,7 @@ function renderRoster() {
   mm$('mm-roster').innerHTML = mmRoster.map((p) => {
     const on = present.has(p.Name);
     return `<button type="button" class="player-chip${on ? ' picked' : ''}" data-player="${mmEsc(p.Name)}" aria-pressed="${on}">`
-      + `<span class="chip-slot">${on ? '✓' : ''}</span><span class="chip-name">${mmEsc(p.Name)}</span>`
+      + `<span class="chip-slot">${on ? '✓' : ''}</span><span class="chip-name">${mmEsc(p.Name)}${mmPhone.has(p.Name) ? '<span class="phone-checkin-tag" title="Checked in on their phone">📱</span>' : ''}</span>`
       + `<span class="chip-elo">${Math.round(Number(p.Elo) || 1000)}</span></button>`;
   }).join('');
   mm$('mm-count').textContent = `${night.present.length} here`;
@@ -240,4 +241,25 @@ async function loadMatchmaking() {
   }).catch(() => {});
 }
 
-loadMatchmaking();
+// Phase 17: players who check in on their phone join "who's here" once each
+// night. Tapping them off still works; they aren't added back that night.
+async function mergePhoneCheckIns() {
+  if (!mmRoster.length) return;
+  let res;
+  try {
+    res = await apiGet('getCheckIns');
+  } catch (err) {
+    return; // older backend or offline: the host taps people in as before
+  }
+  if (!res || !Array.isArray(res.names)) return;
+  mmPhone = new Set(res.names);
+  const merged = new Set(night.phoneMerged || []);
+  const add = res.names.filter((n) => !merged.has(n) && !night.present.includes(n) && mmRoster.some((p) => p.Name === n));
+  night.phoneMerged = Array.from(new Set([...merged, ...res.names]));
+  if (add.length) night.present = night.present.concat(add);
+  mmSave();
+  renderRoster();
+}
+
+loadMatchmaking().then(mergePhoneCheckIns);
+setInterval(() => { if (document.visibilityState === 'visible') mergePhoneCheckIns(); }, 60 * 1000);

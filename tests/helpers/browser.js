@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 
 const ALLOWED = /^(https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/|https:\/\/(mock\.backend|example\.test|fonts\.googleapis\.com|fonts\.gstatic\.com)\/|data:|blob:|about:)/;
-const REAL_BACKEND = /script\.google\.com|script\.googleusercontent\.com|docs\.google\.com|sheets\.googleapis\.com/;
+const REAL_BACKEND = /script\.google\.com|script\.googleusercontent\.com|docs\.google\.com|sheets\.googleapis\.com|supabase\.co/;
 const leaks = [];
 
 async function guard(context) {
