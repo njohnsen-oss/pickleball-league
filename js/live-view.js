@@ -156,7 +156,35 @@ function updatePill() {
 }
 
 function teamPlayersHtml(names) {
-  return names.map((n) => `<span class="tv-team-player"><span class="tv-av">${escapeHtml(initials(n))}</span>${escapeHtml(n)}</span>`).join('');
+  return names.map((n) => `<span class="tv-team-player"><span class="tv-av">${escapeHtml(initials(n))}</span><span class="tv-team-player-name">${escapeHtml(n)}</span></span>`).join('');
+}
+
+// TVs differ in screen size and in how wide they draw the display font, so the
+// CSS sizes are a best guess. This shrinks the middle call and each big score
+// just enough to stay inside their own space (never into the team cards).
+function fitWidth(el, room) {
+  el.style.removeProperty('--fit');
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1; // mid "bump" animation
+  const need = range.getBoundingClientRect().width / (scale || 1);
+  if (room > 0 && need > room) el.style.setProperty('--fit', String(Math.floor((room / need) * 1000) / 1000));
+}
+
+function fitBoard() {
+  if (screen !== 'live') return;
+  fitWidth($('tv-call'), document.querySelector('.tv-center').clientWidth);
+  ['a', 'b'].forEach((side) => {
+    const team = $('tv-team-' + side);
+    const cs = getComputedStyle(team);
+    const room = team.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    fitWidth(team.querySelector('.tv-score'), room * 0.92);
+  });
+}
+window.addEventListener('resize', fitBoard);
+if (document.fonts) {
+  document.fonts.ready.then(fitBoard);
+  document.fonts.addEventListener('loadingdone', fitBoard);
 }
 
 function bump(el, cls, ms) {
@@ -226,6 +254,7 @@ function renderLive(live, state) {
 
   $('tv-call').textContent = state.call.replace(/-/g, ' – ');
   $('tv-call').classList.toggle('long', state.call.length >= 7);
+  fitBoard();
   $('tv-caption').textContent = `${firstName(state.server)} serving from the ${state.serveCourt}`;
   const gp = $('tv-gamepoint');
   const winBy2 = !state.gamePoint && Math.min(state.scores.A, state.scores.B) >= state.target - 1;

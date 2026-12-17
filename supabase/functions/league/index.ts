@@ -5,14 +5,22 @@
 // No sign-in header is needed (verify_jwt is off): like Code.gs, reads are
 // public and every write checks the admin or scorekeeper passcode, which live
 // in this function's secrets (ADMIN_PASSCODE, SCORER_PASSCODE).
+// Phase 17: players can also sign in with an emailed code; their sign-in
+// rides in the request body as `session` (see auth-supabase.js).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import postgres from 'npm:postgres@3.4.5';
 import { createHandler } from './handler.js';
 import { createPgStore } from './store-pg.js';
+import { createSupabaseAuth } from './auth-supabase.js';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 10 });
 const store = createPgStore(sql, Deno.env.get('LEAGUE_SLUG') || 'freightwise');
-const handle = createHandler({ store, env: (k: string) => Deno.env.get(k) });
+const auth = createSupabaseAuth({
+  url: Deno.env.get('SUPABASE_URL'),
+  anonKey: Deno.env.get('SUPABASE_ANON_KEY'),
+  serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
+});
+const handle = createHandler({ store, env: (k: string) => Deno.env.get(k), auth });
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -29,12 +37,17 @@ Deno.serve(async (req: Request) => {
       const params = Object.fromEntries(new URL(req.url).searchParams.entries());
       result = await handle({ method: 'GET', params });
     } else if (req.method === 'POST') {
-      result = await handle({ method: 'POST', body: await req.text() });
+      // The caller's network address, for the passcode try limit. Supabase
+      // puts the real one first in x-forwarded-for.
+      const forwarded = req.headers.get('x-forwarded-for') || '';
+      const client = forwarded.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown';
+      result = await handle({ method: 'POST', body: await req.text(), client });
     } else {
       result = { error: 'Use GET or POST' };
     }
   } catch (err) {
-    console.error(err);
+    // Log only the message: an error object could carry request details.
+    console.error(err instanceof Error ? err.message : 'league error');
     result = { error: 'The league server hit a problem. Try again in a moment.' };
   }
   return new Response(JSON.stringify(result), {
