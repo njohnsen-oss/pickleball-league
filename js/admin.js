@@ -95,9 +95,14 @@ function promptForPasscode() {
   });
 }
 
+// Wrong passcode tries in the last day, as the backend told the admin on the
+// last unlock (Phase 9b); null when it didn't say (scorer, older backend).
+let lastWrongTriesToday = null;
+
 // Returns the role the passcode unlocks ('admin' or 'scorer').
 async function verifyAdminPasscode(passcode) {
   const res = await apiPost('verifyAdmin', { passcode });
+  lastWrongTriesToday = res && typeof res.wrongTriesToday === 'number' ? res.wrongTriesToday : null;
   return res && res.role === 'scorer' ? 'scorer' : 'admin';
 }
 

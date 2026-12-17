@@ -224,6 +224,10 @@ function initSettingsPage() {
       document.getElementById('passcode-input').value = '';
       applyAdminMode();
       refreshPasscodeStatus();
+      if (role === 'admin' && lastWrongTriesToday > 0) {
+        const n = lastWrongTriesToday;
+        statusEl.textContent += ` ${n} wrong passcode ${n === 1 ? 'try' : 'tries'} in the last day.`;
+      }
     } catch (err) {
       statusEl.textContent = 'Could not unlock: ' + err.message;
     }
@@ -300,4 +304,77 @@ function initSettingsPage() {
   });
 }
 
+
+// Phase 17: games players added from their phones (admin only), with Undo.
+let playerGamesLoading = null;
+function loadPlayerGames() {
+  if (!playerGamesLoading) playerGamesLoading = loadPlayerGamesNow().finally(() => { playerGamesLoading = null; });
+  return playerGamesLoading;
+}
+
+async function loadPlayerGamesNow() {
+  const list = document.getElementById('player-games-list');
+  const empty = document.getElementById('player-games-empty');
+  const statusEl = document.getElementById('player-games-status');
+  if (!list || !isAdminUnlocked()) return;
+  const passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY);
+  if (!passcode) return;
+  try {
+    const res = await apiPost('getAccounts', { passcode });
+    const games = res.playerGames || [];
+    list.innerHTML = '';
+    empty.style.display = games.length ? 'none' : 'block';
+    games.forEach((g) => {
+      const li = document.createElement('li');
+      const text = document.createElement('div');
+      const summary = document.createElement('span');
+      summary.textContent = g.Summary;
+      const meta = document.createElement('span');
+      meta.className = 'pg-meta';
+      const when = new Date(g.AddedAt);
+      meta.textContent = 'Added by ' + g.AddedBy + ', ' + when.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      text.append(summary, meta);
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'small';
+      undo.textContent = 'Undo';
+      undo.addEventListener('click', () => undoPlayerGame(g, undo));
+      li.append(text, undo);
+      list.appendChild(li);
+    });
+    statusEl.style.display = 'none';
+  } catch (err) {
+    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    statusEl.style.display = 'block';
+    statusEl.className = 'status error';
+    statusEl.textContent = 'Could not load games added by players: ' + err.message;
+  }
+}
+
+async function undoPlayerGame(g, btn) {
+  if (!window.confirm('Undo ' + g.Summary + '? Ratings will be recalculated.')) return;
+  const statusEl = document.getElementById('player-games-status');
+  const passcode = await getOrPromptPasscode();
+  if (!passcode) return;
+  btn.disabled = true;
+  try {
+    await apiPost('deleteGame', { passcode, gameId: g.GameId });
+    invalidateAllCache();
+    statusEl.style.display = 'block';
+    statusEl.className = 'status success';
+    statusEl.textContent = 'Undone: ' + g.Summary + '.';
+    await loadPlayerGames();
+  } catch (err) {
+    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    statusEl.style.display = 'block';
+    statusEl.className = 'status error';
+    statusEl.textContent = 'Could not undo: ' + err.message;
+    btn.disabled = false;
+  }
+}
+
 initSettingsPage();
+if (APPS_SCRIPT_URL) loadPlayerGames();
+window.addEventListener(ADMIN_MODE_EVENT, (e) => {
+  if (e.detail && e.detail.unlocked && APPS_SCRIPT_URL) loadPlayerGames();
+});

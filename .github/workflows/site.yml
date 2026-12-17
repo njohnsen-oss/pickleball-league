@@ -48,6 +48,18 @@ jobs:
 
       - name: Run all tests
         run: node run-all.js
+        env:
+          SHOTS_DIR: tv-layout-shots
+
+      # TV board screenshots at each screen size, for previewing a pull request.
+      - name: Keep the TV layout screenshots
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-layout-shots
+          path: tests/tv-layout-shots
+          if-no-files-found: ignore
+          retention-days: 14
 
   deploy:
     needs: test

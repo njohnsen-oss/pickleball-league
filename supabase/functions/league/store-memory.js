@@ -13,6 +13,13 @@ export function createMemoryStore(seed = {}) {
     settings: clone(seed.settings || { name: '', duprAnchor: null }),
     requests: {},
     live: {},
+    passcodeTries: [], // { key, at (ms), cleared }
+    // Player accounts (Phase 17)
+    links: clone(seed.links || {}), // PlayerId -> user id
+    invites: [], // { PlayerId, Hash, ExpiresAt, UsedAt, UsedBy }
+    gameMeta: {}, // GameId -> { CreatedBy, Source, AddedAt }
+    checkins: [], // { PlayerId, Day }
+    profiles: clone(seed.profiles || {}), // user id -> { displayName }
   };
   const nowMs = seed.now || (() => Date.now());
 
@@ -58,6 +65,7 @@ export function createMemoryStore(seed = {}) {
     async deleteGame(gameId) {
       db.games = db.games.filter((g) => g.GameId !== gameId);
       db.rallies = db.rallies.filter((r) => r.GameId !== gameId);
+      delete db.gameMeta[gameId];
     },
     async saveGameRatings(rows) {
       const byId = {};
@@ -94,6 +102,54 @@ export function createMemoryStore(seed = {}) {
     async liveVersion(court) { return db.live[court] ? db.live[court].version : null; },
     async putLive(court, record) { db.live[court] = clone(record); },
     async clearLive(court) { delete db.live[court]; },
+
+    // ---- Player accounts (Phase 17) ----
+    async playerOfUser(userId) {
+      const id = Object.keys(db.links).filter((k) => db.links[k] === userId)[0];
+      const p = id && db.players.find((x) => x.PlayerId === id);
+      return p ? { PlayerId: p.PlayerId, Name: p.Name, Archived: p.Archived } : null;
+    },
+    async playerUser(playerId) { return db.links[playerId] || null; },
+    async linkPlayer(playerId, userId) { db.links[playerId] = userId; },
+    async unlinkPlayer(playerId) { delete db.links[playerId]; },
+    async unlinkUser(userId) { Object.keys(db.links).forEach((k) => { if (db.links[k] === userId) delete db.links[k]; }); },
+    async linkedPlayerIds() { return Object.keys(db.links).filter((k) => db.players.some((p) => p.PlayerId === k)); },
+    async addInvite(playerId, hash, expiresAt) {
+      db.invites = db.invites.filter((i) => !(i.PlayerId === playerId && !i.UsedAt));
+      db.invites.push({ PlayerId: playerId, Hash: hash, ExpiresAt: expiresAt, UsedAt: null, UsedBy: null });
+    },
+    async inviteByHash(hash) { return clone(db.invites.find((i) => i.Hash === hash) || null); },
+    async useInvite(hash, userId) {
+      db.invites.forEach((i) => { if (i.Hash === hash) { i.UsedAt = new Date(nowMs()).toISOString(); i.UsedBy = userId; } });
+    },
+    async setGameSource(gameId, userId, source) { db.gameMeta[gameId] = { CreatedBy: userId, Source: source, AddedAt: new Date(nowMs()).toISOString() }; },
+    async gameSource(gameId) {
+      if (!db.games.some((g) => g.GameId === gameId)) return null;
+      return clone(db.gameMeta[gameId] || { CreatedBy: null, Source: null, AddedAt: null });
+    },
+    async playerGames(sinceIso) {
+      return Object.keys(db.gameMeta)
+        .filter((id) => db.gameMeta[id].Source === 'player' && db.gameMeta[id].AddedAt >= sinceIso && db.games.some((g) => g.GameId === id))
+        .map((id) => {
+          const m = db.gameMeta[id];
+          const pid = Object.keys(db.links).filter((k) => db.links[k] === m.CreatedBy)[0];
+          const p = pid && db.players.find((x) => x.PlayerId === pid);
+          return { GameId: id, AddedAt: m.AddedAt, AddedBy: p ? p.Name : '' };
+        });
+    },
+    async checkIns(day) {
+      return db.checkins.filter((c) => c.Day === day)
+        .map((c) => db.players.find((p) => p.PlayerId === c.PlayerId))
+        .filter((p) => p && p.Archived !== true)
+        .map((p) => p.Name)
+        .sort();
+    },
+    async setCheckIn(playerId, day, here) {
+      db.checkins = db.checkins.filter((c) => !(c.PlayerId === playerId && c.Day === day));
+      if (here) db.checkins.push({ PlayerId: playerId, Day: day });
+    },
+    async profile(userId) { return clone(db.profiles[userId] || null); },
+    async setProfileName(userId, name) { db.profiles[userId] = { ...(db.profiles[userId] || {}), displayName: name }; },
   };
 
   // One write at a time, like the database's league lock.
@@ -114,8 +170,24 @@ export function createMemoryStore(seed = {}) {
     }
   });
 
+  // Passcode try limit: wrong tries per hashed network address.
+  const passcodeTries = async (key, sinceMs) => db.passcodeTries
+    .filter((t) => t.key === key && !t.cleared && t.at >= sinceMs)
+    .map((t) => t.at)
+    .sort((a, b) => b - a);
+  const addPasscodeTry = async (key, atMs, pruneBeforeMs) => {
+    db.passcodeTries = db.passcodeTries.filter((t) => t.at >= pruneBeforeMs);
+    db.passcodeTries.push({ key, at: atMs, cleared: false });
+  };
+  const clearPasscodeTries = async (key) => { db.passcodeTries.forEach((t) => { if (t.key === key) t.cleared = true; }); };
+  const wrongPasscodeTries = async (sinceMs) => db.passcodeTries.filter((t) => t.at >= sinceMs).length;
+
   return {
     db,
+    passcodeTries,
+    addPasscodeTry,
+    clearPasscodeTries,
+    wrongPasscodeTries,
     read: (fn) => fn(tx),
     write: transactional,
     live: (court, fn) => transactional(fn),

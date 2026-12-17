@@ -238,7 +238,11 @@ F0. Finish 9a (Noah)
     Sam Price, Logan Jett, Leah Hale, Jesse Hart).
 
 F1. Phase 9b: Lock the door (security)
-  a. Passcode throttle. Count wrong passcodes in CacheService. After 5 wrong
+  a. DONE 2026-12-16 on Supabase, with Noah's choice of limits: 5 wrong
+     tries in 10 minutes from one network address locks that address for
+     2 minutes (per address, not one shared counter). See SUPABASE.txt.
+     The original plan, for reference:
+     Passcode throttle. Count wrong passcodes in CacheService. After 5 wrong
      tries in 10 minutes, refuse every passcode for 1 minute with a clear
      "Too many wrong tries, wait a minute" message. Settings (admin) shows a
      warning: "N wrong passcode tries in the last hour". Note: one shared
