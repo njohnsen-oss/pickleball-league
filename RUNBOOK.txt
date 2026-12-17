@@ -147,16 +147,3 @@ Actions > Watch app builds it on GitHub's free Mac runners whenever watch/
 changes. Shipping to TestFlight is a manual workflow that needs Apple keys
 you add yourself as GitHub secrets (see watch/README.txt). Never paste
 those keys anywhere else.
-
-
-11. DAILY HEALTH CHECK
-----------------------
-Actions > Health runs every morning at 7:47 am Central. It asks the live
-and TEST Supabase backends for the setup status and the leaderboard (reads
-only). That keeps both free projects from pausing after a quiet week, and a
-red X (plus GitHub's failed-run email) means the backend isn't answering.
-1. Run it any time: Actions > Health > Run workflow.
-2. Red X: open the run to see which backend failed and why.
-3. If a project shows as paused in Supabase, press Restore there.
-GitHub turns off scheduled runs in a public repo after 60 days with no
-commits. If that happens, Actions > Health has an "Enable workflow" button.

@@ -152,3 +152,17 @@ Noah's setup per project (dashboard, not code):
   about 2 emails an hour. Before inviting other players, connect an email
   sending service (Authentication > SMTP settings). That service is his to
   pick and sign up for.
+
+
+9. DAILY HEALTH CHECK (KEEPS THE FREE PROJECTS AWAKE)
+-----------------------------------------------------
+A free Supabase project pauses after 7 days with no requests, which a quiet
+holiday week could hit. Actions > Health runs every morning at 7:47 am
+Central. It asks the live and TEST backends for the setup status and the
+leaderboard (reads only, no passcode). That keeps both projects awake, and a
+red X (plus GitHub's failed-run email) means a backend isn't answering.
+1. Run it any time: Actions > Health > Run workflow.
+2. Red X: open the run to see which backend failed and why.
+3. If a project shows as paused in Supabase, press Restore there.
+GitHub turns off scheduled runs in a public repo after 60 days with no
+commits. If that happens, Actions > Health has an "Enable workflow" button.

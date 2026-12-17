@@ -4,7 +4,7 @@
 # 2. Checks the backend answers properly. If it doesn't, this run fails and
 #    GitHub emails you about the failed run.
 # Reads only: it asks for the setup status and the leaderboard, never writes.
-# Run it any time: Actions > Health > Run workflow. See RUNBOOK.txt section 11.
+# Run it any time: Actions > Health > Run workflow. See SUPABASE.txt part 9.
 name: Health
 
 on:
