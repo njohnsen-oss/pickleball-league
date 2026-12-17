@@ -3,7 +3,7 @@ const { devices } = require('playwright');
 const { launch } = require('../helpers/browser');
 const { verify } = require('../helpers/check');
 const { loadBackend } = require('../helpers/fake-backend');
-const LIVE = 'https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec';
+const LIVE = 'https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league'; // the built-in live backend (js/config.js)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const be = loadBackend();

@@ -3,10 +3,22 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The league backend (the same Apps Script web app the site uses).
+/// The league backend (the same one the site uses).
 public enum LeagueConfig {
     /// The live league. Settings on the watch can point at another one (TEST).
-    public static let defaultURL = URL(string: "https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec")!
+    public static let defaultURL = URL(string: "https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league")!
+
+    /// Phase 10: the league moved from Apps Script to Supabase. A watch that
+    /// saved the old live link follows the league to the new one.
+    public static let movedURLs: Set<String> = [
+        "https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec",
+    ]
+
+    /// The saved link, or nil when there is none or it's an old one.
+    public static func savedURL(_ saved: String?) -> String? {
+        guard let saved, !saved.isEmpty, !movedURLs.contains(saved) else { return nil }
+        return saved
+    }
 }
 
 public enum LeagueError: LocalizedError, Equatable {

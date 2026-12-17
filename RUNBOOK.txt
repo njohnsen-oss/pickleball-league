@@ -3,6 +3,11 @@ RUNBOOK: FreightWise Pickleballers
 How to ship, undo, and fix things. Written for a phone.
 No passcodes, keys or secrets go in this file or anywhere in this repo.
 
+Phase 10: the league's backend is moving from Apps Script + the Google
+Sheet to Supabase. SUPABASE.txt covers the new backend (where it lives,
+passcodes, deploys, backups, the cutover). The Apps Script parts below
+apply to the old backend until it's retired.
+
 
 1. WHAT LIVES WHERE
 -------------------
