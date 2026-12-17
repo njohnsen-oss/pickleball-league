@@ -95,10 +95,18 @@ Does the app collect or share data? Collects, doesn't share.
   App activity > Other actions: the game taps sent to the league server.
     Collected, not shared, required for the app to work, not optional,
     purpose: App functionality.
+  Personal info > Email address, Name; Personal info > User IDs: player
+    sign-in on the league site inside the app (Phase 17).
+    Collected, not shared, optional (sign-in isn't needed to use the app),
+    purpose: App functionality, Account management.
 Encrypted in transit: Yes.
-Can people ask for their data to be deleted? Yes: through the league admin
-  (the privacy policy says how).
-No ads, no account sign-in, no location, no contacts.
+Account creation: Yes, players can make an account (email code sign-in).
+Delete account URL:
+  https://njohnsen-oss.github.io/pickleball-league/signin.html
+  (sign in, then "Delete my account"; the privacy policy explains it).
+Can people ask for their data to be deleted? Yes: "Delete my account" on
+  the Sign in page, or through the league admin for names and games.
+No ads, no location, no contacts.
 
 
 6. ACCESS FOR GOOGLE'S REVIEWERS (App content > App access)
