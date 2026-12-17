@@ -1,4 +1,4 @@
-// Shared fetch wrapper for the Apps Script backend.
+// Shared fetch wrapper for the league backend.
 // Deliberately avoids custom headers / JSON content-type on POST — Apps Script
 // Web Apps can't answer a CORS preflight, so any custom header or
 // application/json content-type would get the request blocked by the browser.
@@ -27,7 +27,7 @@ async function fetchApiResponse(url, options) {
   try {
     data = JSON.parse(text);
   } catch (err) {
-    throw new Error('Unexpected response from the data source — click the ⚙ icon to check the API URL, and confirm the Apps Script deployment\'s access is set to "Anyone".');
+    throw new Error('Unexpected response from the data source — click the ⚙ icon to check the API URL.');
   }
 
   if (data && data.error) throw new Error(data.error);

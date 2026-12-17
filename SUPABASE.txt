@@ -1,0 +1,154 @@
+SUPABASE: THE LEAGUE'S NEW BACKEND (PHASE 10)
+=============================================
+The league is moving off the Google Sheet and Apps Script onto Supabase.
+The new backend answers exactly the same requests as Code.gs, so the site,
+the watch app and the Shortcut only change the URL they call.
+No passcodes, keys or secrets go in this file or anywhere in this repo.
+
+
+1. WHAT LIVES WHERE
+-------------------
+Projects (Supabase org "Pickleballers", free plan, US East Ohio):
+  pickleballers        live      tgrolwvczrxyaywkvhmn
+  pickleballers-test   TEST      dyctyyfhuxmrihgarfrm
+Backend URL (Edge Function "league"):
+  live  https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league
+  TEST  https://dyctyyfhuxmrihgarfrm.supabase.co/functions/v1/league
+Code    supabase/functions/league/
+          index.ts        the web endpoint (GET reads, POST writes, CORS)
+          handler.js      every action, same answers as Code.gs doGet/doPost
+          core.js         rating model, checks, live scoring engine
+          store-pg.js     reads/writes the database
+          store-memory.js the same, in memory, for tests
+Tables  supabase/migrations/ (schema `league`, not reachable from the
+        Data API; only the function gets in):
+          players games rallies teams brackets   = the Sheet's tabs
+          leagues        league name and DUPR anchor (were Script Properties)
+          live_games     the game being scored, one row per court (was the cache)
+          request_results  so a retried Save never makes a second game
+          passcode_tries wrong passcodes, by a hash of the caller's network
+                         address (Phase 9b try limit, below)
+          snapshots      a copy of every league table, taken nightly at 3:15 am
+                         Central and kept 30 days (the free plan has no backups)
+Passcodes  Edge Function secrets ADMIN_PASSCODE and SCORER_PASSCODE, set by
+        Noah in each project: Dashboard > Edge Functions > Secrets. Same two
+        roles as today. Changing one takes effect at once, no redeploy.
+Try limit (Phase 9b): 5 wrong passcodes from one network address within
+        10 minutes refuses every passcode from that address for 2 minutes
+        ("Too many wrong passcode tries. Wait 2 minutes, then try again.").
+        The right passcode clears the count. Phones on the same Wi-Fi share
+        an address, so one person's typos can make the others wait too.
+        Settings shows the admin how many wrong tries came in over the last
+        day. Addresses are stored only as a hash salted with ADMIN_PASSCODE.
+
+
+2. HOW WE KNOW IT MATCHES
+-------------------------
+tests/unit/supabase-parity.test.js runs Code.gs and the new backend side by
+side on 95 games and ~125 requests (reads, every write, passcodes, teams,
+brackets, live taps, save, rematch) plus 2,000 random games through both
+scoring engines, and fails on any difference. It runs with every other test.
+On 2026-12-14 the live league (14 players, 131 games) was copied into TEST
+and all 23 read answers (leaderboard, every game, every player's profile and
+rating history, singles suggestions, settings) matched Code.gs exactly.
+
+The rating math in core.js is ~60x faster than Code.gs (same results to the
+last bit): a full recalculation takes ~10 ms at 100 games, ~0.7 s at 800.
+Edge Functions allow 2 s of CPU per request, so past ~1,200 games saves will
+need incremental ratings. Plenty of room for now.
+
+
+3. PREVIEW ON A PHONE (TEST)
+----------------------------
+Open the site with the TEST backend:
+  https://njohnsen-oss.github.io/pickleball-league/?api=https%3A%2F%2Fdyctyyfhuxmrihgarfrm.supabase.co%2Ffunctions%2Fv1%2Fleague
+A strip on every page says it isn't the live league. "Use the live league"
+switches that phone back. Writes on TEST need the TEST passcodes.
+
+
+4. SHIP A BACKEND CHANGE
+------------------------
+Always TEST first. With the Supabase CLI signed in (scoped token):
+  supabase functions deploy league --project-ref dyctyyfhuxmrihgarfrm
+  (check on TEST, then the same with tgrolwvczrxyaywkvhmn)
+supabase/config.toml keeps JWT checks off for this function: the site,
+watch and Shortcut send no Supabase sign-in, and the passcodes guard writes.
+Database changes: a new file in supabase/migrations/, applied to TEST first.
+
+
+5. CUTOVER (Noah's merge is the switch)
+---------------------------------------
+Ready on 2026-12-15: the live project has the tables, the function, the
+league as of the night before (14 players, 131 games, all 23 answers equal
+to Code.gs) and nightly snapshots. The cutover PR changes the site's and
+the watch's built-in URL; phones that saved the old URL move over too.
+1. Noah backs up the Sheet (Drive > Make a copy, "Pickleball Database
+   backup YYYY-MM-DD").
+2. Noah sets ADMIN_PASSCODE and SCORER_PASSCODE in the live project
+   (Dashboard > pickleballers > Edge Functions > Secrets), same values as
+   the Apps Script ones so every unlocked phone keeps working.
+3. Claude refreshes the live copy from the Sheet (picks up games logged
+   since) and compares again. No games should be logged from here to step 4.
+4. Noah merges the Phase 10 PR, then the cutover PR. The site publishes in
+   ~8 minutes; phones pick it up on their next load.
+5. Noah points the Apple Watch Shortcut at the live URL above.
+6. Retire the old backend: deploy the new Code.gs (RUNBOOK part 4), then
+   add the Script Property LEAGUE_MOVED_TO = the live URL. From then on it
+   refuses every write with "The league has moved"; reads keep working.
+7. The weekly power rankings post reads the league from the live URL
+   (getLeaderboard, getGames; no key needed) instead of the Sheet.
+Undo before step 6: revert the cutover PR (RUNBOOK part 3). Games saved on
+Supabase in between get copied back to the Sheet by script before reverting.
+Undo after step 6: also delete LEAGUE_MOVED_TO.
+
+
+6. BACKUPS AND RESTORE
+----------------------
+Nightly snapshots live in league.snapshots (30 days). To take one now, in
+the SQL editor: select league.take_snapshot();
+Restoring is a short SQL script per table; ask Claude, and take a snapshot
+first. Before big changes, also export with the CLI: supabase db dump.
+
+
+7. KNOWN DIFFERENCES FROM CODE.GS
+---------------------------------
+- Scores must be whole numbers 0-99 (the Sheet took anything numeric).
+- A live game is kept until replaced; like the old cache, one older than
+  6 hours is treated as gone.
+- Removed brackets and removed teams weren't copied over (the Sheet's
+  public reads don't list them); none existed at the first copy.
+- "Fix the Sheet" in Settings has nothing to fix any more and says so.
+
+
+8. PLAYER SIGN-IN (PHASE 17)
+----------------------------
+Players sign in on signin.html with a 6-digit code emailed by Supabase Auth.
+The league function makes the Auth calls (auth-supabase.js), so the site
+holds no key and a ?api= link signs in to that project's accounts. A
+request carries the player's sign-in as `session` instead of a passcode.
+Passcodes work exactly as before.
+
+What a signed-in player can do, once linked to their league player:
+- Log a game they played in (Log Game page). It counts right away. They can
+  undo it for 15 minutes; the admin sees it in Settings > Added by players
+  and can undo it any time.
+- Check in for tonight. Matchmaking adds phone check-ins to "who's here".
+- Change the name on their account (their leaderboard name doesn't change).
+- Delete their account: the sign-in goes, their games stay.
+
+Linking: the admin taps Invite next to a player on the Players page and
+sends the link. It works once, for 7 days; a newer invite for the same
+player replaces it. Only a hash of the code is stored (league.claim_codes).
+Unlink is next to a linked player. Wrong sign-in or invite codes count
+toward their own 5-in-10-minutes limit, apart from passcode tries.
+
+Tables (migration phase17_sign_in): league.claim_codes, league.checkins,
+league.games.created_by and .source, one account per player.
+
+Noah's setup per project (dashboard, not code):
+- Authentication > Email templates: put {{ .Token }} in "Magic link" and
+  "Confirm signup" so the email shows the 6-digit code.
+- The built-in email sender only mails the project's team members and
+  about 2 emails an hour. Before inviting other players, connect an email
+  sending service (Authentication > SMTP settings). That service is his to
+  pick and sign up for.

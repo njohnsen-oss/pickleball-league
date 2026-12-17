@@ -1,0 +1,7 @@
+# Supabase CLI settings for this repo (see SUPABASE.txt).
+project_id = "pickleballers"
+
+[functions.league]
+# The site, watch app and Shortcut send no Supabase sign-in; the league's
+# admin and scorekeeper passcodes guard every write, like Code.gs.
+verify_jwt = false

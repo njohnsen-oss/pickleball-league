@@ -43,6 +43,26 @@
       Google Sheet by pasting the Apps Script Web App URL below.
     </div>
 
+    <section class="signin-only">
+    <h2>Your account</h2>
+    <p class="field-help">
+      Players sign in with a code sent to their email, then can log games
+      they played in and check in on their phone.
+    </p>
+    <a class="btn secondary" href="signin.html" id="account-link">Sign in or manage your account</a>
+    </section>
+
+    <section class="admin-only-section signin-only" id="player-games-section">
+      <h2>Added by players</h2>
+      <p class="field-help">
+        Games players logged from their phones in the last 30 days. They
+        already count; Undo removes one and recalculates ratings.
+      </p>
+      <div id="player-games-status" class="status" style="display: none"></div>
+      <div id="player-games-empty" class="empty-state" style="display: none">No games added by players yet.</div>
+      <ul id="player-games-list" class="player-games-list"></ul>
+    </section>
+
     <h2>Data source</h2>
     <p class="field-help">
       The Apps Script Web App URL for your league's Google Sheet
@@ -143,6 +163,7 @@
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/admin.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/settings.js"></script>
 </body>
 </html>

@@ -1,15 +1,26 @@
-// Resolves the Apps Script Web App URL at runtime:
+// Resolves the league backend URL at runtime:
 // 1. A `?api=` query param (so a bookmarked link carries the URL with it)
 // 2. Otherwise, whatever was saved in this browser's localStorage last time
 // 3. Otherwise, the league's own backend (DEFAULT_API_URL), so the plain site
 //    link just works for new visitors. The Settings page can still point a
-//    browser somewhere else (e.g. the TEST sheet's deployment).
+//    browser somewhere else (e.g. the TEST backend).
 //
 // The URL is not a secret: every visitor's browser calls it anyway, and every
-// change still needs the admin passcode (Script Properties > ADMIN_PASSCODE).
+// change still needs the admin or scorekeeper passcode (see SUPABASE.txt).
 
 const API_STORAGE_KEY = 'pickleballApiUrl';
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec';
+const DEFAULT_API_URL = 'https://tgrolwvczrxyaywkvhmn.supabase.co/functions/v1/league';
+
+// Phase 10: the league moved from Apps Script to Supabase. A phone that had
+// the old live URL saved (from a ?api= link or Settings) moves with it.
+const MOVED_API_URLS = [
+  'https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec',
+];
+try {
+  if (MOVED_API_URLS.indexOf(localStorage.getItem(API_STORAGE_KEY)) !== -1) localStorage.removeItem(API_STORAGE_KEY);
+} catch (err) {
+  // Storage unavailable (private browsing): nothing saved to move.
+}
 
 // Shown in the banner at the top of every page until the real league name
 // (set via the Settings page, stored server-side as a Script Property so
@@ -59,7 +70,7 @@ if (!APPS_SCRIPT_URL && !IS_SETTINGS_PAGE) {
   window.location.href = `settings.html?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
-// Lets the browser start DNS/TCP/TLS for the Apps Script host before the
+// Lets the browser start DNS/TCP/TLS for the backend's host before the
 // first fetch() fires, shaving that handshake off the perceived load time.
 function addPreconnect(url) {
   try {
