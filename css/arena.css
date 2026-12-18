@@ -338,3 +338,13 @@ th, td { border-bottom-color: var(--pb-border); }
 button.small { min-height: 36px; }
 .icon-btn { min-width: var(--pb-layout-tap-min); min-height: var(--pb-layout-tap-min); display: inline-grid; place-items: center; }
 .tv-brand img { width: 1.9em; height: 2em; border-radius: 0; object-fit: contain; }
+
+/* ---- Phase 13: Wrapped link on the leaderboard (Dec and Jan only) ---- */
+.wrapped-teaser { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--pb-border); border-radius: var(--pb-radius-lg); background: var(--pb-gradient-surface); color: var(--pb-text); text-decoration: none; }
+.wrapped-teaser[hidden] { display: none; }
+.wrapped-teaser:hover { color: var(--pb-text); border-color: var(--pb-border-strong); }
+.wrapped-teaser:focus-visible { outline: none; box-shadow: var(--pb-shadow-focus); }
+.wrapped-teaser-ball { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: var(--pb-gradient-lime-ball); box-shadow: 0 0 10px rgba(200, 255, 46, 0.5); }
+.wrapped-teaser-text { display: grid; gap: 2px; }
+.wrapped-teaser-text strong { font-family: var(--pb-font-display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; }
+.wrapped-teaser-text span { font-size: 0.88rem; color: var(--pb-text-2); }

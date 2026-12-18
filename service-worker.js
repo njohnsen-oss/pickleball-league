@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'pickleball-static-v29-sign-in';
+const STATIC_CACHE = 'pickleball-static-v30-wrapped';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -14,9 +14,11 @@ const STATIC_ASSETS = [
   './teams.html',
   './brackets.html',
   './signin.html',
+  './wrapped.html',
   './css/style.css',
   './css/night.css',
   './css/arena.css',
+  './css/wrapped.css',
   './theme/css/pickleballers-theme.css',
   './theme/fonts/graduate-latin-400-normal.woff2',
   './theme/fonts/inter-latin-400-normal.woff2',
@@ -34,6 +36,8 @@ const STATIC_ASSETS = [
   './js/auth.js',
   './js/signin.js',
   './js/leaderboard.js',
+  './js/wrapped-core.js',
+  './js/wrapped.js',
   './js/log-game.js',
   './js/live-score.js',
   './js/team-colors.js',

@@ -119,7 +119,7 @@ D. HOW THE APP IS BUILT
 Site: static HTML + vanilla JS (globals, no build step, no framework).
   Pages  index (leaderboard), log-game, live-game (phone scorer), live-view
          (TV / spectator), history, players, player (profile), matchup,
-         matchmaking, teams, brackets, settings.
+         matchmaking, teams, brackets, settings, wrapped (year in review).
   js/config.js    API URL (built-in live URL, ?api= override remembered in
                   localStorage "pickleballApiUrl"), the "not the live league" strip.
   js/api.js       GET/POST to the backend, with a local cache.
@@ -136,6 +136,8 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                      anchor to a real DUPR, Win %, point differential).
   js/matchmaker.js, matchmaking.js   check-in and balanced rounds.
   js/teams-model.js, teams.js        set teams (regular pairs) + team board.
+  js/wrapped-core.js, wrapped.js     year in review from getGames (Phase 13);
+                     the leaderboard links to it in Dec and Jan.
   js/bracket-engine.js, brackets.js, bracket-sync.js   single elimination
                      and round robin, can count toward ratings or not.
   css/style.css (base), css/night.css (dark/TV), css/arena.css (bridge to
