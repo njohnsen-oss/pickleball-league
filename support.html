@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Help — Pickleball</title>
+  <meta name="description" content="How to use the Pickleballers website and Apple Watch app, and how to get help." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FreightWise Pickleballers" />
+  <meta property="og:title" content="Help · FreightWise Pickleballers" />
+  <meta property="og:description" content="How to use the Pickleballers website and Apple Watch app, and how to get help." />
+  <meta property="og:url" content="https://njohnsen-oss.github.io/pickleball-league/support.html" />
+  <meta property="og:image" content="https://njohnsen-oss.github.io/pickleball-league/icons/social-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Pickleballers crest and wordmark in chrome under arena lights" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" />
+  <link rel="preload" href="theme/fonts/graduate-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="theme/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="theme/css/pickleballers-theme.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/night.css" />
+  <link rel="stylesheet" href="css/arena.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Pickleball" />
+</head>
+<body>
+  <header class="top-bar"><h1>Help</h1></header>
+  <main class="info">
+    <p class="info-lead">Help for the Pickleballers website and the Pickleballers app for Apple Watch.</p>
+
+    <section class="card info-section">
+      <h2>Score a game from your watch</h2>
+      <ol>
+        <li>Open Pickleballers on your watch and enter your league's admin or scorekeeper passcode. Your league admin has it.</li>
+        <li>Start a live game on the phone (Live tab). It shows up on the watch by itself.</li>
+        <li>Tap <strong>Point</strong> when the serving side wins the rally and <strong>Fault</strong> when it loses it. The watch calls the score (like 6-4-2) and buzzes for side outs and game point.</li>
+        <li>Made a mistake? Tap <strong>Undo</strong>.</li>
+        <li>When the game ends, tap <strong>Save to league</strong>, then <strong>Rematch</strong> for the next one.</li>
+      </ol>
+      <p>Add the Pickleballers complication to your watch face to see the live score at a glance.</p>
+    </section>
+
+    <section class="card info-section">
+      <h2>Try it without a passcode</h2>
+      <p>Tap <strong>Practice game</strong> to score a made-up game with the same rules. Nothing is saved to the league. Tap <strong>Play again</strong> for a rematch, or the X to finish.</p>
+    </section>
+
+    <section class="card info-section">
+      <h2>Sign in as a player (optional)</h2>
+      <ol>
+        <li>Open the <a href="signin.html">Sign in</a> page and enter your email. We email you a 6-digit code.</li>
+        <li>Enter the code. To link your account to your name on the leaderboard, open the invite link your league admin sends you.</li>
+        <li>Once linked, you can log games you played and check in for tonight. <strong>Delete my account</strong> on the same page removes your sign-in any time.</li>
+      </ol>
+    </section>
+
+    <section class="card info-section">
+      <h2>Something not working?</h2>
+      <ul>
+        <li>The watch app needs watchOS 10 or later and an internet connection (Wi-Fi or your iPhone nearby) to follow a league game.</li>
+        <li>"Incorrect passcode": check it with your league admin, then open Settings (the gear) on the watch and enter it again.</li>
+        <li>No live game showing: start one on the phone, then tap <strong>Check again</strong>.</li>
+      </ul>
+      <p>Still stuck? Ask your league admin, or write to us on <a href="https://github.com/njohnsen-oss/pickleball-league/issues">GitHub</a>. See also our <a href="privacy.html">privacy policy</a>.</p>
+    </section>
+  </main>
+  <nav class="tab-bar">
+    <a href="index.html">
+      <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M17 5h2a2 2 0 0 1-2 2M7 5H5a2 2 0 0 0 2 2M7 3h10v6a5 5 0 0 1-10 0V3Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Leaderboard
+    </a>
+    <a href="log-game.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8" stroke-linecap="round"/></svg>
+      Log Game
+    </a>
+    <a href="live-game.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5M12 2.5V5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Live
+    </a>
+    <a href="brackets.html">
+      <svg viewBox="0 0 24 24"><path d="M2 4h5v4H2M2 16h5v4H2M7 6h3v12H7M10 12h6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="12" r="2.5"/></svg>
+      Brackets
+    </a>
+    <a href="history.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      History
+    </a>
+    <a href="players.html">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6M16 8a3 3 0 1 0 0-6M22 20c0-2.7-2-5-5-5.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Players
+    </a>
+  </nav>
+</body>
+</html>

@@ -23,7 +23,8 @@ Live game   The game being scored right now is held in Apps Script's cache
             sheet only when someone taps Save.
 TEST        A copy of the sheet with its own Apps Script project and web app
             URL. Use it to try backend changes before the real league.
-Watch app   watch/ (see watch/README.txt). Not shipped anywhere yet.
+Apps        apple/ (iPhone + watch) and android/. Not in any store yet:
+            apple/APP-STORE.txt and android/PLAY-STORE.txt.
 Tests       tests/ (see tests/README.txt).
 Plan        NEXT-STEPS.txt: what's left, and the handoff for a new Claude
             session (Claude Code also reads CLAUDE.md automatically).
@@ -141,9 +142,12 @@ GitHub runs them on every push. To run them on a computer with Node 22:
   cd tests && npm ci && npx playwright install chromium && npm test
 
 
-10. WATCH APP
--------------
-Actions > Watch app builds it on GitHub's free Mac runners whenever watch/
-changes. Shipping to TestFlight is a manual workflow that needs Apple keys
-you add yourself as GitHub secrets (see watch/README.txt). Never paste
-those keys anywhere else.
+10. THE APPS (iPhone, Apple Watch, Android)
+-------------------------------------------
+Actions > Apple apps builds the iPhone and watch apps on GitHub's free Mac
+runners whenever apple/ changes; Actions > Android app builds the Android app
+whenever android/ changes. Each run also makes store screenshots and, for
+Android, a test APK you can install (android/README.txt). Shipping needs the
+paid store accounts and keys you add yourself as GitHub secrets
+(apple/APP-STORE.txt, android/PLAY-STORE.txt). Never paste those keys
+anywhere else.
