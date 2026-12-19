@@ -85,8 +85,19 @@ function renderAccount(me) {
   renderCheckIn(me);
   $('log-game-link').style.display = me.player ? '' : 'none';
 
+  renderLogin(me);
+
   const nameInput = $('display-name');
   if (document.activeElement !== nameInput) nameInput.value = me.displayName || (me.player ? me.player.Name : '');
+}
+
+function renderLogin(me) {
+  const userInput = $('login-username');
+  if (document.activeElement !== userInput) userInput.value = me.username || '';
+  $('login-help').textContent = me.username
+    ? 'You sign in as ' + me.username + '. Type a new password here to change it. Forgot it? Sign in with an email code, then set a new one here.'
+    : 'Set a username and password to sign in without waiting for an email.';
+  $('save-login-btn').textContent = me.username ? 'Save changes' : 'Save username and password';
 }
 
 function renderCheckIn(me) {
@@ -224,6 +235,66 @@ async function verifyCode() {
 
 $('verify-code-btn').addEventListener('click', verifyCode);
 $('signin-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyCode(); });
+
+async function passwordSignIn() {
+  const btn = $('password-signin-btn');
+  const login = $('signin-login').value.trim();
+  const password = $('signin-password').value;
+  if (!login || !password) {
+    showStatus('Enter your username (or email) and password.', 'error');
+    return;
+  }
+  btn.disabled = true;
+  showStatus('Signing in…');
+  try {
+    const res = await apiPost('passwordSignIn', { login, password });
+    $('signin-password').value = '';
+    saveSignIn(res.session, res.me);
+    showStatus('');
+    let me = res.me;
+    renderAccount(me);
+    if (pendingClaim() && !me.player) {
+      try {
+        me = (await claimIfPending()) || me;
+        renderAccount(me);
+      } catch (err) {
+        showStatus(err.message, 'error');
+      }
+    } else {
+      showStatus('You’re signed in.', 'success');
+    }
+  } catch (err) {
+    showStatus(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('password-signin-btn').addEventListener('click', passwordSignIn);
+$('signin-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') passwordSignIn(); });
+
+$('save-login-btn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const username = $('login-username').value.trim();
+  const password = $('login-password').value;
+  if (!username || !password) {
+    showStatus('Enter a username and a password.', 'error');
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const res = await accountPost('setLogin', { username, password });
+    $('login-password').value = '';
+    const me = { ...(signedInMe() || {}), username: res.username };
+    saveSignIn(null, me);
+    renderLogin(me);
+    showStatus('Saved. Next time, sign in as ' + res.username + ' with your password.', 'success');
+  } catch (err) {
+    showStatus(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 $('claim-btn').addEventListener('click', async (e) => {
   e.currentTarget.disabled = true;

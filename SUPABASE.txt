@@ -160,6 +160,15 @@ Noah's setup per project (dashboard, not code):
   pick and sign up for.
 
 
+Usernames and passwords (Phase 17c): a player signs in once with an email
+code, then sets a username and password on signin.html (setLogin). After
+that they sign in with username or email plus password (passwordSignIn),
+no email needed. Supabase Auth keeps the password; league.usernames keeps
+only the lower-case username (3-20 of a-z 0-9 . _ -). Forgot password: sign
+in with an email code, then set a new one. Wrong passwords count toward the
+same 5-in-10-minutes limit as wrong codes, and an unknown username gets the
+same message as a wrong password. Migration phase17c_usernames.
+
 9. DAILY HEALTH CHECK (KEEPS THE FREE PROJECTS AWAKE)
 -----------------------------------------------------
 A free Supabase project pauses after 7 days with no requests, which a quiet

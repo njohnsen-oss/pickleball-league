@@ -20,6 +20,7 @@ export function createMemoryStore(seed = {}) {
     gameMeta: {}, // GameId -> { CreatedBy, Source, AddedAt }
     checkins: [], // { PlayerId, Day }
     profiles: clone(seed.profiles || {}), // user id -> { displayName }
+    usernames: clone(seed.usernames || {}), // user id -> { username, email }
   };
   const nowMs = seed.now || (() => Date.now());
 
@@ -150,6 +151,17 @@ export function createMemoryStore(seed = {}) {
     },
     async profile(userId) { return clone(db.profiles[userId] || null); },
     async setProfileName(userId, name) { db.profiles[userId] = { ...(db.profiles[userId] || {}), displayName: name }; },
+    async usernameOf(userId) { return db.usernames[userId] ? db.usernames[userId].username : null; },
+    async userByUsername(username) {
+      const id = Object.keys(db.usernames).find((k) => db.usernames[k].username === username);
+      return id ? { userId: id, email: db.usernames[id].email } : null;
+    },
+    async setUsername(userId, username, email) {
+      const other = Object.keys(db.usernames).find((k) => k !== userId && db.usernames[k].username === username);
+      if (other) { const err = new Error('username taken'); err.code = '23505'; throw err; }
+      db.usernames[userId] = { username, email };
+    },
+    async removeUsername(userId) { delete db.usernames[userId]; },
   };
 
   // One write at a time, like the database's league lock.

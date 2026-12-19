@@ -426,6 +426,31 @@ export function createPgStore(sql, leagueSlug) {
       async setProfileName(userId, name) {
         await q`update public.profiles set display_name = ${name} where id = ${userId}`;
       },
+
+      // Phase 17c: one username per account, kept in lower case. The email
+      // comes from the account itself, so it can't drift.
+      async usernameOf(userId) {
+        const rows = await q`select username from league.usernames where user_id = ${userId}`;
+        return rows.length ? rows[0].username : null;
+      },
+
+      async userByUsername(username) {
+        const rows = await q`
+          select u.user_id, a.email from league.usernames u
+          join auth.users a on a.id = u.user_id
+          where u.username = ${username}`;
+        return rows.length ? { userId: rows[0].user_id, email: rows[0].email || '' } : null;
+      },
+
+      async setUsername(userId, username) {
+        await q`
+          insert into league.usernames (user_id, username) values (${userId}, ${username})
+          on conflict (user_id) do update set username = excluded.username, updated_at = now()`;
+      },
+
+      async removeUsername(userId) {
+        await q`delete from league.usernames where user_id = ${userId}`;
+      },
     };
   }
 
