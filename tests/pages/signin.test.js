@@ -186,7 +186,7 @@ function fakeAuth() {
 
   // Sign back in with the username and password: no email needed.
   await phone.goto('http://localhost:8765/signin.html');
-  await phone.waitForSelector('#password-card', { state: 'visible' });
+  await phone.waitForSelector('#password-card', { state: 'visible' }); // the backend says passwords are on
   await phone.fill('#signin-login', 'avery.t');
   await phone.fill('#signin-password', 'wrong-pass-123');
   await phone.click('#password-signin-btn');

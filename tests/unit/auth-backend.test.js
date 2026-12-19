@@ -254,6 +254,7 @@ function fakeAuth() {
   ok(/isn’t turned on/.test(err(await noAuth({ method: 'POST', body: JSON.stringify({ action: 'sendSignInCode', email: 'x@example.com' }) }))), 'no auth: clear message');
   ok((await noAuth({ method: 'GET', params: { action: 'signInStatus' } })).available === false, 'no auth: the site keeps sign-in hidden');
   ok((await get({ action: 'signInStatus' })).available === true, 'with auth: the site shows sign-in');
+  ok((await get({ action: 'signInStatus' })).passwords === true && (await noAuth({ method: 'GET', params: { action: 'signInStatus' } })).passwords === false, 'passwords show only where the backend has them');
 
   // 18. auth-supabase.js: the calls it makes and the messages it gives.
   const calls = [];

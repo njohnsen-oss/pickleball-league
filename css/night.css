@@ -1102,6 +1102,7 @@ body.staff-unlocked:not(.admin-unlocked) nav.tab-bar a.admin-nav-item { display:
    Log Game page only. The league function checks every request again.
    Nothing about sign-in shows until the backend says it has it. */
 body:not(.signin-available) .signin-only { display: none !important; }
+body:not(.passwords-available) .passwords-only { display: none !important; }
 .account-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--pb-layout-tap-min, 44px); max-width: 9.5em; padding: 0 12px; border: 1px solid var(--pb-border-strong, var(--line)); border-radius: 999px; color: var(--pb-chrome, var(--mist)); font-size: 0.78rem; font-weight: 700; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 .account-btn.signed-in { border-color: color-mix(in srgb, var(--pb-lime) 55%, transparent); color: var(--neon); }
 body.player-signed-in:not(.staff-unlocked) #log-game-form.staff-only-section { display: block !important; }

@@ -363,6 +363,12 @@ $('delete-account-btn').addEventListener('click', async (e) => {
   }
 });
 
+// Username and password sign-in shows only where the backend has it, so
+// this page can go out before the live backend does.
+apiGet('signInStatus')
+  .then((res) => document.body.classList.toggle('passwords-available', Boolean(res && res.passwords)))
+  .catch(() => {});
+
 readClaimFromUrl();
 readSessionFromHash();
 setPendingClaim(pendingClaim());
