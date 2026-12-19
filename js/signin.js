@@ -162,7 +162,7 @@ async function sendCode(btn) {
   try {
     const res = await apiPost('sendSignInCode', { email });
     setSessionEmail(res.email || email);
-    $('code-help').textContent = 'We emailed a code to ' + (res.email || email) + '. It can take a minute to arrive, so check spam too.';
+    $('code-help').textContent = 'We emailed ' + (res.email || email) + '. Tap Sign in in that email, or type its code here. It can take a minute to arrive, so check spam too.';
     showStep('code-step');
     showStatus('');
     $('signin-code').value = '';

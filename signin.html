@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
   <title>Sign in — Pickleball</title>
-  <meta name="description" content="Sign in to the FreightWise Pickleballers league with a code sent to your email." />
+  <meta name="description" content="Sign in to the FreightWise Pickleballers league with a link or code sent to your email." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="FreightWise Pickleballers" />
   <meta property="og:title" content="Sign in · FreightWise Pickleballers" />
-  <meta property="og:description" content="Sign in to the FreightWise Pickleballers league with a code sent to your email." />
+  <meta property="og:description" content="Sign in to the FreightWise Pickleballers league with a link or code sent to your email." />
   <meta property="og:url" content="https://njohnsen-oss.github.io/pickleball-league/signin.html" />
   <meta property="og:image" content="https://njohnsen-oss.github.io/pickleball-league/icons/social-card.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -47,22 +47,22 @@
 
     <section id="email-step" class="signin-card" style="display: none">
       <h2>Sign in</h2>
-      <p class="field-help">Players sign in with a code we email you. No password needed.</p>
+      <p class="field-help">Players sign in with a link or code we email you. No password needed.</p>
       <label for="signin-email">Email</label>
       <input type="email" id="signin-email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
-      <button type="button" class="btn" id="send-code-btn">Email me a code</button>
+      <button type="button" class="btn" id="send-code-btn">Email me a sign-in link</button>
     </section>
 
     <section id="code-step" class="signin-card" style="display: none">
-      <h2>Enter your code</h2>
-      <p class="field-help" id="code-help">We emailed a code. It can take a minute to arrive, so check spam too.</p>
+      <h2>Check your email</h2>
+      <p class="field-help" id="code-help">Tap Sign in in the email we sent, or type its code here. It can take a minute to arrive, so check spam too.</p>
       <label for="signin-code">Code</label>
       <input type="text" id="signin-code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="123456" />
       <div class="button-row">
         <button type="button" class="btn" id="verify-code-btn">Sign in</button>
         <button type="button" class="btn secondary" id="change-email-btn">Use another email</button>
       </div>
-      <button type="button" class="btn secondary" id="resend-code-btn">Send a new code</button>
+      <button type="button" class="btn secondary" id="resend-code-btn">Send a new email</button>
     </section>
 
     <section id="account-step" style="display: none">
