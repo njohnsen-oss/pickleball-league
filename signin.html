@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
   <title>Sign in — Pickleball</title>
-  <meta name="description" content="Sign in to the FreightWise Pickleballers league with a link or code sent to your email." />
+  <meta name="description" content="Sign in to the FreightWise Pickleballers league with a password or a code sent to your email." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="FreightWise Pickleballers" />
   <meta property="og:title" content="Sign in · FreightWise Pickleballers" />
-  <meta property="og:description" content="Sign in to the FreightWise Pickleballers league with a link or code sent to your email." />
+  <meta property="og:description" content="Sign in to the FreightWise Pickleballers league with a password or a code sent to your email." />
   <meta property="og:url" content="https://njohnsen-oss.github.io/pickleball-league/signin.html" />
   <meta property="og:image" content="https://njohnsen-oss.github.io/pickleball-league/icons/social-card.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -45,12 +45,24 @@
       <p>You have an invite to link your account to your league player. Sign in below, and it links right after.</p>
     </section>
 
-    <section id="email-step" class="signin-card" style="display: none">
-      <h2>Sign in</h2>
-      <p class="field-help">Players sign in with a link or code we email you. No password needed.</p>
-      <label for="signin-email">Email</label>
-      <input type="email" id="signin-email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
-      <button type="button" class="btn" id="send-code-btn">Email me a sign-in link</button>
+    <section id="email-step" style="display: none">
+      <div class="signin-card passwords-only" id="password-card">
+        <h2>Sign in</h2>
+        <p class="field-help">Use your username (or email) and password.</p>
+        <label for="signin-login">Username or email</label>
+        <input type="text" id="signin-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <label for="signin-password">Password</label>
+        <input type="password" id="signin-password" autocomplete="current-password" />
+        <button type="button" class="btn" id="password-signin-btn">Sign in</button>
+      </div>
+
+      <div class="signin-card">
+        <h2>New here, or forgot your password?</h2>
+        <p class="field-help">We’ll email you a sign-in link and code. No password needed, and once you’re in you can set a username and password.</p>
+        <label for="signin-email">Email</label>
+        <input type="email" id="signin-email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
+        <button type="button" class="btn secondary" id="send-code-btn">Email me a sign-in link</button>
+      </div>
     </section>
 
     <section id="code-step" class="signin-card" style="display: none">
@@ -79,6 +91,16 @@
         <h2>Tonight</h2>
         <p class="field-help" id="checkin-help"></p>
         <button type="button" class="btn" id="checkin-btn">I’m here</button>
+      </div>
+
+      <div class="signin-card passwords-only" id="login-card">
+        <h2>Username and password</h2>
+        <p class="field-help" id="login-help">Set a username and password to sign in without waiting for an email.</p>
+        <label for="login-username">Username</label>
+        <input type="text" id="login-username" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="3 to 20 letters or numbers" />
+        <label for="login-password">New password</label>
+        <input type="password" id="login-password" maxlength="72" autocomplete="new-password" placeholder="At least 8 characters" />
+        <button type="button" class="btn" id="save-login-btn">Save username and password</button>
       </div>
 
       <div class="signin-card">

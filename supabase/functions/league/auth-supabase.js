@@ -9,11 +9,15 @@
 //   refresh(refreshToken)    -> session
 //   getUser(accessToken)     -> { id, email } or null
 //   deleteUser(userId)
+//   signInPassword(email, password) -> session   (Phase 17c)
+//   setPassword(accessToken, password)            (Phase 17c)
 
 const CODE_DIDNT_WORK = 'That code didn’t work or has expired. Check the newest email, or ask for a new code.';
 const TOO_MANY_EMAILS = 'Too many sign-in emails were sent just now. Wait a few minutes, then ask for a new code.';
 const SIGN_IN_AGAIN = 'Your sign-in has run out. Sign in again.';
 const AUTH_DOWN = 'Sign-in isn’t working right now. Try again in a moment.';
+const EMAIL_NOT_SENT = 'The league couldn’t send the email just now. Tell the league admin, who can check the email settings.';
+const LOGIN_DIDNT_WORK = 'That username or password didn’t work. Check them, or sign in with an email code instead.';
 
 function fail(message, extra) {
   const err = new Error(message);
@@ -72,6 +76,28 @@ export function createSupabaseAuth({ url, anonKey, serviceKey, fetch: fetchFn = 
       if (/signup_disabled|otp_disabled|email_provider_disabled/.test(errorCode(r))) {
         fail('Email sign-in isn’t turned on for this league yet. Ask the league admin.');
       }
+      // A 500 from /otp is almost always the email service turning it down.
+      if (r.status >= 500) fail(EMAIL_NOT_SENT);
+      fail(AUTH_DOWN);
+    },
+
+    async signInPassword(email, password) {
+      const r = await call('/token?grant_type=password', { body: { email, password } });
+      if (r.ok) return sessionOf(r.data);
+      if (r.status === 429) fail('Too many tries just now. Wait a few minutes, then try again.');
+      if (r.status >= 500) fail(AUTH_DOWN);
+      if (/email_not_confirmed/.test(errorCode(r))) fail('Sign in with an email code first to confirm your email.');
+      fail(LOGIN_DIDNT_WORK, { wrongGuess: true });
+    },
+
+    async setPassword(accessToken, password) {
+      const r = await call('/user', { method: 'PUT', bearer: accessToken, body: { password } });
+      if (r.ok || /same_password/.test(errorCode(r))) return;
+      if (r.status === 401 || r.status === 403) fail(SIGN_IN_AGAIN);
+      if (/weak_password/.test(errorCode(r)) || r.status === 422) {
+        fail('Pick a stronger password: at least 8 characters, and not a common one.');
+      }
+      if (/reauthentication/.test(errorCode(r))) fail('Sign in again with an email code, then set your password.');
       fail(AUTH_DOWN);
     },
 

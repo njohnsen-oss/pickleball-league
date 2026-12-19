@@ -24,7 +24,9 @@ function fakeAuth() {
   const users = {};
   const codes = {};
   const tokens = {};
+  const passwords = {}; // user id -> made-up password
   let n = 0;
+  let sent = 0;
   const sessionFor = (u) => {
     const t = 'tok' + (n += 1);
     tokens[t] = u.id;
@@ -33,7 +35,9 @@ function fakeAuth() {
   return {
     users,
     codeFor: (email) => codes[email],
+    sentCount: () => sent,
     async sendCode(email) {
+      sent += 1;
       if (!users[email]) users[email] = { id: '00000000-0000-4000-8000-00000000000' + (Object.keys(users).length + 1), email };
       codes[email] = String(246800 + Object.keys(users).length);
     },
@@ -50,6 +54,15 @@ function fakeAuth() {
     async getUser(t) {
       const u = Object.values(users).filter((x) => x.id === tokens[t])[0];
       return u ? { id: u.id, email: u.email } : null;
+    },
+    async signInPassword(email, password) {
+      const u = users[email];
+      if (!u || passwords[u.id] !== password) { const e = new Error('That username or password didn’t work. Check them, or sign in with an email code instead.'); e.wrongGuess = true; throw e; }
+      return sessionFor(u);
+    },
+    async setPassword(t, password) {
+      if (!tokens[t]) throw new Error('Your sign-in has run out. Sign in again.');
+      passwords[tokens[t]] = password;
     },
     async deleteUser(id) { Object.keys(users).forEach((e) => { if (users[e].id === id) delete users[e]; }); },
   };
@@ -159,10 +172,34 @@ function fakeAuth() {
   // Sign out on the phone: Log Game is locked again.
   await phone.goto('http://localhost:8765/signin.html');
   await phone.waitForSelector('#account-step', { state: 'visible' });
+  // Set a username and password, then sign out.
+  await phone.fill('#login-username', 'Avery.T');
+  await phone.fill('#login-password', 'made-up-pass-1');
+  await shot(phone, '4-set-password');
+  await phone.click('#save-login-btn');
+  await phone.waitForFunction(() => /sign in as avery\.t/.test(document.getElementById('signin-status').textContent));
+  out.loginSaved = (await phone.textContent('#signin-status')).trim();
   await phone.click('#sign-out-btn');
   await phone.goto('http://localhost:8765/log-game.html');
   await phone.waitForSelector('.admin-required-card', { state: 'visible' });
   out.lockedAfterSignOut = !(await phone.isVisible('#log-game-form'));
+
+  // Sign back in with the username and password: no email needed.
+  await phone.goto('http://localhost:8765/signin.html');
+  await phone.waitForSelector('#password-card', { state: 'visible' }); // the backend says passwords are on
+  await phone.fill('#signin-login', 'avery.t');
+  await phone.fill('#signin-password', 'wrong-pass-123');
+  await phone.click('#password-signin-btn');
+  await phone.waitForFunction(() => /didn’t work/.test(document.getElementById('signin-status').textContent));
+  out.wrongPassword = (await phone.textContent('#signin-status')).trim();
+  await phone.fill('#signin-password', 'made-up-pass-1');
+  await shot(phone, '5-password-signin');
+  const sentBefore = auth.sentCount();
+  await phone.click('#password-signin-btn');
+  await phone.waitForSelector('#account-step', { state: 'visible' });
+  await phone.waitForFunction(() => /Linked to/.test(document.getElementById('account-player').textContent));
+  out.passwordLinked = (await phone.textContent('#account-player')).trim();
+  out.noEmailSent = auth.sentCount() === sentBefore;
   out.errors = errors;
   if (process.env.SHOTS) await phone.screenshot({ path: 'signin.png' });
   await browser.close();
@@ -187,6 +224,10 @@ function fakeAuth() {
     afterUndo: 0,
     badge: 1,
     lockedAfterSignOut: true,
+    loginSaved: /sign in as avery\.t/,
+    wrongPassword: /didn’t work/,
+    passwordLinked: /Linked to Avery Test/,
+    noEmailSent: true,
     errors: [],
   });
 })().catch((e) => { console.error(e); process.exit(1); });

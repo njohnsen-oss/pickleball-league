@@ -13,6 +13,7 @@ function fakeAuth() {
   const users = {}; // email -> { id, email }
   const codes = {}; // email -> code
   const tokens = {}; // token -> user id
+  const passwords = {}; // user id -> password (made up)
   let n = 0;
   const sessionFor = (user) => {
     const token = 'tok-' + user.id + '-' + (n += 1);
@@ -48,6 +49,20 @@ function fakeAuth() {
       const id = tokens[token];
       const user = id && Object.values(users).filter((u) => u.id === id)[0];
       return user ? { id: user.id, email: user.email } : null;
+    },
+    async signInPassword(email, password) {
+      const user = users[email];
+      if (!user || !passwords[user.id] || passwords[user.id] !== password) {
+        const err = new Error('That username or password didn’t work. Check them, or sign in with an email code instead.');
+        err.wrongGuess = true;
+        throw err;
+      }
+      return sessionFor(user);
+    },
+    async setPassword(token, password) {
+      const id = tokens[token];
+      if (!id) throw new Error('Your sign-in has run out. Sign in again.');
+      passwords[id] = password;
     },
     async deleteUser(id) {
       Object.keys(users).forEach((e) => { if (users[e].id === id) delete users[e]; });
@@ -136,8 +151,8 @@ function fakeAuth() {
 
   // 7. Wrong invite codes count toward a 2-minute lock, apart from passcodes.
   for (let i = 0; i < 5; i++) await post({ action: 'claimPlayer', session: blakeTok2, code: 'WRONGCODE' + i }, '198.51.100.77');
-  ok(/Too many wrong codes/.test(err(await post({ action: 'claimPlayer', session: blakeTok2, code: 'ANYTHINGXX' }, '198.51.100.77'))), 'guessing invites locks');
-  ok(/Too many wrong codes/.test(err(await post({ action: 'verifySignInCode', email: 'blake@example.com', code: '123456' }, '198.51.100.77'))), 'and sign-in codes from the same address');
+  ok(/Too many wrong tries/.test(err(await post({ action: 'claimPlayer', session: blakeTok2, code: 'ANYTHINGXX' }, '198.51.100.77'))), 'guessing invites locks');
+  ok(/Too many wrong tries/.test(err(await post({ action: 'verifySignInCode', email: 'blake@example.com', code: '123456' }, '198.51.100.77'))), 'and sign-in codes from the same address');
   ok(!/Too many/.test(err(await post({ action: 'verifyAdmin', passcode: A }, '198.51.100.77'))), 'passcodes are not locked by wrong codes');
   minutes(2.5);
 
@@ -198,12 +213,37 @@ function fakeAuth() {
   ok(/Sign in first/.test(err(await post({ action: 'whoAmI' }))), 'missing token asks to sign in');
   ok(/Sign in again|run out/.test(err(await post({ action: 'refreshSignIn', refreshToken: 'ref-nope' }))), 'bad refresh asks to sign in again');
 
+  // 14b. Username and password (Phase 17c).
+  const pw = 'made-up-pass-1';
+  ok(/3 to 20/.test(err(await post({ action: 'setLogin', session: tok, username: 'a!', password: pw }))), 'bad username refused');
+  ok(/at least 8/.test(err(await post({ action: 'setLogin', session: tok, username: 'avery', password: 'short' }))), 'short password refused');
+  ok(/Sign in first/.test(err(await post({ action: 'setLogin', username: 'avery', password: pw }))), 'needs a sign-in to set a password');
+  ok((await post({ action: 'setLogin', session: tok, username: ' Avery ', password: pw })).username === 'avery', 'username saved in lower case');
+  ok((await post({ action: 'whoAmI', session: tok })).username === 'avery', 'account shows the username');
+  ok(/taken/.test(err(await post({ action: 'setLogin', session: blakeTok2, username: 'AVERY', password: pw }))), 'someone else can’t take it');
+  const byName = await post({ action: 'passwordSignIn', login: 'Avery', password: pw }, '198.51.100.20');
+  ok(byName.session && byName.session.accessToken && byName.me.player && byName.me.player.Name === 'Avery Test', 'signs in with username and password');
+  ok((await post({ action: 'passwordSignIn', login: 'avery@example.com', password: pw }, '198.51.100.20')).session, 'or with email and password');
+  const wrongPw = err(await post({ action: 'passwordSignIn', login: 'avery', password: 'nope-nope-nope' }, '198.51.100.20'));
+  const noSuch = err(await post({ action: 'passwordSignIn', login: 'nobody-here', password: pw }, '198.51.100.20'));
+  ok(/didn’t work/.test(wrongPw) && wrongPw === noSuch, 'unknown username and wrong password read the same');
+  ok(/Enter your password/.test(err(await post({ action: 'passwordSignIn', login: 'avery' }, '198.51.100.20'))), 'missing password asked for');
+  for (let i = 0; i < 3; i += 1) await post({ action: 'passwordSignIn', login: 'avery', password: 'wrong-' + i }, '198.51.100.20');
+  ok(/Too many wrong tries/.test(err(await post({ action: 'passwordSignIn', login: 'avery', password: pw }, '198.51.100.20'))), 'guessing passwords locks');
+  ok((await post({ action: 'passwordSignIn', login: 'avery', password: pw }, '198.51.100.21')).session, 'another address is not locked');
+  ok((await post({ action: 'setLogin', session: tok, username: 'avery', password: 'made-up-pass-2' })).ok, 'password changed');
+  ok(/didn’t work/.test(err(await post({ action: 'passwordSignIn', login: 'avery', password: pw }, '198.51.100.22'))), 'old password stops working');
+  ok((await post({ action: 'passwordSignIn', login: 'avery', password: 'made-up-pass-2' }, '198.51.100.22')).session, 'new password works');
+  ok((await post({ action: 'setLogin', session: tok, username: 'ave.t', password: 'made-up-pass-2' })).username === 'ave.t', 'username can change');
+  ok(/didn’t work/.test(err(await post({ action: 'passwordSignIn', login: 'avery', password: 'made-up-pass-2' }, '198.51.100.23'))), 'old username is free again');
+
   // 15. Delete my account: the sign-in goes, the games stay.
   const before = (await get({ action: 'getGames' })).length;
   ok((await post({ action: 'deleteMyAccount', session: tok })).deleted === true, 'account deleted');
   ok(!auth.users['avery@example.com'], 'sign-in removed');
   ok((await get({ action: 'getGames' })).length === before, 'games stay');
   ok(!(await post({ action: 'getAccounts', passcode: A })).linkedPlayerIds.includes(id('Avery Test')), 'player unlinked');
+  ok(/didn’t work/.test(err(await post({ action: 'passwordSignIn', login: 'ave.t', password: 'made-up-pass-2' }, '198.51.100.24'))), 'deleted account’s username is gone');
 
   // 16. Admin unlink.
   ok(!err(await post({ action: 'unlinkPlayer', passcode: A, playerId: id('Blake Test') })), 'admin unlinks');
@@ -214,6 +254,7 @@ function fakeAuth() {
   ok(/isn’t turned on/.test(err(await noAuth({ method: 'POST', body: JSON.stringify({ action: 'sendSignInCode', email: 'x@example.com' }) }))), 'no auth: clear message');
   ok((await noAuth({ method: 'GET', params: { action: 'signInStatus' } })).available === false, 'no auth: the site keeps sign-in hidden');
   ok((await get({ action: 'signInStatus' })).available === true, 'with auth: the site shows sign-in');
+  ok((await get({ action: 'signInStatus' })).passwords === true && (await noAuth({ method: 'GET', params: { action: 'signInStatus' } })).passwords === false, 'passwords show only where the backend has them');
 
   // 18. auth-supabase.js: the calls it makes and the messages it gives.
   const calls = [];
@@ -242,6 +283,19 @@ function fakeAuth() {
   await real.deleteUser('u1');
   const del = calls[calls.length - 1];
   ok(del.opts.method === 'DELETE' && /admin\/users\/u1$/.test(del.url) && del.opts.headers.apikey === 'sb_secret_test' && !del.opts.headers.Authorization, 'new secret keys go in apikey only');
+  reply = { status: 500, body: { error_code: 'unexpected_failure' } };
+  await assert.rejects(real.sendCode('a@example.com'), /couldn’t send the email/); checks += 1;
+  reply = { status: 200, body: { access_token: 'at2', refresh_token: 'rt2', expires_in: 3600, user: { id: 'u1', email: 'a@example.com' } } };
+  ok((await real.signInPassword('a@example.com', 'pw-test-only')).accessToken === 'at2', 'password sign-in returns a session');
+  ok(/\/token\?grant_type=password$/.test(calls[calls.length - 1].url) && JSON.parse(calls[calls.length - 1].opts.body).password === 'pw-test-only', 'posts to the password grant');
+  reply = { status: 400, body: { error_code: 'invalid_credentials' } };
+  await assert.rejects(real.signInPassword('a@example.com', 'x'), (e) => e.wrongGuess === true && /didn’t work/.test(e.message)); checks += 1;
+  reply = { status: 200, body: { id: 'u1' } };
+  await real.setPassword('at', 'pw-test-only');
+  ok(calls[calls.length - 1].opts.method === 'PUT' && /\/user$/.test(calls[calls.length - 1].url) && calls[calls.length - 1].opts.headers.Authorization === 'Bearer at', 'setPassword updates the player’s own account');
+  reply = { status: 422, body: { error_code: 'weak_password' } };
+  await assert.rejects(real.setPassword('at', 'password'), /stronger password/); checks += 1;
+  reply = { status: 200, body: {} };
   const legacy = createSupabaseAuth({ url: 'https://example.supabase.co', anonKey: 'anon', serviceKey: 'eyJtest', fetch: fetchFake });
   await legacy.deleteUser('u2');
   ok(calls[calls.length - 1].opts.headers.Authorization === 'Bearer eyJtest', 'legacy service keys also go in Authorization');

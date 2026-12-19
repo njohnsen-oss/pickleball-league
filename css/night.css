@@ -1102,6 +1102,7 @@ body.staff-unlocked:not(.admin-unlocked) nav.tab-bar a.admin-nav-item { display:
    Log Game page only. The league function checks every request again.
    Nothing about sign-in shows until the backend says it has it. */
 body:not(.signin-available) .signin-only { display: none !important; }
+body:not(.passwords-available) .passwords-only { display: none !important; }
 .account-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--pb-layout-tap-min, 44px); max-width: 9.5em; padding: 0 12px; border: 1px solid var(--pb-border-strong, var(--line)); border-radius: 999px; color: var(--pb-chrome, var(--mist)); font-size: 0.78rem; font-weight: 700; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 .account-btn.signed-in { border-color: color-mix(in srgb, var(--pb-lime) 55%, transparent); color: var(--neon); }
 body.player-signed-in:not(.staff-unlocked) #log-game-form.staff-only-section { display: block !important; }
@@ -1113,7 +1114,9 @@ body.player-signed-in:not(.staff-unlocked) .player-mode-note { display: block; }
 .signin-page .signin-card { margin: 0 0 16px; padding: 16px; border: 1px solid var(--pb-border-strong, var(--line)); border-radius: 16px; background: var(--panel); }
 .signin-page .signin-card h2 { margin-top: 0; }
 .signin-page .signin-card > .btn, .signin-page .signin-card .button-row { margin-top: 10px; }
-.signin-page .signin-card input[type="email"], .signin-page .signin-card input[type="text"] { display: block; width: 100%; box-sizing: border-box; min-height: 50px; margin-top: 6px; padding: 12px 16px; border-radius: 14px; font-size: 1rem; }
+
+.signin-page .signin-card input + label { display: block; margin-top: 12px; }
+.signin-page .signin-card input[type="email"], .signin-page .signin-card input[type="text"], .signin-page .signin-card input[type="password"] { display: block; width: 100%; box-sizing: border-box; min-height: 50px; margin-top: 6px; padding: 12px 16px; border-radius: 14px; font-size: 1rem; }
 /* Keep the browser's autofill from painting the box white. */
 .signin-page .signin-card input:-webkit-autofill { -webkit-text-fill-color: var(--pb-text, var(--text)); -webkit-box-shadow: 0 0 0 1000px var(--pb-surface-2, var(--panel)) inset; caret-color: var(--pb-text, var(--text)); transition: background-color 9999s; }
 .signin-page #signin-code { font-size: 1.6rem; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }

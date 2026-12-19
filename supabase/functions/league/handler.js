@@ -28,7 +28,7 @@ const TRY_LIMIT = 5;
 const TRY_WINDOW_MS = 10 * 60 * 1000;
 const TRY_LOCK_MS = 2 * 60 * 1000;
 const TRY_DAY_MS = 24 * 60 * 60 * 1000;
-const TOO_MANY_CODE_TRIES = 'Too many wrong codes. Wait 2 minutes, then try again.';
+const TOO_MANY_CODE_TRIES = 'Too many wrong tries. Wait 2 minutes, then try again.';
 const TOO_MANY_TRIES = 'Too many wrong passcode tries. Wait 2 minutes, then try again.';
 // Player accounts (Phase 17).
 const INVITE_DAYS = 7;
@@ -37,6 +37,9 @@ const PLAYER_UNDO_MS = 15 * 60 * 1000; // a player can undo their own game for 1
 const PLAYER_GAMES_DAYS = 30; // how far back the admin's "Added by players" list goes
 const LEAGUE_TIME_ZONE = 'America/Chicago'; // check-ins count for the league's day
 const SIGN_IN_AGAIN = 'Your sign-in has run out. Sign in again.';
+// Same words as auth-supabase.js, so an unknown username and a wrong
+// password look alike.
+const LOGIN_DIDNT_WORK = 'That username or password didn’t work. Check them, or sign in with an email code instead.';
 
 export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), auth = null }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
@@ -442,6 +445,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return {
       email: user.email || '',
       displayName: profile ? profile.displayName : '',
+      username: (await tx.usernameOf(user.id)) || '',
       player: player && player.Archived !== true ? { PlayerId: player.PlayerId, Name: player.Name } : null,
       checkedIn: here,
       day: leagueDay(),
@@ -470,6 +474,57 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const code = String(body.code || '').replace(/\s/g, '');
     if (!/^[0-9]{6,10}$/.test(code)) C.fail('Enter the code from the email.');
     const s = await needAuth().verifyCode(email, code);
+    return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user)) };
+  }
+
+  // Phase 17c: usernames and passwords. A player makes a password after
+  // signing in once with an email code (which proves the email is theirs),
+  // then signs in with their username or email and that password. Supabase
+  // Auth keeps the password; the league only keeps the username.
+  function cleanUsername(v) {
+    const name = String(v || '').trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,20}$/.test(name)) {
+      C.fail('Usernames are 3 to 20 letters or numbers, and may use . _ or -.');
+    }
+    return name;
+  }
+
+  function cleanPassword(v) {
+    const password = String(v == null ? '' : v);
+    if (password.length < 8) C.fail('Use at least 8 characters for your password.');
+    if (password.length > 72) C.fail('Keep your password to 72 characters or fewer.');
+    return password;
+  }
+
+  async function setLogin(body) {
+    const user = await sessionUser(body.session);
+    const username = cleanUsername(body.username);
+    const password = cleanPassword(body.password);
+    const holder = await store.read((tx) => tx.userByUsername(username));
+    if (holder && holder.userId !== user.id) C.fail('That username is taken. Try another.');
+    await needAuth().setPassword(body.session, password);
+    try {
+      await store.write((tx) => tx.setUsername(user.id, username, user.email || ''));
+    } catch (err) {
+      if (err && err.code === '23505') C.fail('That username is taken. Try another.');
+      throw err;
+    }
+    return { ok: true, username };
+  }
+
+  async function passwordSignIn(body) {
+    const login = String(body.login || '').trim().toLowerCase();
+    if (!login) C.fail('Enter your username or email.');
+    if (body.password == null || body.password === '') C.fail('Enter your password.');
+    let email = login;
+    if (login.indexOf('@') === -1) {
+      const found = /^[a-z0-9._-]{3,20}$/.test(login) ? await store.read((tx) => tx.userByUsername(login)) : null;
+      if (!found || !found.email) wrongGuess(LOGIN_DIDNT_WORK);
+      email = found.email;
+    } else {
+      email = cleanEmail(login);
+    }
+    const s = await needAuth().signInPassword(email, String(body.password));
     return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user)) };
   }
 
@@ -571,7 +626,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   // Removes the sign-in. The player stays in the league with every game
   // under their name; only the link to the account goes.
   async function deleteMyAccount(user) {
-    await store.write((tx) => tx.unlinkUser(user.id));
+    await store.write(async (tx) => { await tx.unlinkUser(user.id); await tx.removeUsername(user.id); });
     await needAuth().deleteUser(user.id);
     return { ok: true, deleted: true };
   }
@@ -581,6 +636,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'sendSignInCode': return sendSignInCode(body);
       case 'verifySignInCode': return withGuessLimit(client, () => verifySignInCode(body));
       case 'refreshSignIn': return refreshSignIn(body);
+      case 'passwordSignIn': return withGuessLimit(client, () => passwordSignIn(body));
+      case 'setLogin': return setLogin(body);
       case 'whoAmI': { const user = await sessionUser(body.session); return store.read((tx) => aboutMe(tx, user)); }
       case 'claimPlayer': {
         const user = await sessionUser(body.session);
@@ -768,7 +825,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getTeams': return store.read(getTeams);
       case 'getBrackets': return store.read(getBrackets);
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
-      case 'signInStatus': return { available: Boolean(auth) }; // the site shows sign-in only when this says so
+      case 'signInStatus': return { available: Boolean(auth), passwords: Boolean(auth && auth.signInPassword) }; // the site shows sign-in (and passwords) only when this says so
       case 'getCheckIns': return store.read(getCheckIns);
       default: return { error: 'Unknown action: ' + action };
     }
