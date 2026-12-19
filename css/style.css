@@ -305,8 +305,9 @@ label {
 /* `password` is used by the Settings passcode field and the Admin Mode
    unlock modal; without it they fell back to an unstyled browser input,
    and the 16px below is what stops iOS Safari zooming the page on focus.
-   `date` is listed for any future date field — no page uses one today. */
-select, input[type="text"], input[type="number"], input[type="date"], input[type="password"] {
+   `date` is listed for any future date field — no page uses one today.
+   `email` is the sign-in page's email box. */
+select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"] {
   width: 100%;
   padding: 12px;
   font-size: 16px;

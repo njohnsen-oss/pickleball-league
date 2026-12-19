@@ -8,6 +8,14 @@ const { devices } = require('playwright');
 const { launch } = require('../helpers/browser');
 const { verify } = require('../helpers/check');
 
+// Screenshots of the sign-in steps for a pull request preview: SHOTS_DIR=<folder>.
+const SHOTS_DIR = process.env.SHOTS_DIR || '';
+async function shot(page, name) {
+  if (!SHOTS_DIR) return;
+  require('fs').mkdirSync(SHOTS_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS_DIR, 'signin-' + name + '.png') });
+}
+
 const ROOT = path.join(__dirname, '../../supabase/functions/league');
 const A = 'admin-test-only';
 const S = 'scorer-test-only';
@@ -99,8 +107,10 @@ function fakeAuth() {
   await phone.waitForSelector('#account-btn', { state: 'visible' }); // the backend says sign-in is on
   out.headerButton = (await phone.textContent('#account-btn')).trim();
   await phone.fill('#signin-email', 'avery@example.com');
+  await shot(phone, '1-email');
   await phone.click('#send-code-btn');
   await phone.waitForSelector('#code-step', { state: 'visible' });
+  await shot(phone, '2-code');
   await phone.fill('#signin-code', '000000');
   await phone.click('#verify-code-btn');
   await phone.waitForFunction(() => /didn’t work/.test(document.getElementById('signin-status').textContent));
@@ -112,6 +122,7 @@ function fakeAuth() {
   out.linked = (await phone.textContent('#account-player')).trim();
   out.status = (await phone.textContent('#signin-status')).trim();
   out.headerAfter = (await phone.textContent('#account-btn')).trim();
+  await shot(phone, '3-signed-in');
 
   // Check in for tonight.
   await phone.click('#checkin-btn');
