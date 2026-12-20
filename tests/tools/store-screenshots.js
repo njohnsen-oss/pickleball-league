@@ -17,7 +17,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const SHOTS = [
   { file: 'standings-phone.png', page: 'index.html', wait: '.podium-spot', size: 'narrow', label: 'Standings and power rankings' },
   { file: 'history-phone.png', page: 'history.html', wait: '.game-card, .history-item, main li', size: 'narrow', label: 'Every game, with rating changes' },
-  { file: 'log-game-phone.png', page: 'log-game.html', wait: '#scoreA', size: 'narrow', label: 'Log a game in a few taps' },
+  { file: 'log-game-phone.png', page: 'log-game.html', wait: '#scoreA', size: 'narrow', scorer: true, label: 'Log a game in a few taps' },
   { file: 'standings-wide.png', page: 'index.html', wait: '.podium-spot', size: 'wide', label: 'Standings on a computer' },
 ];
 const VIEW = { narrow: { viewport: { width: 412, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, wide: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 } };
@@ -43,9 +43,10 @@ function serve() {
   for (const s of SHOTS) {
     const ctx = await browser.newContext({ ...VIEW[s.size], colorScheme: 'dark' });
     await routeFakeBackend(ctx);
-    await ctx.addInitScript(() => {
+    await ctx.addInitScript((scorer) => {
       localStorage.setItem('pickleballInstallDismissedAt', String(Date.now())); // no "Get the app" card in a picture of the app
-    });
+      if (scorer) localStorage.setItem('pickleballAdminPasscode', 'scorer-only'); // the fake backend's scorekeeper passcode
+    }, Boolean(s.scorer));
     const page = await ctx.newPage();
     await page.goto(B + s.page);
     await page.waitForSelector(s.wait, { timeout: 15000 }).catch(() => console.warn(`${s.file}: ${s.wait} not found, taking it anyway`));
