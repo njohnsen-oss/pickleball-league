@@ -11,7 +11,15 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
 // A made-up public key (65 bytes, base64url): only its shape matters here.
 const FAKE_KEY = 'B' + 'A'.repeat(86);
 
+// A phone that hasn't been asked yet. (Headless Chrome reports "denied".)
+async function permission(ctx, state) {
+  await ctx.addInitScript((st) => {
+    if (window.Notification) Object.defineProperty(Notification, 'permission', { get: () => st, configurable: true });
+  }, state);
+}
+
 async function withKey(ctx) {
+  await permission(ctx, 'default');
   await ctx.route('https://mock.backend/**', (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === 'GET' && url.searchParams.get('action') === 'pushKey') {
@@ -55,6 +63,9 @@ async function sectionText(browser, device, setup) {
   const android = await sectionText(browser, 'Pixel 7', withKey);
   check(R, 'Android with keys: choices and Turn on', android.state === 'off' && android.choices.join() === 'live*,results*' && android.button === 'Turn on notifications', android);
 
+  const blocked = await sectionText(browser, 'Pixel 7', async (ctx) => { await withKey(ctx); await permission(ctx, 'denied'); });
+  check(R, 'notifications blocked on the device: says where to allow them', blocked.state === 'blocked' && /blocked/.test(blocked.text), blocked);
+
   const safari = await sectionText(browser, 'iPhone 13', withKey);
   check(R, 'iPhone in Safari: add to Home Screen first', safari.state === 'install-first' && /Home Screen/.test(safari.text), safari);
 
@@ -76,7 +87,7 @@ async function sectionText(browser, device, setup) {
   })();
   check(R, 'native Android app: section hidden', nativeApp);
 
-  [notSetUp, android, safari, installed].forEach((r) => errors.push(...r.errors));
+  [notSetUp, android, blocked, safari, installed].forEach((r) => errors.push(...r.errors));
   await browser.close();
   report('push-settings', R, errors);
 })().catch((e) => { console.error(e); process.exit(1); });
