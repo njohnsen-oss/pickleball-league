@@ -44,12 +44,14 @@ function serve() {
     const ctx = await browser.newContext({ ...VIEW[s.size], colorScheme: 'dark' });
     await routeFakeBackend(ctx);
     await ctx.addInitScript(() => {
-      localStorage.setItem('pickleballAdminPasscode', 'mock-only');
       localStorage.setItem('pickleballInstallDismissedAt', String(Date.now())); // no "Get the app" card in a picture of the app
     });
     const page = await ctx.newPage();
     await page.goto(B + s.page);
     await page.waitForSelector(s.wait, { timeout: 15000 }).catch(() => console.warn(`${s.file}: ${s.wait} not found, taking it anyway`));
+    // The test backend makes every page say it isn't the live league; a
+    // league member never sees that, so it's left out of the picture.
+    await page.addStyleTag({ content: '.data-source-note { display: none !important; }' });
     await page.waitForTimeout(2500); // let the entrance animations finish
     await page.screenshot({ path: path.join(OUT, s.file) });
     console.log(`${s.file}  ${s.label}`);
