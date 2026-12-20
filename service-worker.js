@@ -37,6 +37,7 @@ const STATIC_ASSETS = [
   './signin.html',
   './wrapped.html',
   './offline.html',
+  './share.html',
   './css/style.css',
   './css/night.css',
   './css/arena.css',
@@ -85,7 +86,10 @@ const STATIC_ASSETS = [
   './js/csv.js',
   './js/install.js',
   './js/offline.js',
+  './js/push.js',
+  './js/share.js',
   './manifest.json',
+  './manifest-tv.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
@@ -176,4 +180,39 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(fromNetwork(event.request).catch(() => fromCache(event.request)));
+});
+
+// ---------- Notifications (Phase 18d) ----------
+// The league backend sends { title, body, url, tag } (supabase/functions/
+// league/push.js). Tapping one opens that page, or brings an open one forward.
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch (err) { msg = { body: event.data ? event.data.text() : '' }; }
+  // Phase 18i: the same words also come as a Declarative Web Push notice
+  // (msg.notification), which an iPhone shows by itself if this file fails.
+  const n = (msg && typeof msg.notification === 'object' && msg.notification) || {};
+  const title = msg.title || n.title || 'Pickleballers';
+  const options = {
+    body: msg.body || n.body || '',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    tag: msg.tag || n.tag || undefined,
+    data: { url: msg.url || n.navigate || 'index.html' },
+  };
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, options),
+    // A dot on the app icon where the phone supports it; cleared when the app opens.
+    self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge().catch(() => {}) : null,
+  ]));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let target = new URL((event.notification.data && event.notification.data.url) || 'index.html', self.registration.scope).href;
+  if (!target.startsWith(self.registration.scope)) target = new URL('index.html', self.registration.scope).href; // only ever open this app
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.split('?')[0] === target.split('?')[0]);
+    if (open) return open.focus();
+    return self.clients.openWindow(target);
+  }));
 });

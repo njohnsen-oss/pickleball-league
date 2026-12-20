@@ -12,6 +12,7 @@ import postgres from 'npm:postgres@3.4.5';
 import { createHandler } from './handler.js';
 import { createPgStore } from './store-pg.js';
 import { createSupabaseAuth } from './auth-supabase.js';
+import { createPushSender } from './push.js';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 10 });
 const store = createPgStore(sql, Deno.env.get('LEAGUE_SLUG') || 'freightwise');
@@ -20,7 +21,14 @@ const auth = createSupabaseAuth({
   anonKey: Deno.env.get('SUPABASE_ANON_KEY'),
   serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
 });
-const handle = createHandler({ store, env: (k: string) => Deno.env.get(k), auth });
+// Phase 18d: push notices go out after the answer, in the background.
+const sendPush = createPushSender({ store, env: (k: string) => Deno.env.get(k) });
+const notify = (message: unknown) => {
+  const job = sendPush(message).catch((err: unknown) => console.error(err instanceof Error ? err.message : 'push error'));
+  // @ts-ignore EdgeRuntime is the Supabase Edge runtime's global
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job);
+};
+const handle = createHandler({ store, env: (k: string) => Deno.env.get(k), auth, notify });
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

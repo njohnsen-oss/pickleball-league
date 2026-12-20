@@ -48,9 +48,10 @@ let launchList = null;
 for (const page of pages) {
   const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
-  assert.ok(head.includes('<link rel="manifest" href="manifest.json" />'), `${page} links the manifest`);
+  const tv = page === 'live-view.html'; // the TV board installs as its own app (Phase 18e)
+  assert.ok(head.includes(`<link rel="manifest" href="${tv ? 'manifest-tv.json' : 'manifest.json'}" />`), `${page} links the manifest`);
   assert.ok(head.includes('<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />'), `${page} has the iPhone icon`);
-  assert.strictEqual(tag(head, 'apple-mobile-web-app-title'), 'Pickleballers', `${page} iPhone title`);
+  assert.strictEqual(tag(head, 'apple-mobile-web-app-title'), tv ? 'Pickleballers TV' : 'Pickleballers', `${page} iPhone title`);
   assert.strictEqual(tag(head, 'apple-mobile-web-app-capable'), 'yes', page);
   assert.strictEqual(tag(head, 'apple-mobile-web-app-status-bar-style'), page === 'live-view.html' ? 'black-translucent' : 'black', `${page} status bar`);
   const launch = [...head.matchAll(/<link rel="apple-touch-startup-image" media="\(device-width: (\d+)px\) and \(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\) and \(orientation: portrait\)" href="([^"]+)" \/>/g)]
@@ -84,5 +85,41 @@ for (const page of pages) {
 }
 assert.ok(cached.has('manifest.json'), 'service worker keeps the manifest');
 for (const icon of icons) assert.ok(cached.has(icon.src), `service worker keeps ${icon.src}`);
+
+// Sharing into the app on Android (Phase 18g).
+assert.deepStrictEqual(manifest.share_target, { action: 'share.html', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } }, 'share target');
+assert.ok(pages.includes('share.html') && cached.has('share.html') && cached.has('js/share.js'), 'share page kept offline');
+
+// The TV board's own app (Phase 18e): full screen, landscape, only the board.
+const tvApp = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest-tv.json'), 'utf8'));
+assert.strictEqual(tvApp.id, 'live-view.html', 'TV app id');
+assert.notStrictEqual(tvApp.id, manifest.id, 'TV app is a separate app');
+assert.strictEqual(tvApp.start_url, 'live-view.html');
+assert.strictEqual(tvApp.scope, 'live-view.html', 'TV app only covers the board');
+assert.strictEqual(tvApp.display, 'fullscreen');
+assert.strictEqual(tvApp.orientation, 'landscape');
+assert.strictEqual(tvApp.name, 'Pickleballers TV');
+for (const icon of tvApp.icons) {
+  const [w, h] = icon.sizes.split('x').map(Number);
+  assert.deepStrictEqual(pngSize(icon.src), [w, h], `TV ${icon.src} is ${icon.sizes}`);
+}
+assert.ok(cached.has('manifest-tv.json'), 'service worker keeps the TV manifest');
+
+// Phase 18j: screenshots for Android's install sheet. Chrome wants each side
+// between 320 and 3840 pixels, no more than 2.3 times as long as it is wide,
+// and at least one phone (narrow) picture; a wide one is for computers.
+const shots = manifest.screenshots || [];
+const { wanted: wantedOnPhone } = require('../../.github/scripts/build-sw.js');
+assert.ok(shots.filter((s) => s.form_factor === 'narrow').length >= 1, 'a phone screenshot');
+assert.ok(shots.some((s) => s.form_factor === 'wide'), 'a computer screenshot');
+for (const shot of shots) {
+  const [w, h] = shot.sizes.split('x').map(Number);
+  assert.deepStrictEqual(pngSize(shot.src), [w, h], `${shot.src} is ${shot.sizes}`);
+  assert.ok(Math.min(w, h) >= 320 && Math.max(w, h) <= 3840, `${shot.src}: size Chrome accepts`);
+  assert.ok(Math.max(w, h) / Math.min(w, h) <= 2.3, `${shot.src}: not too long for Chrome`);
+  assert.ok(shot.form_factor === 'wide' ? w > h : h > w, `${shot.src}: ${shot.form_factor} matches its shape`);
+  assert.ok(shot.label && shot.label.length <= 60, `${shot.src} has a short label`);
+  assert.ok(!cached.has(shot.src) && !wantedOnPhone(shot.src), `${shot.src} isn't kept on every phone`);
+}
 
 console.log('PWA INSTALL TESTS PASSED');

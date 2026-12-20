@@ -418,6 +418,41 @@ export function createPgStore(sql, leagueSlug) {
         }
       },
 
+      // Push notifications (Phase 18d)
+      async pushSubscriptions(kind) {
+        const L = await league();
+        const rows = await q`
+          select endpoint, p256dh, auth, kinds from league.push_subscriptions
+          where league_id = ${L} and ${kind} = any(kinds)`;
+        return rows.map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, kinds: r.kinds }));
+      },
+
+      async pushSubscriptionCount() {
+        const L = await league();
+        const rows = await q`select count(*)::int as n from league.push_subscriptions where league_id = ${L}`;
+        return rows[0].n;
+      },
+
+      async hasPushSubscription(endpoint) {
+        const L = await league();
+        const rows = await q`select 1 from league.push_subscriptions where league_id = ${L} and endpoint = ${endpoint}`;
+        return rows.length > 0;
+      },
+
+      async savePushSubscription(sub) {
+        const L = await league();
+        await q`
+          insert into league.push_subscriptions (league_id, endpoint, p256dh, auth, kinds)
+          values (${L}, ${sub.endpoint}, ${sub.p256dh}, ${sub.auth}, ${sub.kinds})
+          on conflict (league_id, endpoint) do update
+            set p256dh = excluded.p256dh, auth = excluded.auth, kinds = excluded.kinds, updated_at = now()`;
+      },
+
+      async removePushSubscription(endpoint) {
+        const L = await league();
+        await q`delete from league.push_subscriptions where league_id = ${L} and endpoint = ${endpoint}`;
+      },
+
       async profile(userId) {
         const rows = await q`select display_name from public.profiles where id = ${userId}`;
         return rows.length ? { displayName: rows[0].display_name } : null;
