@@ -41,7 +41,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   await page.reload(); await page.waitForTimeout(1500);
   check(R, 'offline: leaderboard opens from the saved copy', (await page.$$('.podium-spot')).length === 3);
   await page.goto(B + 'history.html'); await page.waitForTimeout(1500);
-  check(R, 'offline: a saved page that was never opened still opens', /History/.test(await page.textContent('header.top-bar')));
+  check(R, 'offline: a saved page that was never opened still opens', /Recent Games/.test(await page.textContent('header.top-bar')));
   await page.goto(B + 'privacy.html'); await page.waitForSelector('#offline-pages li', { timeout: 8000 }).catch(() => {});
   check(R, 'offline: an unsaved page shows the offline page', /Offline/.test(await page.textContent('header.top-bar')));
   const listed = await page.$$eval('#offline-pages a', (as) => as.map((a) => a.textContent));
