@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'pickleball-static-v33-passwords';
+const STATIC_CACHE = 'pickleball-static-v34-install';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -60,6 +60,7 @@ const STATIC_ASSETS = [
   './js/bracket-sync.js',
   './js/brackets.js',
   './js/csv.js',
+  './js/install.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

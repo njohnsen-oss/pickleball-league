@@ -348,3 +348,14 @@ button.small { min-height: 36px; }
 .wrapped-teaser-text { display: grid; gap: 2px; }
 .wrapped-teaser-text strong { font-family: var(--pb-font-display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; }
 .wrapped-teaser-text span { font-size: 0.88rem; color: var(--pb-text-2); }
+
+/* ---- Phase 18: "Get the app" card (leaderboard) and section (Settings) ---- */
+.install-card { display: grid; gap: 8px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--pb-border); border-radius: var(--pb-radius-lg); background: var(--pb-gradient-surface); color: var(--pb-text); }
+.install-card[hidden], #install-section[hidden], .install-steps[hidden] { display: none; }
+.install-title { font-family: var(--pb-font-display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; }
+.install-intro { margin: 0; font-size: 0.92rem; color: var(--pb-text-2); }
+.install-card .button-row { margin: 4px 0 0; }
+.install-steps { margin: 6px 0 0; padding-left: 1.3em; display: grid; gap: 8px; font-size: 0.95rem; color: var(--pb-text); }
+.install-steps strong { color: var(--pb-lime); font-weight: 600; }
+.install-share-icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; color: var(--pb-lime); }
+#install-section .install-steps { margin-top: 12px; }
