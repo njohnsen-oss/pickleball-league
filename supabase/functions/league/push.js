@@ -113,8 +113,29 @@ export async function vapidHeader(endpoint, { publicKey, privateKey, subject }, 
   return `vapid t=${head}.${body}.${b64url(sig)}, k=${publicKey}`;
 }
 
-export async function sendOne(sub, message, vapid, { fetchImpl = fetch, nowSec = Math.floor(Date.now() / 1000) } = {}) {
-  const body = await encryptPayload(JSON.stringify(message), sub.p256dh, sub.auth);
+// Phase 18i: what goes to the phone. web_push 8030 is Declarative Web Push
+// (iPhone and iPad from iOS 18.4): the phone can show the notice from these
+// words alone, even if the app's code failed to load. mutable lets our
+// service worker show it instead when it runs (it also puts the dot on the
+// icon). Phones without it read the plain fields, as before.
+export const SITE_URL = 'https://njohnsen-oss.github.io/pickleball-league/';
+
+export function pushPayload(message, siteUrl = SITE_URL) {
+  const base = new URL(siteUrl);
+  if (base.protocol !== 'https:') throw new Error('SITE_URL must be https');
+  const navigate = new URL(message.url || 'index.html', base).href;
+  const notification = { title: message.title, body: message.body, navigate, lang: 'en-US', dir: 'ltr' };
+  if (message.tag) notification.tag = message.tag;
+  return {
+    web_push: 8030,
+    notification,
+    mutable: true,
+    kind: message.kind, title: message.title, body: message.body, url: message.url, tag: message.tag,
+  };
+}
+
+export async function sendOne(sub, message, vapid, { fetchImpl = fetch, nowSec = Math.floor(Date.now() / 1000), siteUrl = SITE_URL } = {}) {
+  const body = await encryptPayload(JSON.stringify(pushPayload(message, siteUrl)), sub.p256dh, sub.auth);
   const res = await fetchImpl(sub.endpoint, {
     method: 'POST',
     headers: {
@@ -155,12 +176,14 @@ export function createPushSender({ store, env, fetchImpl, nowSec }) {
   return async function send(message) {
     const vapid = { publicKey: getEnv('VAPID_PUBLIC_KEY'), privateKey: getEnv('VAPID_PRIVATE_KEY'), subject: getEnv('VAPID_SUBJECT') };
     if (!vapid.publicKey || !vapid.privateKey || !vapid.subject) return { sent: 0, skipped: 'not set up' };
+    // The site the notice opens; SITE_URL changes it (a test site, a new domain).
+    const siteUrl = getEnv('SITE_URL') || SITE_URL;
     const subs = await store.read((tx) => tx.pushSubscriptions(message.kind));
     let sent = 0;
     const gone = [];
     await Promise.all(subs.map(async (sub) => {
       try {
-        const status = await sendOne(sub, message, vapid, { fetchImpl, nowSec: nowSec ? nowSec() : undefined });
+        const status = await sendOne(sub, message, vapid, { fetchImpl, nowSec: nowSec ? nowSec() : undefined, siteUrl });
         if (status === 404 || status === 410) gone.push(sub.endpoint);
         else if (status >= 200 && status < 300) sent += 1;
       } catch (err) {

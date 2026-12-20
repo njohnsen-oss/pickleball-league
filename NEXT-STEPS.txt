@@ -179,6 +179,10 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                   (Trusted Web Activity; Actions > Play Store web app;
                   Noah's steps in play-web/README.txt). Google Play gets
                   this or the native android/ app, not both.
+                  Phase 18i: each push notice also carries Declarative Web
+                  Push fields (web_push 8030) for iPhones (iOS 18.4+).
+                  Phase 18j: manifest.json screenshots (icons/screenshots/,
+                  made with tests/tools/store-screenshots.js; fake players).
 
 Backend: Code.gs (~1800 lines). doGet = reads, doPost = writes.
   Reads   getLeaderboard getGames getPlayers getPlayerStats getGameRallies
