@@ -88,5 +88,35 @@
       "text": "text",
       "url": "url"
     }
-  }
+  },
+  "screenshots": [
+    {
+      "src": "icons/screenshots/standings-phone.png",
+      "sizes": "824x1760",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Standings and power rankings"
+    },
+    {
+      "src": "icons/screenshots/log-game-phone.png",
+      "sizes": "824x1760",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Log a game in a few taps"
+    },
+    {
+      "src": "icons/screenshots/history-phone.png",
+      "sizes": "824x1760",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Every game, with rating changes"
+    },
+    {
+      "src": "icons/screenshots/standings-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "The standings on a computer"
+    }
+  ]
 }
