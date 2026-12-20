@@ -359,3 +359,11 @@ button.small { min-height: 36px; }
 .install-steps strong { color: var(--pb-lime); font-weight: 600; }
 .install-share-icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; color: var(--pb-lime); }
 #install-section .install-steps { margin-top: 12px; }
+
+/* ---- Phase 18c: offline strip, app-only notes ---- */
+.offline-strip { max-width: 640px; margin: 10px auto 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--pb-info) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--pb-info) 9%, var(--pb-surface)); color: var(--pb-text); font-size: 0.85rem; font-weight: 600; box-sizing: border-box; }
+@media (max-width: 680px) { .offline-strip { margin-left: 20px; margin-right: 20px; } }
+.installed-only { display: none; }
+html.installed-app .installed-only { display: block; }
+button[data-offline-disabled] { opacity: 0.45; }
+.live-passcode-note { margin: 12px 0 0; }

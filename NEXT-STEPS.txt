@@ -154,6 +154,13 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                   never saved; new versions wait until no live game is being
                   scored (js/config.js), and the TV and scorer pages reload
                   themselves between games.
+  Offline UI (Phase 18c, js/config.js): an offline strip under the banner
+                  (league data as of the last backend answer, noted by
+                  js/api.js in pickleballLastOnlineAt); buttons marked
+                  data-needs-connection turn off while offline; the scorer
+                  saves by itself once back online if Save failed for lack
+                  of a connection; html.installed-app + .installed-only for
+                  notes shown only in the home-screen app.
   Installing as an app (PWA, Phase 18): manifest.json (id stays index.html
                   so earlier installs keep working; shortcuts), js/install.js
                   ("Get the app" card on the leaderboard and in Settings:

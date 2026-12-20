@@ -60,6 +60,7 @@
     </section>
 
     <section id="email-step" style="display: none">
+      <p class="field-help installed-only" id="app-signin-note">The app keeps its own sign-in, apart from your browser, so sign in once here.</p>
       <div class="signin-card passwords-only" id="password-card">
         <h2>Sign in</h2>
         <p class="field-help">Use your username (or email) and password.</p>
@@ -67,7 +68,7 @@
         <input type="text" id="signin-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
         <label for="signin-password">Password</label>
         <input type="password" id="signin-password" autocomplete="current-password" />
-        <button type="button" class="btn" id="password-signin-btn">Sign in</button>
+        <button type="button" class="btn" id="password-signin-btn" data-needs-connection>Sign in</button>
       </div>
 
       <div class="signin-card">
@@ -75,17 +76,18 @@
         <p class="field-help">We’ll email you a sign-in link and code. No password needed, and once you’re in you can set a username and password.</p>
         <label for="signin-email">Email</label>
         <input type="email" id="signin-email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
-        <button type="button" class="btn secondary" id="send-code-btn">Email me a sign-in link</button>
+        <button type="button" class="btn secondary" id="send-code-btn" data-needs-connection>Email me a sign-in link</button>
       </div>
     </section>
 
     <section id="code-step" class="signin-card" style="display: none">
       <h2>Check your email</h2>
       <p class="field-help" id="code-help">Tap Sign in in the email we sent, or type its code here. It can take a minute to arrive, so check spam too.</p>
+      <p class="field-help installed-only" id="app-code-note">In the app, type the code from the email here. Tapping Sign in in the email opens your browser instead, which keeps its own sign-in.</p>
       <label for="signin-code">Code</label>
       <input type="text" id="signin-code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="123456" />
       <div class="button-row">
-        <button type="button" class="btn" id="verify-code-btn">Sign in</button>
+        <button type="button" class="btn" id="verify-code-btn" data-needs-connection>Sign in</button>
         <button type="button" class="btn secondary" id="change-email-btn">Use another email</button>
       </div>
       <button type="button" class="btn secondary" id="resend-code-btn">Send a new email</button>
@@ -104,7 +106,7 @@
       <div class="signin-card player-only-card" id="checkin-card" style="display: none">
         <h2>Tonight</h2>
         <p class="field-help" id="checkin-help"></p>
-        <button type="button" class="btn" id="checkin-btn">I’m here</button>
+        <button type="button" class="btn" id="checkin-btn" data-needs-connection>I’m here</button>
       </div>
 
       <div class="signin-card passwords-only" id="login-card">
