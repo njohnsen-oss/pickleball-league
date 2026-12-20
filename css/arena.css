@@ -373,3 +373,7 @@ button[data-offline-disabled] { opacity: 0.45; }
 .push-choice { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; color: var(--pb-text); }
 .push-choice input { width: 20px; height: 20px; accent-color: var(--pb-lime); }
 #push-section[hidden] { display: none; }
+
+/* ---- Phase 18g: share.html ---- */
+.share-text { overflow-wrap: anywhere; color: var(--pb-text-2); }
+.share-actions { display: flex; flex-wrap: wrap; gap: 10px; }

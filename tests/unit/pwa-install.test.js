@@ -86,6 +86,10 @@ for (const page of pages) {
 assert.ok(cached.has('manifest.json'), 'service worker keeps the manifest');
 for (const icon of icons) assert.ok(cached.has(icon.src), `service worker keeps ${icon.src}`);
 
+// Sharing into the app on Android (Phase 18g).
+assert.deepStrictEqual(manifest.share_target, { action: 'share.html', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } }, 'share target');
+assert.ok(pages.includes('share.html') && cached.has('share.html') && cached.has('js/share.js'), 'share page kept offline');
+
 // The TV board's own app (Phase 18e): full screen, landscape, only the board.
 const tvApp = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest-tv.json'), 'utf8'));
 assert.strictEqual(tvApp.id, 'live-view.html', 'TV app id');
