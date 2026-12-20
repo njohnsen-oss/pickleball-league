@@ -20,7 +20,7 @@ function wanted(rel) {
   if (/^theme\/fonts\/[^/]+\.woff2$/.test(rel)) return true;
   if (/^theme\/(textures|logos)\/[^/]+\.svg$/.test(rel)) return true;
   if (/^icons\/[^/]+\.(png|ico)$/.test(rel)) return true;
-  return rel === 'manifest.json';
+  return rel === 'manifest.json' || rel === 'manifest-tv.json';
 }
 
 function walk(dir, base = dir, out = []) {

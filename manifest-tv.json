@@ -1,0 +1,19 @@
+{
+  "id": "live-view.html",
+  "name": "Pickleballers TV",
+  "short_name": "Pickleballers TV",
+  "description": "The live score board for a TV, tablet or computer by the court.",
+  "start_url": "live-view.html",
+  "scope": "live-view.html",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0A0A0C",
+  "theme_color": "#0A0A0C",
+  "categories": ["sports"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
