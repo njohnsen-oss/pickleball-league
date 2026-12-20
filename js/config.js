@@ -203,6 +203,7 @@ function markInstalledApp() {
 }
 
 function initChrome() {
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (err) { /* not offered */ }
   wireSettingsButton();
   renderLeagueBanner();
   renderDataSourceNotice();

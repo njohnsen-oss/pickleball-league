@@ -1,0 +1,173 @@
+// Web push notifications (Phase 18d): "A game is live", "Result: ...".
+// Phones subscribe from Settings (js/push.js on the site); this sends to the
+// browsers' push services (Apple, Google, Mozilla, Microsoft) with the
+// standard encryption (RFC 8291, aes128gcm) and VAPID sign-in (RFC 8292),
+// using only WebCrypto, so the same code runs in the Edge Function (Deno)
+// and in the Node tests. No push company account or fee.
+//
+// Keys: Edge Function secrets VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (both
+// base64url: the 65-byte public point and the 32-byte private number) and
+// VAPID_SUBJECT (a mailto: or https: contact for the push services). Noah
+// makes and sets them; until then the site says notifications aren't on.
+
+const enc = new TextEncoder();
+
+export function b64url(bytes) {
+  let s = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function fromB64url(text) {
+  const s = String(text || '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function concat(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  parts.forEach((p) => { out.set(p, at); at += p.length; });
+  return out;
+}
+
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+
+// The push services a subscription may point at. Anything else is refused,
+// so nobody can make the league server send requests to other sites.
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^android\.googleapis\.com$/,
+  /^([a-z0-9-]+\.)*push\.apple\.com$/,
+  /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/,
+  /^([a-z0-9-]+\.)*notify\.windows\.com$/,
+];
+
+export function checkSubscription(sub) {
+  if (!sub || typeof sub !== 'object') throw new Error('Notifications: send the browser’s subscription');
+  const endpoint = String(sub.endpoint || '');
+  let url;
+  try { url = new URL(endpoint); } catch (err) { throw new Error('Notifications: that subscription isn’t a web address'); }
+  if (url.protocol !== 'https:' || endpoint.length > 1000) throw new Error('Notifications: that subscription isn’t usable');
+  if (!PUSH_HOSTS.some((re) => re.test(url.hostname))) throw new Error('Notifications: this browser’s push service isn’t supported');
+  const keys = sub.keys || {};
+  const p256dh = String(keys.p256dh || '');
+  const auth = String(keys.auth || '');
+  if (!/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || fromB64url(p256dh).length !== 65) throw new Error('Notifications: the subscription’s key is missing');
+  if (!/^[A-Za-z0-9_-]{16,32}$/.test(auth) || fromB64url(auth).length !== 16) throw new Error('Notifications: the subscription’s secret is missing');
+  return { endpoint, p256dh, auth };
+}
+
+export const PUSH_KINDS = ['live', 'results'];
+
+export function cleanKinds(kinds) {
+  const list = Array.isArray(kinds) ? kinds.map(String) : [];
+  const picked = PUSH_KINDS.filter((k) => list.indexOf(k) !== -1);
+  if (!picked.length) throw new Error('Notifications: pick at least one kind');
+  return picked;
+}
+
+// RFC 8291: encrypts `payload` for one subscription. Returns the request body.
+export async function encryptPayload(payload, p256dh, authSecret, { salt, serverKeys } = {}) {
+  const uaPublic = fromB64url(p256dh);
+  const auth = fromB64url(authSecret);
+  const keys = serverKeys || await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const ecdhSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, keys.privateKey, 256));
+
+  const prkKey = await hmac(auth, ecdhSecret);
+  const ikm = await hmac(prkKey, concat(enc.encode('WebPush: info\0'), uaPublic, asPublic, new Uint8Array([1])));
+  const saltBytes = salt || crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmac(saltBytes, ikm);
+  const cek = (await hmac(prk, concat(enc.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, concat(enc.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+
+  const plain = concat(enc.encode(payload), new Uint8Array([2])); // one record, no padding
+  const aes = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, plain));
+
+  const header = new Uint8Array(16 + 4 + 1 + asPublic.length);
+  header.set(saltBytes, 0);
+  new DataView(header.buffer).setUint32(16, 4096);
+  header[20] = asPublic.length;
+  header.set(asPublic, 21);
+  return concat(header, cipher);
+}
+
+// RFC 8292: the VAPID Authorization header for one push service.
+export async function vapidHeader(endpoint, { publicKey, privateKey, subject }, nowSec) {
+  const pub = fromB64url(publicKey);
+  if (pub.length !== 65 || pub[0] !== 4) throw new Error('VAPID_PUBLIC_KEY isn’t a P-256 public key');
+  const jwk = { kty: 'EC', crv: 'P-256', x: b64url(pub.slice(1, 33)), y: b64url(pub.slice(33, 65)), d: privateKey, ext: true };
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64url(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64url(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: nowSec + 12 * 60 * 60, sub: subject })));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body)));
+  return `vapid t=${head}.${body}.${b64url(sig)}, k=${publicKey}`;
+}
+
+export async function sendOne(sub, message, vapid, { fetchImpl = fetch, nowSec = Math.floor(Date.now() / 1000) } = {}) {
+  const body = await encryptPayload(JSON.stringify(message), sub.p256dh, sub.auth);
+  const res = await fetchImpl(sub.endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: await vapidHeader(sub.endpoint, vapid, nowSec),
+      'Content-Encoding': 'aes128gcm',
+      'Content-Type': 'application/octet-stream',
+      TTL: String(message.ttl || 3600),
+      Urgency: message.kind === 'live' ? 'high' : 'normal',
+    },
+    body,
+  });
+  return res.status;
+}
+
+// What a notice says. Names are shortened to first names, like the TV.
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0];
+const sideLabel = (names) => names.filter(Boolean).map(firstName).join(' & ');
+
+export function liveStartedMessage(setup) {
+  const a = (setup.teams && setup.teams.A && setup.teams.A.name) || sideLabel(setup.sideA || []);
+  const b = (setup.teams && setup.teams.B && setup.teams.B.name) || sideLabel(setup.sideB || []);
+  return { kind: 'live', title: 'A game is live', body: `${a} vs ${b}. Tap to watch.`, url: 'live-view.html', tag: 'live', ttl: 1800 };
+}
+
+export function resultMessage(game) {
+  const a = sideLabel([game.SideA_Player1, game.SideA_Player2]);
+  const b = sideLabel([game.SideB_Player1, game.SideB_Player2]);
+  const sa = Number(game.ScoreA);
+  const sb = Number(game.ScoreB);
+  const body = sa >= sb ? `${a} beat ${b} ${sa}–${sb}` : `${b} beat ${a} ${sb}–${sa}`;
+  return { kind: 'results', title: 'New result', body, url: 'history.html', tag: 'result-' + game.GameId, ttl: 6 * 3600 };
+}
+
+// Sends one notice to every phone that picked its kind, and forgets phones
+// whose subscription the push service says is gone (404 or 410).
+export function createPushSender({ store, env, fetchImpl, nowSec }) {
+  const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
+  return async function send(message) {
+    const vapid = { publicKey: getEnv('VAPID_PUBLIC_KEY'), privateKey: getEnv('VAPID_PRIVATE_KEY'), subject: getEnv('VAPID_SUBJECT') };
+    if (!vapid.publicKey || !vapid.privateKey || !vapid.subject) return { sent: 0, skipped: 'not set up' };
+    const subs = await store.read((tx) => tx.pushSubscriptions(message.kind));
+    let sent = 0;
+    const gone = [];
+    await Promise.all(subs.map(async (sub) => {
+      try {
+        const status = await sendOne(sub, message, vapid, { fetchImpl, nowSec: nowSec ? nowSec() : undefined });
+        if (status === 404 || status === 410) gone.push(sub.endpoint);
+        else if (status >= 200 && status < 300) sent += 1;
+      } catch (err) {
+        console.error('push failed: ' + (err && err.message ? err.message : 'error'));
+      }
+    }));
+    if (gone.length) await store.write(async (tx) => { for (const e of gone) await tx.removePushSubscription(e); });
+    return { sent, removed: gone.length };
+  };
+}

@@ -1,0 +1,164 @@
+// Phase 18d: web push notifications in the Supabase backend.
+// - push.js encrypts a notice so a browser can read it (RFC 8291): checked by
+//   decrypting it here with the "browser's" keys.
+// - The VAPID sign-in (RFC 8292) verifies with the public key.
+// - Subscriptions: only real push services, only the known kinds; turned off
+//   until the VAPID keys are set.
+// - Notices: one per saved game (not again on a retried Save), one when a live
+//   game starts, none for each tap; gone phones are forgotten.
+// All keys here are made up for the test and thrown away.
+const assert = require('assert');
+const path = require('path');
+const { webcrypto: crypto } = require('crypto');
+
+const ROOT = path.join(__dirname, '../../supabase/functions/league');
+const A = 'admin-test-only';
+const S = 'scorer-test-only';
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+const concat = (...p) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; p.forEach((x) => { o.set(x, i); i += x.length; }); return o; };
+
+// What a browser does with a push message (RFC 8291), written independently.
+async function browserDecrypt(body, ua) {
+  const salt = body.slice(0, 16);
+  const rs = new DataView(body.buffer, body.byteOffset).getUint32(16);
+  const idlen = body[20];
+  const asPublic = body.slice(21, 21 + idlen);
+  const cipher = body.slice(21 + idlen);
+  const asKey = await crypto.subtle.importKey('raw', asPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: asKey }, ua.keys.privateKey, 256));
+  const prkKey = await hmac(ua.auth, secret);
+  const ikm = await hmac(prkKey, concat(enc.encode('WebPush: info\0'), ua.publicRaw, asPublic, new Uint8Array([1])));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, concat(enc.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, concat(enc.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+  const aes = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['decrypt']);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, aes, cipher));
+  assert.strictEqual(plain[plain.length - 1], 2, 'last record ends with the 0x02 delimiter');
+  return { rs, text: dec.decode(plain.slice(0, -1)) };
+}
+
+(async () => {
+  const P = await import(path.join(ROOT, 'push.js'));
+  const { createHandler } = await import(path.join(ROOT, 'handler.js'));
+  const { createMemoryStore } = await import(path.join(ROOT, 'store-memory.js'));
+  let checks = 0;
+  const ok = (cond, label) => { assert.ok(cond, label); checks += 1; };
+
+  // Made-up keys: the league's VAPID pair, and a "browser" subscription.
+  const vapidKeys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const vapid = {
+    publicKey: P.b64url(new Uint8Array(await crypto.subtle.exportKey('raw', vapidKeys.publicKey))),
+    privateKey: (await crypto.subtle.exportKey('jwk', vapidKeys.privateKey)).d,
+    subject: 'mailto:league@example.test',
+  };
+  async function newBrowser(endpoint) {
+    const keys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const publicRaw = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey));
+    const auth = crypto.getRandomValues(new Uint8Array(16));
+    return { keys, publicRaw, auth, subscription: { endpoint, keys: { p256dh: P.b64url(publicRaw), auth: P.b64url(auth) } } };
+  }
+  const phone = await newBrowser('https://web.push.apple.com/QGuessThisIsAToken');
+
+  // 1. Encryption: the browser reads exactly what was sent.
+  const body = await P.encryptPayload('{"title":"A game is live"}', phone.subscription.keys.p256dh, phone.subscription.keys.auth);
+  const opened = await browserDecrypt(body, phone);
+  ok(opened.text === '{"title":"A game is live"}', 'browser decrypts the notice');
+  ok(opened.rs === 4096, 'record size 4096');
+  const again = await P.encryptPayload('{"title":"A game is live"}', phone.subscription.keys.p256dh, phone.subscription.keys.auth);
+  ok(P.b64url(again) !== P.b64url(body), 'a fresh salt and key every time');
+
+  // 2. VAPID: a JWT for the push service's origin, signed by the league's key.
+  const nowSec = 1_800_000_000;
+  const header = await P.vapidHeader(phone.subscription.endpoint, vapid, nowSec);
+  const m = /^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/.exec(header);
+  ok(m && m[4] === vapid.publicKey, 'header carries the public key');
+  const claims = JSON.parse(dec.decode(P.fromB64url(m[2])));
+  ok(claims.aud === 'https://web.push.apple.com' && claims.sub === vapid.subject && claims.exp === nowSec + 43200, 'claims');
+  ok(JSON.parse(dec.decode(P.fromB64url(m[1]))).alg === 'ES256', 'ES256');
+  const verified = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, vapidKeys.publicKey, P.fromB64url(m[3]), enc.encode(m[1] + '.' + m[2]));
+  ok(verified, 'signature verifies with the public key');
+
+  // 3. Subscriptions are checked.
+  ok(P.checkSubscription(phone.subscription).endpoint === phone.subscription.endpoint, 'Apple endpoint accepted');
+  for (const host of ['https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) {
+    ok(P.checkSubscription({ ...phone.subscription, endpoint: host }), 'accepted ' + host);
+  }
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://example.com/push', 'https://push.apple.com.evil.test/x', 'https://127.0.0.1/x', 'not a url']) {
+    assert.throws(() => P.checkSubscription({ ...phone.subscription, endpoint: bad }), /Notifications/, 'refused ' + bad); checks += 1;
+  }
+  assert.throws(() => P.checkSubscription({ endpoint: phone.subscription.endpoint, keys: { p256dh: 'short', auth: phone.subscription.keys.auth } }), /key/); checks += 1;
+  assert.throws(() => P.cleanKinds(['spam']), /at least one/); checks += 1;
+  ok(P.cleanKinds(['results', 'live', 'spam']).join() === 'live,results', 'kinds kept in order, unknown dropped');
+
+  // 4. The handler: off until the keys are set, then subscribe and unsubscribe.
+  let clock = Date.parse('2026-12-20T01:00:00Z');
+  const now = () => new Date(clock);
+  const store = createMemoryStore({ now: () => clock });
+  const sent = [];
+  const env = { ADMIN_PASSCODE: A, SCORER_PASSCODE: S };
+  const handle = createHandler({ store, env, now, sleep: async () => {}, notify: (msg) => sent.push(msg) });
+  const post = (b) => handle({ method: 'POST', body: JSON.stringify(b), client: '203.0.113.5' });
+  const get = (params) => handle({ method: 'GET', params });
+
+  ok((await get({ action: 'pushKey' })).publicKey === null, 'no key until set');
+  ok(/aren’t turned on/.test((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live'] })).error), 'subscribe refused until set');
+  Object.assign(env, { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: vapid.subject });
+  ok((await get({ action: 'pushKey' })).publicKey === vapid.publicKey, 'public key handed out');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live', 'results'] })).ok, 'subscribed');
+  ok(store.db.pushSubscriptions.length === 1 && store.db.pushSubscriptions[0].kinds.join() === 'live,results', 'stored with kinds');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] })).kinds.join() === 'results', 'changing kinds');
+  ok(store.db.pushSubscriptions.length === 1, 'same phone, one row');
+  ok(/isn’t supported/.test((await post({ action: 'pushSubscribe', subscription: { ...phone.subscription, endpoint: 'https://example.com/x' }, kinds: ['live'] })).error), 'other sites refused');
+  ok((await post({ action: 'pushUnsubscribe', endpoint: phone.subscription.endpoint })).ok && store.db.pushSubscriptions.length === 0, 'unsubscribed');
+
+  // 5. Notices: a saved game, once; a live game when it starts, not every tap.
+  for (const name of ['Avery Test', 'Blake Test', 'Casey Test', 'Drew Test']) await post({ action: 'addPlayer', passcode: A, name });
+  const game = { action: 'logGame', passcode: S, requestId: 'r-push-1', date: now().toISOString(), format: 'Doubles', sideAPlayers: ['Avery Test', 'Blake Test'], sideBPlayers: ['Casey Test', 'Drew Test'], scoreA: 7, scoreB: 11 };
+  ok(!(await post(game)).error, 'game saved');
+  ok(sent.length === 1 && sent[0].kind === 'results' && sent[0].body === 'Casey & Drew beat Avery & Blake 11–7', 'result notice: ' + JSON.stringify(sent[0]));
+  await post(game);
+  ok(sent.length === 1, 'a retried save is not announced twice');
+  const setup = { format: 'Doubles', sideA: ['Avery Test', 'Blake Test'], sideB: ['Casey Test', 'Drew Test'], firstServingSide: 'A', target: 11, startedAt: clock };
+  const live = { requestId: 'live-1', setup, events: [], saved: null };
+  ok((await post({ action: 'pushLive', passcode: S, live, fresh: true })).ok, 'live game pushed');
+  ok(sent.length === 2 && sent[1].kind === 'live' && sent[1].body === 'Avery & Blake vs Casey & Drew. Tap to watch.' && sent[1].url === 'live-view.html', 'live notice');
+  const v = (await post({ action: 'pushLive', passcode: S, live: { ...live, events: [{ result: 'Point', at: clock }] }, fresh: true })).version;
+  ok(v && sent.length === 2, 'a tap is not announced');
+  await post({ action: 'pushLive', passcode: S, live, fresh: true });
+  ok(sent.length === 2, 'the same game again is not announced');
+  await post({ action: 'pushLive', passcode: S, live: { ...live, requestId: 'live-2' }, fresh: true });
+  ok(sent.length === 3 && sent[2].kind === 'live', 'the next game is announced');
+  ok(/Incorrect|passcode/i.test((await post({ action: 'pushLive', passcode: 'nope', live: { ...live, requestId: 'live-3' }, fresh: true })).error) && sent.length === 3, 'a refused push announces nothing');
+
+  // 6. Sending: to each phone that picked the kind; gone phones are forgotten.
+  const other = await newBrowser('https://fcm.googleapis.com/fcm/send/gone-phone');
+  const third = await newBrowser('https://updates.push.services.mozilla.com/wpush/v2/live-only');
+  await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] });
+  await post({ action: 'pushSubscribe', subscription: other.subscription, kinds: ['results', 'live'] });
+  await post({ action: 'pushSubscribe', subscription: third.subscription, kinds: ['live'] });
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts });
+    return { status: url.includes('gone-phone') ? 410 : 201 };
+  };
+  const sendPush = P.createPushSender({ store, env, fetchImpl, nowSec: () => nowSec });
+  const result = await sendPush(P.resultMessage({ GameId: 'g9', SideA_Player1: 'Avery Test', SideB_Player1: 'Casey Test', ScoreA: 11, ScoreB: 4 }));
+  ok(result.sent === 1 && result.removed === 1, 'one sent, one gone: ' + JSON.stringify(result));
+  ok(calls.length === 2 && calls.every((c) => !c.url.includes('live-only')), 'only phones that picked results');
+  const h = calls.find((c) => c.url === phone.subscription.endpoint).opts.headers;
+  ok(h['Content-Encoding'] === 'aes128gcm' && /^vapid t=/.test(h.Authorization) && h.TTL === '21600' && h.Urgency === 'normal', 'push headers');
+  const delivered = await browserDecrypt(calls.find((c) => c.url === phone.subscription.endpoint).opts.body, phone);
+  const msg = JSON.parse(delivered.text);
+  ok(msg.title === 'New result' && msg.body === 'Avery beat Casey 11–4' && msg.url === 'history.html', 'phone reads the result: ' + delivered.text);
+  ok(!store.db.pushSubscriptions.some((s) => s.endpoint === other.subscription.endpoint), 'gone phone forgotten');
+  delete env.VAPID_PRIVATE_KEY;
+  ok((await sendPush(P.liveStartedMessage(setup))).skipped === 'not set up', 'nothing sent without the keys');
+
+  console.log(`PUSH BACKEND TESTS PASSED (${checks} checks)`);
+})().catch((e) => { console.error(e); process.exit(1); });

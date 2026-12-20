@@ -367,3 +367,9 @@ button.small { min-height: 36px; }
 html.installed-app .installed-only { display: block; }
 button[data-offline-disabled] { opacity: 0.45; }
 .live-passcode-note { margin: 12px 0 0; }
+
+/* ---- Phase 18d: notifications in Settings ---- */
+.push-choices { display: grid; gap: 10px; margin: 10px 0 12px; }
+.push-choice { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; color: var(--pb-text); }
+.push-choice input { width: 20px; height: 20px; accent-color: var(--pb-lime); }
+#push-section[hidden] { display: none; }

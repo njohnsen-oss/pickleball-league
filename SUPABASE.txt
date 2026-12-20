@@ -181,3 +181,30 @@ red X (plus GitHub's failed-run email) means a backend isn't answering.
 3. If a project shows as paused in Supabase, press Restore there.
 GitHub turns off scheduled runs in a public repo after 60 days with no
 commits. If that happens, Actions > Health has an "Enable workflow" button.
+
+
+9. PUSH NOTIFICATIONS (PHASE 18D)
+---------------------------------
+Phones turn on notifications in Settings > Notifications and pick "A game
+is live" and/or "New results". The league function sends them itself, with
+the standard web push encryption (supabase/functions/league/push.js), to
+each phone's own push service (Apple, Google, Mozilla, Microsoft). Free: no
+push company, no Apple Developer account. iPhones need iOS 16.4 or later and
+the app on the Home Screen.
+When   "A game is live": a phone starts a new live game (pushLive, no
+       rallies yet). "New result": any saved game (Log Game, a player's own
+       game, the live scorer, the watch's Save). Each game is announced once.
+Table  league.push_subscriptions (migration phase18d_push): the browser's
+       push address and keys plus the kinds picked. No names or accounts.
+       Phones that the push service says are gone are deleted on the next send.
+Actions  GET pushKey (the public key, or null when not set up),
+         POST pushSubscribe {subscription, kinds}, pushUnsubscribe {endpoint}.
+         Only addresses at the push services above are accepted, up to 1,000.
+Keys   Edge Function secrets, per project (Noah):
+         VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY   make a pair with
+           https://njohnsen-oss.github.io/pickleball-league/tools/push-keys.html
+           (made on your device, sent nowhere)
+         VAPID_SUBJECT   mailto: and an email address you read
+       Until all three are set, Settings says notifications aren't turned on
+       and nothing is sent. Use a different pair for TEST and live.
+       Changing the pair later means every phone turns notifications on again.

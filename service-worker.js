@@ -85,6 +85,7 @@ const STATIC_ASSETS = [
   './js/csv.js',
   './js/install.js',
   './js/offline.js',
+  './js/push.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -176,4 +177,35 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(fromNetwork(event.request).catch(() => fromCache(event.request)));
+});
+
+// ---------- Notifications (Phase 18d) ----------
+// The league backend sends { title, body, url, tag } (supabase/functions/
+// league/push.js). Tapping one opens that page, or brings an open one forward.
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch (err) { msg = { body: event.data ? event.data.text() : '' }; }
+  const title = msg.title || 'Pickleballers';
+  const options = {
+    body: msg.body || '',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    tag: msg.tag || undefined,
+    data: { url: msg.url || 'index.html' },
+  };
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, options),
+    // A dot on the app icon where the phone supports it; cleared when the app opens.
+    self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge().catch(() => {}) : null,
+  ]));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || 'index.html', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.split('?')[0] === target.split('?')[0]);
+    if (open) return open.focus();
+    return self.clients.openWindow(target);
+  }));
 });
