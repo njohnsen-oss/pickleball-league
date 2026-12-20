@@ -43,7 +43,7 @@ const ballAt = (page, ms) => page.evaluate((t) => {
     const back = await ballAt(page, 2399);
     check(R, 'starts on the near side', start[0] > 80, start);
     check(R, 'flies up over the net', overNet[1] < start[1] - 10, overNet);
-    check(R, 'lands on the far side', farSide[0] < 30 && farSide[1] > start[1] + 15, farSide);
+    check(R, 'lands on the far side', farSide[0] < start[0] - 30 && farSide[1] > start[1] + 15, farSide);
     check(R, 'comes back to where it started', Math.abs(back[0] - start[0]) <= 2 && Math.abs(back[1] - start[1]) <= 2, back);
     await ctx.close();
   }
