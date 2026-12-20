@@ -281,15 +281,93 @@ th, td { border-bottom-color: var(--pb-border); }
 .bk-pill.live { background: color-mix(in srgb, var(--pb-danger) 14%, transparent); color: var(--pb-danger); }
 .bk-champ b, .bk-champ strong { font-family: var(--pb-font-display); font-weight: 400; }
 
-/* ---- 13. Empty states (no teams / no brackets yet) get the chrome iso court ---- */
+/* ---- 13. Empty states (no teams / no brackets yet) get the chrome iso court ----
+   Phase 18l: the court stays still and the ball rallies over the net, from
+   one side to the other, with its shadow on the court (::before is the court
+   and the shadow, ::after the ball). Positions are in px inside the 150x110
+   court box; tests/pages/court-ball.test.js checks them. */
+.team-empty { position: relative; }
 .team-empty::before {
   content: "";
   display: block;
   width: 150px;
   height: 110px;
   margin: 0 auto 10px;
-  background: url("../theme/textures/iso-court.svg") center / contain no-repeat;
-  animation: pb-ball-float 2.4s var(--pb-motion-ease) infinite;
+  background-image: radial-gradient(closest-side, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0)), url("../theme/textures/iso-court-only.svg");
+  background-repeat: no-repeat, no-repeat;
+  background-size: 13.9px 6.1px, contain;
+  background-position: 91.5px 38.6px, center;
+  animation: pb-court-ball-shadow 2.4s linear infinite;
+}
+.team-empty::after {
+  content: "";
+  position: absolute;
+  top: 20px; /* the box's top padding: the court starts here */
+  left: calc(50% - 75px);
+  width: 20.6px;
+  height: 20.6px;
+  background: url("../theme/textures/iso-ball.svg") center / contain no-repeat;
+  transform: translate(88.1px, 24.1px); /* resting on the near side */
+  transform-origin: 50% 85%;
+  pointer-events: none;
+  animation: pb-court-ball 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-empty::before, .team-empty::after { animation: none !important; }
+}
+@keyframes pb-court-ball {
+  0.00% { transform: translate(88.1px, 24.1px) scale(1.14, 0.86); }
+  4.17% { transform: translate(84.2px, 18.8px) scale(1, 1); }
+  8.33% { transform: translate(80.3px, 14.9px) scale(1, 1); }
+  12.50% { transform: translate(76.4px, 12.3px) scale(1, 1); }
+  16.67% { transform: translate(72.5px, 11.1px) scale(1, 1); }
+  20.83% { transform: translate(68.6px, 11.3px) scale(1, 1); }
+  25.00% { transform: translate(64.7px, 12.9px) scale(1, 1); }
+  29.17% { transform: translate(60.8px, 15.9px) scale(1, 1); }
+  33.33% { transform: translate(56.9px, 20.2px) scale(1, 1); }
+  37.50% { transform: translate(53.0px, 25.9px) scale(1, 1); }
+  41.67% { transform: translate(49.1px, 32.9px) scale(1, 1); }
+  45.83% { transform: translate(45.2px, 41.3px) scale(1, 1); }
+  50.00% { transform: translate(41.2px, 51.2px) scale(1.14, 0.86); }
+  54.17% { transform: translate(45.2px, 41.3px) scale(1, 1); }
+  58.33% { transform: translate(49.1px, 32.9px) scale(1, 1); }
+  62.50% { transform: translate(53.0px, 25.9px) scale(1, 1); }
+  66.67% { transform: translate(56.9px, 20.2px) scale(1, 1); }
+  70.83% { transform: translate(60.8px, 15.9px) scale(1, 1); }
+  75.00% { transform: translate(64.7px, 12.9px) scale(1, 1); }
+  79.17% { transform: translate(68.6px, 11.3px) scale(1, 1); }
+  83.33% { transform: translate(72.5px, 11.1px) scale(1, 1); }
+  87.50% { transform: translate(76.4px, 12.3px) scale(1, 1); }
+  91.67% { transform: translate(80.3px, 14.9px) scale(1, 1); }
+  95.83% { transform: translate(84.2px, 18.8px) scale(1, 1); }
+  100.00% { transform: translate(88.1px, 24.1px) scale(1.14, 0.86); }
+}
+@keyframes pb-court-ball-shadow {
+  0.00% { background-size: 13.9px 6.1px, contain; background-position: 91.5px 38.6px, center; }
+  4.17% { background-size: 12.0px 5.3px, contain; background-position: 88.5px 41.3px, center; }
+  8.33% { background-size: 10.4px 4.6px, contain; background-position: 85.4px 43.9px, center; }
+  12.50% { background-size: 9.2px 4.1px, contain; background-position: 82.1px 46.4px, center; }
+  16.67% { background-size: 8.3px 3.7px, contain; background-position: 78.6px 48.9px, center; }
+  20.83% { background-size: 7.8px 3.5px, contain; background-position: 75.0px 51.3px, center; }
+  25.00% { background-size: 7.6px 3.4px, contain; background-position: 71.2px 53.5px, center; }
+  29.17% { background-size: 7.8px 3.5px, contain; background-position: 67.2px 55.8px, center; }
+  33.33% { background-size: 8.3px 3.7px, contain; background-position: 63.0px 57.9px, center; }
+  37.50% { background-size: 9.2px 4.1px, contain; background-position: 58.7px 60.0px, center; }
+  41.67% { background-size: 10.4px 4.6px, contain; background-position: 54.2px 62.0px, center; }
+  45.83% { background-size: 12.0px 5.3px, contain; background-position: 49.5px 63.9px, center; }
+  50.00% { background-size: 13.9px 6.1px, contain; background-position: 44.6px 65.7px, center; }
+  54.17% { background-size: 12.0px 5.3px, contain; background-position: 49.5px 63.9px, center; }
+  58.33% { background-size: 10.4px 4.6px, contain; background-position: 54.2px 62.0px, center; }
+  62.50% { background-size: 9.2px 4.1px, contain; background-position: 58.7px 60.0px, center; }
+  66.67% { background-size: 8.3px 3.7px, contain; background-position: 63.0px 57.9px, center; }
+  70.83% { background-size: 7.8px 3.5px, contain; background-position: 67.2px 55.8px, center; }
+  75.00% { background-size: 7.6px 3.4px, contain; background-position: 71.2px 53.5px, center; }
+  79.17% { background-size: 7.8px 3.5px, contain; background-position: 75.0px 51.3px, center; }
+  83.33% { background-size: 8.3px 3.7px, contain; background-position: 78.6px 48.9px, center; }
+  87.50% { background-size: 9.2px 4.1px, contain; background-position: 82.1px 46.4px, center; }
+  91.67% { background-size: 10.4px 4.6px, contain; background-position: 85.4px 43.9px, center; }
+  95.83% { background-size: 12.0px 5.3px, contain; background-position: 88.5px 41.3px, center; }
+  100.00% { background-size: 13.9px 6.1px, contain; background-position: 91.5px 38.6px, center; }
 }
 .team-empty, .empty-state { color: var(--pb-text-3); }
 

@@ -53,6 +53,8 @@ const STATIC_ASSETS = [
   './theme/textures/arena-bg-tv.svg',
   './theme/textures/spotlight-overlay.svg',
   './theme/textures/iso-court.svg',
+  './theme/textures/iso-court-only.svg',
+  './theme/textures/iso-ball.svg',
   './theme/logos/crest-transparent.svg',
   './js/config.js',
   './js/api.js',
