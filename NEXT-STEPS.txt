@@ -33,7 +33,7 @@ TEST URL    https://script.google.com/macros/s/AKfycbxl8QJBMHZJ82ypY3hflwcO2bkLT
             (Script and deployment IDs for both are in .github/workflows/code-gs.yml.)
 Site on TEST data: open the site with ?api=<TEST URL, URL-encoded>. A strip on
             every page says it isn't the live league; "Use the live league" undoes it.
-Service worker cache name: pickleball-static-v25-watch-1 (service-worker.js).
+Service worker cache name: pickleball-static-v34-install (service-worker.js).
 Tests       33 tests (14 unit, 19 page; see tests/README.txt), about 5 min.
             Green on GitHub for the last push.
 Apps        apple/: iPhone app + Apple Watch app + widgets (Phase 15;
@@ -148,6 +148,13 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
   the theme). theme/ is the "Chrome Arena" theme pack (Phase 6): tokens,
   pickleballers-theme.css, fonts (Inter, Graduate), logos, textures.
   service-worker.js: network first, offline fallback (cache name above).
+  Installing as an app (PWA, Phase 18): manifest.json (id stays index.html
+                  so earlier installs keep working; shortcuts), js/install.js
+                  ("Get the app" card on the leaderboard and in Settings:
+                  Install button on Android, Add to Home Screen steps on
+                  iPhone, hidden in the installed and native apps),
+                  icons/splash/ (iPhone launch screens, one per screen size,
+                  the crest on #0A0A0C; every page lists them in its head).
 
 Backend: Code.gs (~1800 lines). doGet = reads, doPost = writes.
   Reads   getLeaderboard getGames getPlayers getPlayerStats getGameRallies
