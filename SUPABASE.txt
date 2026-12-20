@@ -208,3 +208,8 @@ Keys   Edge Function secrets, per project (Noah):
        Until all three are set, Settings says notifications aren't turned on
        and nothing is sent. Use a different pair for TEST and live.
        Changing the pair later means every phone turns notifications on again.
+       SITE_URL (optional): the site a tapped notice opens. Unset means
+         https://njohnsen-oss.github.io/pickleball-league/ (must be https).
+Format  Phase 18i: each notice also carries the Declarative Web Push fields
+       (web_push 8030), so an iPhone (iOS 18.4 or later) shows it even if the
+       app's service worker failed to load. Other phones read the plain fields.

@@ -37,6 +37,7 @@ const STATIC_ASSETS = [
   './signin.html',
   './wrapped.html',
   './offline.html',
+  './share.html',
   './css/style.css',
   './css/night.css',
   './css/arena.css',
@@ -86,7 +87,9 @@ const STATIC_ASSETS = [
   './js/install.js',
   './js/offline.js',
   './js/push.js',
+  './js/share.js',
   './manifest.json',
+  './manifest-tv.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
@@ -185,13 +188,16 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let msg = {};
   try { msg = event.data ? event.data.json() : {}; } catch (err) { msg = { body: event.data ? event.data.text() : '' }; }
-  const title = msg.title || 'Pickleballers';
+  // Phase 18i: the same words also come as a Declarative Web Push notice
+  // (msg.notification), which an iPhone shows by itself if this file fails.
+  const n = (msg && typeof msg.notification === 'object' && msg.notification) || {};
+  const title = msg.title || n.title || 'Pickleballers';
   const options = {
-    body: msg.body || '',
+    body: msg.body || n.body || '',
     icon: 'icons/icon-192.png',
     badge: 'icons/icon-192.png',
-    tag: msg.tag || undefined,
-    data: { url: msg.url || 'index.html' },
+    tag: msg.tag || n.tag || undefined,
+    data: { url: msg.url || n.navigate || 'index.html' },
   };
   event.waitUntil(Promise.all([
     self.registration.showNotification(title, options),
@@ -202,7 +208,8 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL((event.notification.data && event.notification.data.url) || 'index.html', self.registration.scope).href;
+  let target = new URL((event.notification.data && event.notification.data.url) || 'index.html', self.registration.scope).href;
+  if (!target.startsWith(self.registration.scope)) target = new URL('index.html', self.registration.scope).href; // only ever open this app
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => c.url.split('?')[0] === target.split('?')[0]);
     if (open) return open.focus();
