@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pickleballers</string>
+    <string name="launch_url">https://njohnsen-oss.github.io/pickleball-league/index.html</string>
+    <string name="provider_authority">com.njohnsen.pickleballers.web.fileprovider</string>
+    <!-- Must match the site's /.well-known/assetlinks.json (play-web/assetlinks.json.template). -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://njohnsen-oss.github.io\"}}]</string>
+    <!-- Same as share_target in the site's manifest.json. -->
+    <string name="share_target" translatable="false">{\"action\": \"https://njohnsen-oss.github.io/pickleball-league/share.html\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\", \"url\": \"url\"}}</string>
+</resources>

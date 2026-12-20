@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Make push keys · Pickleballers</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #0A0A0C; color: #E9ECF2; }
+    code, textarea { font: 13px/1.4 ui-monospace, monospace; }
+    textarea { width: 100%; box-sizing: border-box; background: #1A1B20; color: #E9ECF2; border: 1px solid #3A3D46; border-radius: 8px; padding: 8px; }
+    button { font: inherit; padding: 10px 16px; border-radius: 10px; border: 0; background: #C8FF2E; color: #0A0A0C; font-weight: 700; }
+    .note { color: #AEB6C6; }
+  </style>
+</head>
+<body>
+  <h1>Make push keys</h1>
+  <p>For the league admin (Phase 18d, SUPABASE.txt part 9). This page makes a new key pair for push notifications, right here on this device. Nothing is sent anywhere.</p>
+  <p><button type="button" id="make">Make a key pair</button></p>
+  <div id="out" hidden>
+    <p><strong>VAPID_PUBLIC_KEY</strong></p>
+    <textarea id="pub" rows="3" readonly></textarea>
+    <p><strong>VAPID_PRIVATE_KEY</strong> (keep this one secret: paste it only into Supabase)</p>
+    <textarea id="priv" rows="2" readonly></textarea>
+    <p class="note">Add both, plus <code>VAPID_SUBJECT</code> = <code>mailto:</code> and an email address you read, as Edge Function secrets in the TEST project first. Then close this page; the keys aren't kept.</p>
+  </div>
+  <script>
+    const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    document.getElementById('make').addEventListener('click', async () => {
+      const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      document.getElementById('pub').value = b64url(await crypto.subtle.exportKey('raw', keys.publicKey));
+      document.getElementById('priv').value = (await crypto.subtle.exportKey('jwk', keys.privateKey)).d;
+      document.getElementById('out').hidden = false;
+    });
+  </script>
+</body>
+</html>
