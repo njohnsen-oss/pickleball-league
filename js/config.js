@@ -282,3 +282,17 @@ if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) 
     }).catch(() => {});
   });
 }
+
+// Phase 18k: the bottom tabs size their labels to fit. Admin and scorekeeper
+// modes add tabs, so the bar is told how many it shows (css/arena.css).
+function countTabs() {
+  const bar = document.querySelector('nav.tab-bar');
+  if (!bar) return;
+  const shown = [...bar.querySelectorAll('a')].filter((a) => getComputedStyle(a).display !== 'none').length;
+  if (shown) bar.style.setProperty('--tabs', String(shown));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', countTabs);
+else countTabs();
+document.addEventListener('DOMContentLoaded', () => {
+  new MutationObserver(countTabs).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+});

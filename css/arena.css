@@ -377,3 +377,23 @@ button[data-offline-disabled] { opacity: 0.45; }
 /* ---- Phase 18g: share.html ---- */
 .share-text { overflow-wrap: anywhere; color: var(--pb-text-2); }
 .share-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---- Phase 18k: bottom tabs on iPhone ----
+   Pages reach the screen edges (viewport-fit=cover), so the bar stays clear
+   of the home indicator and the notch, and every label fits its tab: the
+   font follows the screen width and the number of tabs (--tabs, set by
+   js/config.js; six if unknown). "Leaderboard", the longest, is about 6em. */
+@media (max-width: 899px) {
+  body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  nav.tab-bar {
+    padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  nav.tab-bar a {
+    font-size: clamp(0.56rem, calc((100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--tabs, 6) / 6.4), 0.72rem);
+  }
+}
+@media (min-width: 900px) {
+  body { padding-left: calc(220px + env(safe-area-inset-left)); }
+  nav.tab-bar { width: calc(220px + env(safe-area-inset-left)); padding-left: calc(14px + env(safe-area-inset-left)); }
+}
