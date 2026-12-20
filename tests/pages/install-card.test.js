@@ -95,7 +95,12 @@ async function openBoard(ctx) {
   {
     const ctx = await browser.newContext({ ...devices['iPhone 13'] });
     await routeFakeBackend(ctx);
-    await ctx.addInitScript(() => document.documentElement.classList.add('in-app'));
+    // Like the app's own script, at document start. The <html> element may not
+    // exist yet when an init script runs, so add the class as soon as it does.
+    await ctx.addInitScript(() => {
+      const add = () => (document.documentElement ? (document.documentElement.classList.add('in-app'), true) : false);
+      if (!add()) new MutationObserver((m, o) => { if (add()) o.disconnect(); }).observe(document, { childList: true });
+    });
     const page = await openBoard(ctx);
     check(R, 'native app: no card', !(await visible(page, '#install-card')));
     await offerInstall(page);
