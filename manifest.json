@@ -1,12 +1,17 @@
 {
-  "name": "Pickleball League",
-  "short_name": "Pickleball",
-  "description": "Standings, game logging, and league management for your pickleball league.",
+  "id": "index.html",
+  "name": "FreightWise Pickleballers",
+  "short_name": "Pickleballers",
+  "description": "Standings, live scores, brackets and game logging for the FreightWise Pickleballers league.",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0A0A0C",
   "theme_color": "#0A0A0C",
+  "categories": [
+    "sports"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -25,6 +30,93 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Standings",
+      "url": "index.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Live score",
+      "short_name": "Live",
+      "url": "live-view.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Log a game",
+      "short_name": "Log",
+      "url": "log-game.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Brackets",
+      "url": "brackets.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "share.html",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "screenshots": [
+    {
+      "src": "icons/screenshots/standings-phone.png",
+      "sizes": "824x1760",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Standings and power rankings"
+    },
+    {
+      "src": "icons/screenshots/log-game-phone.png",
+      "sizes": "824x1760",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Log a game in a few taps"
+    },
+    {
+      "src": "icons/screenshots/history-phone.png",
+      "sizes": "824x1760",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Every game, with rating changes"
+    },
+    {
+      "src": "icons/screenshots/standings-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "The standings on a computer"
     }
   ]
 }

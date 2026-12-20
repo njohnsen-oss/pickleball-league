@@ -31,6 +31,8 @@ async function fetchApiResponse(url, options) {
   }
 
   if (data && data.error) throw new Error(data.error);
+  // The offline strip (js/config.js) says how old the data on screen is.
+  try { localStorage.setItem('pickleballLastOnlineAt', String(Date.now())); } catch (err) { /* private browsing */ }
   return data;
 }
 

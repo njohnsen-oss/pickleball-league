@@ -16,6 +16,15 @@ function readPrefill() {
   if (format === 'Singles' && a && b) pendingPrefill = { format, a, b };
   // Doubles from Matchmaking: a + a2 vs b + b2.
   if (format === 'Doubles' && a && a2 && b && b2) pendingPrefill = { format, a, a2, b, b2 };
+  // Phase 18g: a score shared into the app (share.html) fills the two scores.
+  const sa = params.get('sa');
+  const sb = params.get('sb');
+  if (/^\d{1,2}$/.test(sa || '') && /^\d{1,2}$/.test(sb || '')) {
+    document.getElementById('scoreA').value = sa;
+    document.getElementById('scoreB').value = sb;
+    syncPresetHighlight(document.getElementById('scoreA'));
+    syncPresetHighlight(document.getElementById('scoreB'));
+  }
 }
 
 function setFormat(format) {

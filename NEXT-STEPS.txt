@@ -33,7 +33,7 @@ TEST URL    https://script.google.com/macros/s/AKfycbxl8QJBMHZJ82ypY3hflwcO2bkLT
             (Script and deployment IDs for both are in .github/workflows/code-gs.yml.)
 Site on TEST data: open the site with ?api=<TEST URL, URL-encoded>. A strip on
             every page says it isn't the live league; "Use the live league" undoes it.
-Service worker cache name: pickleball-static-v25-watch-1 (service-worker.js).
+Service worker cache name: set at publish time from the commit (Phase 18b).
 Tests       33 tests (14 unit, 19 page; see tests/README.txt), about 5 min.
             Green on GitHub for the last push.
 Apps        apple/: iPhone app + Apple Watch app + widgets (Phase 15;
@@ -147,7 +147,42 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
   css/style.css (base), css/night.css (dark/TV), css/arena.css (bridge to
   the theme). theme/ is the "Chrome Arena" theme pack (Phase 6): tokens,
   pickleballers-theme.css, fonts (Inter, Graduate), logos, textures.
-  service-worker.js: network first, offline fallback (cache name above).
+  service-worker.js: network first, offline fallback. Phase 18b: the Site
+                  workflow writes its cache version (commit ID) and file list
+                  (.github/scripts/build-sw.js); a page slower than 4 s opens
+                  from the saved copy; offline.html (js/offline.js) for pages
+                  never saved; new versions wait until no live game is being
+                  scored (js/config.js), and the TV and scorer pages reload
+                  themselves between games.
+  Offline UI (Phase 18c, js/config.js): an offline strip under the banner
+                  (league data as of the last backend answer, noted by
+                  js/api.js in pickleballLastOnlineAt); buttons marked
+                  data-needs-connection turn off while offline; the scorer
+                  saves by itself once back online if Save failed for lack
+                  of a connection; html.installed-app + .installed-only for
+                  notes shown only in the home-screen app.
+  Installing as an app (PWA, Phase 18; real-phone checks in PWA-TESTING.txt):
+                  manifest.json (id stays index.html
+                  so earlier installs keep working; shortcuts), js/install.js
+                  ("Get the app" card on the leaderboard and in Settings:
+                  Install button on Android, Add to Home Screen steps on
+                  iPhone, hidden in the installed and native apps),
+                  icons/splash/ (iPhone launch screens, one per screen size,
+                  the crest on #0A0A0C; every page lists them in its head).
+                  Phase 18d: notifications (js/push.js in Settings; backend
+                  supabase/functions/league/push.js, SUPABASE.txt part 9).
+                  Phase 18e: manifest-tv.json, the TV board as its own app.
+                  Phase 18g: share_target in manifest.json -> share.html
+                  (js/share.js): league links open their page, "11-7"
+                  opens Log Game with the score in.
+                  Phase 18h: play-web/, the web app packaged for Google Play
+                  (Trusted Web Activity; Actions > Play Store web app;
+                  Noah's steps in play-web/README.txt). Google Play gets
+                  this or the native android/ app, not both.
+                  Phase 18i: each push notice also carries Declarative Web
+                  Push fields (web_push 8030) for iPhones (iOS 18.4+).
+                  Phase 18j: manifest.json screenshots (icons/screenshots/,
+                  made with tests/tools/store-screenshots.js; fake players).
 
 Backend: Code.gs (~1800 lines). doGet = reads, doPost = writes.
   Reads   getLeaderboard getGames getPlayers getPlayerStats getGameRallies

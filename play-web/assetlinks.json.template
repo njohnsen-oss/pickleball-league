@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.njohnsen.pickleballers.web",
+      "sha256_cert_fingerprints": [
+        "PASTE-THE-APP-SIGNING-KEY-SHA-256-FROM-PLAY-CONSOLE-HERE"
+      ]
+    }
+  }
+]

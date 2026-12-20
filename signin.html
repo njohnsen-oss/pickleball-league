@@ -31,8 +31,22 @@
   <meta name="theme-color" content="#0A0A0C" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Pickleball" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Pickleballers" />
+  <!-- iPhone launch screens (Phase 18): one per screen size, made from the crest. -->
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1320x2868.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1260x2736.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1206x2622.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1290x2796.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1179x2556.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1284x2778.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1170x2532.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1242x2688.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1125x2436.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1242x2208.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-828x1792.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-750x1334.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-640x1136.png" />
 </head>
 <body>
   <div class="league-banner" id="league-banner"></div>
@@ -46,6 +60,7 @@
     </section>
 
     <section id="email-step" style="display: none">
+      <p class="field-help installed-only" id="app-signin-note">The app keeps its own sign-in, apart from your browser, so sign in once here.</p>
       <div class="signin-card passwords-only" id="password-card">
         <h2>Sign in</h2>
         <p class="field-help">Use your username (or email) and password.</p>
@@ -53,7 +68,7 @@
         <input type="text" id="signin-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
         <label for="signin-password">Password</label>
         <input type="password" id="signin-password" autocomplete="current-password" />
-        <button type="button" class="btn" id="password-signin-btn">Sign in</button>
+        <button type="button" class="btn" id="password-signin-btn" data-needs-connection>Sign in</button>
       </div>
 
       <div class="signin-card">
@@ -61,17 +76,18 @@
         <p class="field-help">We’ll email you a sign-in link and code. No password needed, and once you’re in you can set a username and password.</p>
         <label for="signin-email">Email</label>
         <input type="email" id="signin-email" autocomplete="email" inputmode="email" placeholder="you@example.com" />
-        <button type="button" class="btn secondary" id="send-code-btn">Email me a sign-in link</button>
+        <button type="button" class="btn secondary" id="send-code-btn" data-needs-connection>Email me a sign-in link</button>
       </div>
     </section>
 
     <section id="code-step" class="signin-card" style="display: none">
       <h2>Check your email</h2>
       <p class="field-help" id="code-help">Tap Sign in in the email we sent, or type its code here. It can take a minute to arrive, so check spam too.</p>
+      <p class="field-help installed-only" id="app-code-note">In the app, type the code from the email here. Tapping Sign in in the email opens your browser instead, which keeps its own sign-in.</p>
       <label for="signin-code">Code</label>
       <input type="text" id="signin-code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="123456" />
       <div class="button-row">
-        <button type="button" class="btn" id="verify-code-btn">Sign in</button>
+        <button type="button" class="btn" id="verify-code-btn" data-needs-connection>Sign in</button>
         <button type="button" class="btn secondary" id="change-email-btn">Use another email</button>
       </div>
       <button type="button" class="btn secondary" id="resend-code-btn">Send a new email</button>
@@ -90,7 +106,7 @@
       <div class="signin-card player-only-card" id="checkin-card" style="display: none">
         <h2>Tonight</h2>
         <p class="field-help" id="checkin-help"></p>
-        <button type="button" class="btn" id="checkin-btn">I’m here</button>
+        <button type="button" class="btn" id="checkin-btn" data-needs-connection>I’m here</button>
       </div>
 
       <div class="signin-card passwords-only" id="login-card">
