@@ -156,6 +156,18 @@ async function browserDecrypt(body, ua) {
   const delivered = await browserDecrypt(calls.find((c) => c.url === phone.subscription.endpoint).opts.body, phone);
   const msg = JSON.parse(delivered.text);
   ok(msg.title === 'New result' && msg.body === 'Avery beat Casey 11–4' && msg.url === 'history.html', 'phone reads the result: ' + delivered.text);
+  // Phase 18i: the same notice as Declarative Web Push, for iPhones to show by themselves.
+  ok(msg.web_push === 8030 && msg.mutable === true, 'declarative web push marker');
+  ok(msg.notification && msg.notification.title === 'New result' && msg.notification.body === 'Avery beat Casey 11–4'
+    && msg.notification.navigate === 'https://njohnsen-oss.github.io/pickleball-league/history.html'
+    && msg.notification.tag === 'result-g9', 'declarative notice: ' + JSON.stringify(msg.notification));
+  env.SITE_URL = 'https://example.org/test-league/';
+  const viaTestSite = P.pushPayload(P.liveStartedMessage(setup), env.SITE_URL);
+  ok(viaTestSite.notification.navigate === 'https://example.org/test-league/live-view.html', 'SITE_URL changes where it opens');
+  delete env.SITE_URL;
+  let refused = false;
+  try { P.pushPayload(P.liveStartedMessage(setup), 'http://example.org/'); } catch (e) { refused = true; }
+  ok(refused, 'a plain http site is refused');
   ok(!store.db.pushSubscriptions.some((s) => s.endpoint === other.subscription.endpoint), 'gone phone forgotten');
   delete env.VAPID_PRIVATE_KEY;
   ok((await sendPush(P.liveStartedMessage(setup))).skipped === 'not set up', 'nothing sent without the keys');
