@@ -51,6 +51,14 @@ jobs:
         env:
           SHOTS_DIR: tv-layout-shots
 
+      # TEMPORARY (Phase 18j, removed before review): print the app store
+      # screenshots so they can be checked and committed.
+      - name: Store screenshots (temporary)
+        if: ${{ github.head_ref == 'phase-18j-store-shots' }}
+        run: |
+          node tools/store-screenshots.js store-shots
+          for f in store-shots/*.png; do echo "BEGIN-PNG $(basename "$f")"; base64 -w 0 "$f"; echo; echo "END-PNG"; done
+
       # TV board screenshots at each screen size, for previewing a pull request.
       - name: Keep the TV layout screenshots
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
