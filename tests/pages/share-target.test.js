@@ -21,6 +21,9 @@ const share = (p) => B + 'share.html?' + new URLSearchParams(p).toString();
   const pathAfter = async (url) => {
     await page.goto(url); await page.waitForLoadState('domcontentloaded'); await page.waitForTimeout(500);
     const u = new URL(page.url());
+    // Every page puts the app's own saved backend back in its address
+    // (config.js), so leave that one out; any other ?api= is a failure.
+    if (u.searchParams.get('api') === 'https://mock.backend/exec') u.searchParams.delete('api');
     return u.pathname.replace(/^\//, '') + u.search;
   };
 
