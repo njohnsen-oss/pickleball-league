@@ -139,8 +139,65 @@ if (document.readyState === 'loading') {
 // Install the static app shell for home-screen use. League data itself keeps
 // using the existing local cache in api.js, so a previously viewed page can
 // still render useful read-only data when the connection is spotty.
+//
+// Updates (Phase 18b): a new service worker installs in the background and
+// waits; this tells it to take over unless a live game is being scored on
+// this page. Pages already load fresh files from the network, so nothing
+// changes on screen. The two pages that stay open for hours pick up the new
+// version by reloading themselves, but only between games: the TV board
+// (live-view) while it shows the waiting screen, and the scorer (live-game)
+// while it's on the setup screen.
+function swGameInProgress() {
+  return Boolean(document.body && document.body.classList.contains('live-in-progress'));
+}
+
+function swIdleForReload() {
+  const page = window.location.pathname.split('/').pop();
+  if (page === 'live-view.html') {
+    const tv = document.getElementById('tv');
+    return Boolean(tv && tv.dataset.screen === 'waiting');
+  }
+  if (page === 'live-game.html') {
+    const setup = document.getElementById('live-setup');
+    return Boolean(setup && setup.style.display !== 'none' && !swGameInProgress());
+  }
+  return false;
+}
+
+function swReloadsItself() {
+  return /(^|\/)(live-view|live-game)\.html$/.test(window.location.pathname);
+}
+
+function swActivateWaiting(reg) {
+  if (reg && reg.waiting && navigator.serviceWorker.controller && !swGameInProgress()) {
+    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+  }
+}
+
 if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+  let swUpdated = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // first install: nothing to reload
+    swUpdated = true;
+  });
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    navigator.serviceWorker.register('service-worker.js').then((reg) => {
+      swActivateWaiting(reg);
+      reg.addEventListener('updatefound', () => {
+        const next = reg.installing;
+        if (!next) return;
+        next.addEventListener('statechange', () => { if (next.state === 'installed') swActivateWaiting(reg); });
+      });
+      // A live game just ended on this page: let a waiting version in now.
+      new MutationObserver(() => swActivateWaiting(reg)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      if (swReloadsItself()) {
+        // Long-lived pages look for a new version every 30 minutes and
+        // reload once they're between games.
+        setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        setInterval(() => { if (swUpdated && swIdleForReload()) window.location.reload(); }, 15 * 1000);
+      }
+    }).catch(() => {});
   });
 }

@@ -88,6 +88,10 @@ jobs:
           git archive HEAD | tar -x -C _site
           rm -rf _site/.github _site/.gitignore _site/tests
 
+      - name: Write the service worker's version and file list
+        # Phase 18b: from the files above, so no hand-kept list or cache bump.
+        run: node .github/scripts/build-sw.js _site "${GITHUB_SHA::7}"
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5

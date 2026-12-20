@@ -37,13 +37,29 @@ Plan        NEXT-STEPS.txt: what's left, and the handoff for a new Claude
 3. Green check: the site is published.
    Red X: nothing was published, the old site stays up. Open the run >
    "test" > "Run all tests" to see which check failed and why.
-4. Phones pick up the new files on their next load. If a change must also
-   work offline, bump STATIC_CACHE in service-worker.js.
+4. Phones pick up the new files on their next load. The offline copy
+   updates by itself: publishing writes a new service worker version and
+   file list (.github/scripts/build-sw.js), so there is nothing to bump.
 
 Emergency (the tests are broken but the site must go out now):
 1. Actions > Site > Run workflow.
 2. Tick "Publish without running tests" > Run workflow.
 3. Fix the tests after.
+
+
+2b. EMERGENCY: A BAD SERVICE WORKER IS STUCK ON PHONES
+----------------------------------------------------
+Only if phones keep showing a broken site after the fix is published.
+1. Ask Claude to replace service-worker.js with this, in a pull request:
+     self.addEventListener('install', () => self.skipWaiting());
+     self.addEventListener('activate', (e) => e.waitUntil(
+       caches.keys().then((k) => Promise.all(k.map((c) => caches.delete(c))))
+         .then(() => self.registration.unregister())
+         .then(() => self.clients.matchAll())
+         .then((cs) => cs.forEach((c) => c.navigate(c.url)))));
+2. Merge it. Phones drop the saved copy and reload from the network.
+   (The publish step leaves a service worker without BUILD markers as is.)
+3. Put the real service-worker.js back in the next pull request.
 
 
 3. UNDO A SITE CHANGE
