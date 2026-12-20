@@ -1,5 +1,5 @@
 // Phase 18k: every bottom-tab label fits inside its own tab and on screen,
-// at iPhone widths, with the five tabs a league member sees and the six an
+// at iPhone widths (320 is the first iPhone SE), with the five tabs a league member sees and the six an
 // admin sees (Noah's report: "Leaderboard" ran into the left edge).
 const fs = require('fs'); const path = require('path');
 const { launch } = require('../helpers/browser');
@@ -19,7 +19,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
     if (html.includes('class="tab-bar"')) check(R, `${f}: viewport-fit=cover`, /name="viewport"[^>]*viewport-fit=cover/.test(html));
   }
 
-  const widths = [{ w: 375, h: 812 }, { w: 390, h: 844 }, { w: 428, h: 926 }, { w: 430, h: 932 }];
+  const widths = [{ w: 320, h: 568 }, { w: 375, h: 812 }, { w: 390, h: 844 }, { w: 428, h: 926 }, { w: 430, h: 932 }];
   for (const mode of ['admin', 'member']) {
     for (const { w, h } of widths) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
@@ -52,7 +52,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
       check(R, `${tag}: bar knows its tab count`, res.varTabs === String(res.count), res.varTabs);
       const bad = res.tabs.filter((t) => !t.fits || !t.onScreen);
       check(R, `${tag}: every label fits its tab and the screen`, bad.length === 0, bad);
-      check(R, `${tag}: labels stay readable`, res.tabs.every((t) => t.size >= 9), res.tabs.map((t) => t.size));
+      check(R, `${tag}: labels stay readable`, res.tabs.every((t) => t.size >= (w < 375 ? 8 : 9)), res.tabs.map((t) => t.size));
       await ctx.close();
     }
   }

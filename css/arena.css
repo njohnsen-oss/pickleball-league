@@ -390,7 +390,7 @@ button[data-offline-disabled] { opacity: 0.45; }
     padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   }
   nav.tab-bar a {
-    font-size: clamp(0.56rem, calc((100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--tabs, 6) / 6.4), 0.72rem);
+    font-size: clamp(0.5rem, calc((100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--tabs, 6) / 6.4), 0.72rem);
   }
 }
 @media (min-width: 900px) {
