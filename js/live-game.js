@@ -722,9 +722,24 @@ function renderFinal(state) {
   }
 }
 
+// Set when Save failed for lack of a connection; the 'online' listener below
+// tries again by itself, but only with the passcode already on this phone.
+let saveWhenOnline = false;
+
+window.addEventListener('online', () => {
+  if (!saveWhenOnline || !game || game.saved) return;
+  let stored = '';
+  try { stored = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || ''; } catch (err) { stored = ''; }
+  if (!stored) return;
+  saveWhenOnline = false;
+  saveGame();
+});
+
 async function saveGame() {
+  if (!game) return;
   const state = replayLiveGame(game.setup, game.events);
   if (!state.over || game.saved) return;
+  saveWhenOnline = false;
   const passcode = await getOrPromptPasscode();
   if (!passcode) return;
 
@@ -763,7 +778,13 @@ async function saveGame() {
   } catch (err) {
     if (/passcode/i.test(err.message)) clearStoredPasscode();
     if (game.saved && !game.saved.bracketOnly) finishSave(); // the league has it; only the bracket step failed
-    else { game.saved = null; showStatus('live-save-status', 'error', 'Not saved: ' + err.message + ' Your game is still here, so you can try again.'); }
+    else if (/Could not reach/.test(err.message)) {
+      // No signal (Phase 18c): the game stays here and saves itself once the
+      // phone is back online (same requestId, so it can't count twice).
+      game.saved = null;
+      saveWhenOnline = true;
+      showStatus('live-save-status', 'error', 'Not saved yet: no connection. Your game is still here and saves by itself when you’re back online, or tap Save to try again.');
+    } else { game.saved = null; showStatus('live-save-status', 'error', 'Not saved: ' + err.message + ' Your game is still here, so you can try again.'); }
   } finally {
     btn.disabled = false;
   }

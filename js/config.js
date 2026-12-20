@@ -124,10 +124,91 @@ function renderDataSourceNotice() {
   });
 }
 
+// ---------- Offline (Phase 18c) ----------
+// A strip under the banner while the phone is offline, saying how old the
+// league data on screen is (js/api.js notes when the backend last answered).
+// Buttons marked data-needs-connection are turned off until it's back, so
+// nobody taps Save and waits for an error. The live scorer keeps scoring
+// offline, so its strip says that instead.
+const LAST_ONLINE_KEY = 'pickleballLastOnlineAt';
+
+function offlineAsOfText() {
+  let at = 0;
+  try { at = Number(localStorage.getItem(LAST_ONLINE_KEY)) || 0; } catch (err) { at = 0; }
+  if (!at) return '';
+  const when = new Date(at);
+  const time = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const sameDay = when.toDateString() === new Date().toDateString();
+  return sameDay ? time : when.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time;
+}
+
+function offlineStripText() {
+  if (/(^|\/)live-game\.html$/.test(window.location.pathname)) {
+    return 'Offline. Scoring keeps working, and you can save the game when you’re back online.';
+  }
+  const asOf = offlineAsOfText();
+  return asOf
+    ? `Offline. Showing the league as of ${asOf}.`
+    : 'Offline. Some things won’t load until you’re back online.';
+}
+
+function renderOfflineState() {
+  const offline = navigator.onLine === false;
+  document.documentElement.classList.toggle('is-offline', offline);
+  const banner = document.getElementById('league-banner');
+  let strip = document.getElementById('offline-strip');
+  if (offline && banner) {
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'offline-strip';
+      strip.className = 'offline-strip';
+      strip.setAttribute('role', 'status');
+      banner.insertAdjacentElement('afterend', strip);
+    }
+    strip.textContent = offlineStripText();
+  } else if (strip) {
+    strip.remove();
+  }
+  document.querySelectorAll('[data-needs-connection]').forEach((el) => {
+    if (offline && !el.disabled) {
+      el.disabled = true;
+      el.dataset.offlineDisabled = '1';
+      el.title = 'Needs a connection';
+    } else if (!offline && el.dataset.offlineDisabled) {
+      el.disabled = false;
+      delete el.dataset.offlineDisabled;
+      el.removeAttribute('title');
+    }
+  });
+}
+
+window.addEventListener('online', renderOfflineState);
+window.addEventListener('offline', renderOfflineState);
+
+// The installed app (home screen): a class for styling and app-only notes,
+// and a request that the browser keep this site's saved data.
+function isStandaloneDisplay() {
+  try {
+    if (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches) return true;
+  } catch (err) { /* old browser */ }
+  return window.navigator.standalone === true;
+}
+
+function markInstalledApp() {
+  if (!isStandaloneDisplay() || document.documentElement.classList.contains('in-app')) return;
+  document.documentElement.classList.add('installed-app');
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (err) { /* not offered */ }
+}
+
 function initChrome() {
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (err) { /* not offered */ }
   wireSettingsButton();
   renderLeagueBanner();
   renderDataSourceNotice();
+  markInstalledApp();
+  renderOfflineState();
 }
 
 if (document.readyState === 'loading') {
@@ -139,8 +220,65 @@ if (document.readyState === 'loading') {
 // Install the static app shell for home-screen use. League data itself keeps
 // using the existing local cache in api.js, so a previously viewed page can
 // still render useful read-only data when the connection is spotty.
+//
+// Updates (Phase 18b): a new service worker installs in the background and
+// waits; this tells it to take over unless a live game is being scored on
+// this page. Pages already load fresh files from the network, so nothing
+// changes on screen. The two pages that stay open for hours pick up the new
+// version by reloading themselves, but only between games: the TV board
+// (live-view) while it shows the waiting screen, and the scorer (live-game)
+// while it's on the setup screen.
+function swGameInProgress() {
+  return Boolean(document.body && document.body.classList.contains('live-in-progress'));
+}
+
+function swIdleForReload() {
+  const page = window.location.pathname.split('/').pop();
+  if (page === 'live-view.html') {
+    const tv = document.getElementById('tv');
+    return Boolean(tv && tv.dataset.screen === 'waiting');
+  }
+  if (page === 'live-game.html') {
+    const setup = document.getElementById('live-setup');
+    return Boolean(setup && setup.style.display !== 'none' && !swGameInProgress());
+  }
+  return false;
+}
+
+function swReloadsItself() {
+  return /(^|\/)(live-view|live-game)\.html$/.test(window.location.pathname);
+}
+
+function swActivateWaiting(reg) {
+  if (reg && reg.waiting && navigator.serviceWorker.controller && !swGameInProgress()) {
+    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+  }
+}
+
 if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+  let swUpdated = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // first install: nothing to reload
+    swUpdated = true;
+  });
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    navigator.serviceWorker.register('service-worker.js').then((reg) => {
+      swActivateWaiting(reg);
+      reg.addEventListener('updatefound', () => {
+        const next = reg.installing;
+        if (!next) return;
+        next.addEventListener('statechange', () => { if (next.state === 'installed') swActivateWaiting(reg); });
+      });
+      // A live game just ended on this page: let a waiting version in now.
+      new MutationObserver(() => swActivateWaiting(reg)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      if (swReloadsItself()) {
+        // Long-lived pages look for a new version every 30 minutes and
+        // reload once they're between games.
+        setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        setInterval(() => { if (swUpdated && swIdleForReload()) window.location.reload(); }, 15 * 1000);
+      }
+    }).catch(() => {});
   });
 }

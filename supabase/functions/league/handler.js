@@ -16,6 +16,7 @@
 // working exactly as before.
 
 import * as C from './core.js';
+import * as P from './push.js';
 
 const LIVE_WAIT_MAX_MS = 5000;
 const LIVE_WAIT_STEP_MS = 100;
@@ -41,7 +42,9 @@ const SIGN_IN_AGAIN = 'Your sign-in has run out. Sign in again.';
 // password look alike.
 const LOGIN_DIDNT_WORK = 'That username or password didn’t work. Check them, or sign in with an email code instead.';
 
-export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), auth = null }) {
+// notify (Phase 18d): called with a push notice after a game is saved or a
+// live game starts; index.ts sends it in the background (push.js). Optional.
+export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), auth = null, notify = null }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
 
   // ---- Passcodes (Edge Function secrets ADMIN_PASSCODE, SCORER_PASSCODE) ----
@@ -705,7 +708,14 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
         return { ok: true, cleared: true };
       }
       if (!live.setup || !Array.isArray(live.events)) C.fail('Live update is missing the game setup or events');
-      return { ok: true, version: await storeLive(tx, court, live) };
+      // A game that just started (no rallies yet) and isn't the one already
+      // here is announced. Taps after that skip this extra read.
+      const starting = live.events.length === 0 && !live.saved;
+      const before = starting ? await tx.liveRecord(court) : null;
+      const isNew = starting && (!before || !before.live || before.live.requestId !== live.requestId);
+      const result = { ok: true, version: await storeLive(tx, court, live) };
+      if (isNew) notices.set(result, P.liveStartedMessage(live.setup));
+      return result;
     });
   }
 
@@ -792,6 +802,55 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     });
   }
 
+  // ---- Push notifications (Phase 18d) ----
+  // Anyone can turn on the league's notifications from their phone: they only
+  // repeat what the site shows publicly. No passcode or sign-in needed.
+  const MAX_PUSH_SUBSCRIPTIONS = 1000;
+  // A result's notice, keyed by the answer object, so handle() can send it
+  // after the write has gone through. Saved game ids already announced by
+  // this server instance, so a retried Save doesn't announce twice.
+  const notices = new WeakMap();
+  const announced = [];
+
+  async function pushSubscribe(subscription, kinds) {
+    if (!getEnv('VAPID_PUBLIC_KEY')) C.fail('Notifications aren’t turned on for this league yet.');
+    const sub = P.checkSubscription(subscription);
+    const picked = P.cleanKinds(kinds);
+    return store.write(async (tx) => {
+      const count = await tx.pushSubscriptionCount();
+      if (count >= MAX_PUSH_SUBSCRIPTIONS && !(await tx.hasPushSubscription(sub.endpoint))) C.fail('Notifications are full for this league right now.');
+      await tx.savePushSubscription({ ...sub, kinds: picked });
+      return { ok: true, kinds: picked };
+    });
+  }
+
+  async function pushUnsubscribe(endpoint) {
+    const e = String(endpoint || '');
+    if (!e) C.fail('Notifications: send the subscription to remove');
+    return store.write(async (tx) => { await tx.removePushSubscription(e); return { ok: true }; });
+  }
+
+  function noticeFor(action, body, result) {
+    if (!result || result.error) return null;
+    const fromMap = notices.get(result);
+    if (fromMap) return fromMap;
+    let gameId = '';
+    let message = null;
+    if (action === 'logGame' && result.game) {
+      gameId = result.game.GameId;
+      message = P.resultMessage(result.game);
+    } else if ((action === 'liveSave' || (action === 'liveTap' && body.tap === 'Save')) && result.saved && result.saved.gameId) {
+      gameId = result.saved.gameId;
+      const g = { GameId: gameId, ScoreA: result.scores.A, ScoreB: result.scores.B };
+      ['A', 'B'].forEach((s) => { (result.players[s] || []).forEach((n, i) => { g['Side' + s + '_Player' + (i + 1)] = n; }); });
+      message = P.resultMessage(g);
+    }
+    if (!message || announced.indexOf(gameId) !== -1) return null;
+    announced.push(gameId);
+    if (announced.length > 200) announced.shift();
+    return message;
+  }
+
   // ---- Routing ----
 
   function courtOf(v) {
@@ -827,6 +886,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
       case 'signInStatus': return { available: Boolean(auth), passwords: Boolean(auth && auth.signInPassword) }; // the site shows sign-in (and passwords) only when this says so
       case 'getCheckIns': return store.read(getCheckIns);
+      case 'pushKey': return { publicKey: getEnv('VAPID_PUBLIC_KEY') || null, kinds: P.PUSH_KINDS }; // null: notifications aren't set up
       default: return { error: 'Unknown action: ' + action };
     }
   }
@@ -835,6 +895,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const action = body.action;
     await gatePasscode(body.passcode, client);
     const court = courtOf(body.court);
+    if (action === 'pushSubscribe') return pushSubscribe(body.subscription, body.kinds);
+    if (action === 'pushUnsubscribe') return pushUnsubscribe(body.endpoint);
     const account = await doAccountPost(action, body, client);
     if (account !== undefined) return account;
     // Live actions skip the league write lock, so a watch tap never queues
@@ -922,7 +984,14 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     try { parsed = typeof body === 'string' ? JSON.parse(body) : body; } catch (e) { parsed = null; }
     if (!parsed || typeof parsed !== 'object') return { error: 'Send the request as JSON' };
     try {
-      return await doPost(parsed, client);
+      const result = await doPost(parsed, client);
+      if (notify) {
+        const message = noticeFor(parsed.action, parsed, result);
+        if (message) {
+          try { notify(message); } catch (err) { /* a notice never breaks a save */ }
+        }
+      }
+      return result;
     } catch (err) {
       const message = messageOf(err);
       if (parsed.action === 'liveSave' || (parsed.action === 'liveTap' && parsed.tap === 'Save')) return { error: message, text: 'Not saved: ' + message };

@@ -1,0 +1,85 @@
+PICKLEBALLERS AS AN APP (PWA): REAL-PHONE CHECKS AND ROLLOUT (PHASE 18F)
+=======================================================================
+What's built (Phase 18, pull requests 13 to 18): the site installs on a
+phone's home screen, works offline, updates itself safely, sends free
+notifications, and the TV board installs as its own app. GitHub's tests
+cover each piece in a headless Chrome; these are the checks only a real
+phone can do. About 20 minutes with an iPhone and an Android phone.
+
+Before you start
+  - Merge 13, 14, 15, 16, 17 and 18 in that order (each waits for its tests).
+  - For notifications, the TEST project needs its three VAPID secrets
+    (SUPABASE.txt part 9). Try notifications on TEST first:
+    open the site with the TEST link (SUPABASE.txt part 3).
+
+1. INSTALL (Phase 18, PR 13)
+  iPhone, Safari:
+    [ ] Leaderboard shows "Get the Pickleballers app"; How to install shows
+        3 steps; Not now hides it (and it stays hidden after a reload).
+    [ ] Share > Add to Home Screen: the name says Pickleballers and
+        "Open as Web App" is on (iOS 26). Tap Add.
+    [ ] Open it from the Home Screen: the crest shows while it starts, no
+        Safari bars, dark status bar, and no "Get the app" card.
+    [ ] Long-press the icon: no shortcuts on iPhone (that's normal).
+  Android, Chrome:
+    [ ] Leaderboard shows the card with Install; Install opens Chrome's
+        own prompt; after installing, the card is gone.
+    [ ] The app opens full screen; long-press the icon shows Standings,
+        Live score, Log a game, Brackets.
+  Native apps (if you have the test builds):
+    [ ] No "Get the app" card and no Notifications section inside them.
+
+2. OFFLINE AND UPDATES (PR 14)
+    [ ] Open the app once online, then turn on airplane mode.
+    [ ] Leaderboard, History and Players still open.
+    [ ] Settings > Privacy (never opened) shows the "Offline" page with
+        links that work.
+    [ ] Weak signal (a far corner of the gym): pages show within about
+        4 seconds instead of a blank screen.
+    [ ] After a merge publishes: the app picks up the change on its next
+        open, without a reload prompt.
+    [ ] TV board left open during a merge: it reloads itself on the
+        waiting screen, never during a game.
+
+3. OFFLINE NOTICES AND SIGN-IN (PR 15)
+    [ ] Airplane mode: a blue strip says "Offline. Showing the league as
+        of [time]."; Log Game's Save is greyed out; it all comes back when
+        airplane mode is off.
+    [ ] Live scorer in airplane mode: the strip says scoring keeps working;
+        score a short practice game to the end, tap Save: "saves by itself
+        when you're back online"; turn airplane mode off: it saves.
+    [ ] iPhone Home Screen app: the sign-in page says the app keeps its own
+        sign-in; sign in with your username and password, or the emailed
+        code, inside the app.
+    [ ] Screen stays awake while scoring (iPhone with iOS 18.4 or later).
+
+4. NOTIFICATIONS (PR 16; TEST first)
+    [ ] iPhone Safari: Settings > Notifications says to add the app to the
+        Home Screen first.
+    [ ] Home Screen app (iPhone) and Chrome (Android): pick both kinds,
+        Turn on notifications, Allow.
+    [ ] Start a live game on another phone: "A game is live" arrives;
+        tapping it opens the TV board.
+    [ ] Save that game: "New result" arrives; tapping it opens History.
+    [ ] Taps during the game don't send anything.
+    [ ] Turn off: no more notices on that phone.
+    [ ] Same on the live project only after it works on TEST.
+
+5. TV BOARD AS AN APP (PR 17)
+    [ ] On the TV's browser, a tablet or a computer: open the live score
+        page, Chrome or Edge menu > Install: it installs as
+        "Pickleballers TV", opens full screen on the board.
+
+ROLLOUT
+  1. You use the installed app for a week.
+  2. Post the install steps in #pickleballers (Claude drafted the post;
+     you send it).
+  3. Turn notifications on in the live project (its own VAPID pair).
+  4. Watch Settings for any notifications complaints; turning one phone
+     off is Settings > Notifications > Turn off.
+
+IF SOMETHING GOES WRONG
+  - A page breaks after a merge: RUNBOOK.txt part 3 (undo a site change).
+  - Phones stuck on a broken version: RUNBOOK.txt part 2b.
+  - Notifications misbehave: remove the VAPID secrets in that project;
+    sending stops at once and Settings says they aren't turned on.

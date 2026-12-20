@@ -20,6 +20,7 @@ export function createMemoryStore(seed = {}) {
     gameMeta: {}, // GameId -> { CreatedBy, Source, AddedAt }
     checkins: [], // { PlayerId, Day }
     profiles: clone(seed.profiles || {}), // user id -> { displayName }
+    pushSubscriptions: [], // Phase 18d: { endpoint, p256dh, auth, kinds }
     usernames: clone(seed.usernames || {}), // user id -> { username, email }
   };
   const nowMs = seed.now || (() => Date.now());
@@ -162,6 +163,14 @@ export function createMemoryStore(seed = {}) {
       db.usernames[userId] = { username, email };
     },
     async removeUsername(userId) { delete db.usernames[userId]; },
+    // Push notifications (Phase 18d)
+    async pushSubscriptions(kind) { return clone(db.pushSubscriptions.filter((s) => s.kinds.indexOf(kind) !== -1)); },
+    async pushSubscriptionCount() { return db.pushSubscriptions.length; },
+    async hasPushSubscription(endpoint) { return db.pushSubscriptions.some((s) => s.endpoint === endpoint); },
+    async savePushSubscription(sub) {
+      db.pushSubscriptions = db.pushSubscriptions.filter((s) => s.endpoint !== sub.endpoint).concat([clone(sub)]);
+    },
+    async removePushSubscription(endpoint) { db.pushSubscriptions = db.pushSubscriptions.filter((s) => s.endpoint !== endpoint); },
   };
 
   // One write at a time, like the database's league lock.
