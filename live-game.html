@@ -52,7 +52,8 @@
   <div class="league-banner" id="league-banner"></div>
   <header class="top-bar"><h1>Live Game</h1><button id="settings-btn" class="settings-link" title="Change data source">⚙</button></header>
   <main>
-    <section class="admin-required-card staff-locked-only">
+    <div data-plan-gate="liveScoring"></div>
+    <section class="admin-required-card staff-locked-only needs-live">
       <div class="admin-required-icon">🔒</div>
       <h2>Scorekeeper or Admin</h2>
       <p>Unlock with the admin or scorekeeper passcode to score games live and save them to the league.</p>
@@ -60,7 +61,7 @@
       <p class="live-watch-link"><a href="live-view.html">Just watching? Open the live scoreboard →</a></p>
     </section>
 
-    <div class="staff-only-section">
+    <div class="staff-only-section needs-live">
       <!-- 1. Setup -->
       <section id="live-setup" style="display:none">
         <div class="live-bk-banner" id="live-bk-banner" hidden></div>
@@ -277,6 +278,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/league.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/live-score.js"></script>

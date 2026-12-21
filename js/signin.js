@@ -373,3 +373,15 @@ readClaimFromUrl();
 readSessionFromHash();
 setPendingClaim(pendingClaim());
 loadAccount();
+
+// Phase 19: on the practice copy (and on TEST with test sign-in on), point
+// to the made-up test accounts on the Leagues page.
+(async function offerTestAccounts() {
+  try {
+    const res = await apiPost('testAccounts', {});
+    if (!res || !res.available) return;
+    const card = document.getElementById('test-signin-card');
+    if (IS_DEMO) document.getElementById('test-signin-help').textContent = 'This is the practice copy. Pick a made-up test account, or sign in below with any email: the code is always 000000.';
+    card.hidden = false;
+  } catch (err) { /* older backend: nothing to offer */ }
+})();

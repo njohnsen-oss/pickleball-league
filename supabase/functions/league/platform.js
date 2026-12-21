@@ -541,7 +541,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       case 'leagueInfo': {
         const league = await leagueOrFail(body.league);
         const user = await userOf(body.session, false);
-        if (!league.isPublic && !(user && (await store.membership(league.id, user.id)))) {
+        const operator = user ? Boolean((await store.account(user.id) || {}).isOperator) : false;
+        if (!league.isPublic && !operator && !(user && (await store.membership(league.id, user.id)))) {
           return { slug: league.slug, name: league.name, isPublic: false, locked: true };
         }
         return leagueInfo(league, user);

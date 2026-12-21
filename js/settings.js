@@ -317,7 +317,7 @@ async function loadPlayerGamesNow() {
   const empty = document.getElementById('player-games-empty');
   const statusEl = document.getElementById('player-games-status');
   if (!list || !isAdminUnlocked()) return;
-  const passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY);
+  const passcode = storedCredential();
   if (!passcode) return;
   try {
     const res = await apiPost('getAccounts', { passcode });

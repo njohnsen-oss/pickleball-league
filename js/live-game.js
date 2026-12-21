@@ -729,7 +729,7 @@ let saveWhenOnline = false;
 window.addEventListener('online', () => {
   if (!saveWhenOnline || !game || game.saved) return;
   let stored = '';
-  try { stored = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || ''; } catch (err) { stored = ''; }
+  stored = storedCredential();
   if (!stored) return;
   saveWhenOnline = false;
   saveGame();
@@ -955,7 +955,7 @@ async function broadcastGame() {
   if (!broadcastEnabled()) { setBroadcastStatus('off'); return; }
   if (broadcast.inFlight) { broadcast.pending = true; return; }
   let passcode = '';
-  try { passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || ''; } catch (err) { passcode = ''; }
+  passcode = storedCredential();
   if (!passcode) { setBroadcastStatus('locked'); return; }
 
   clearTimeout(broadcast.retryTimer);
@@ -1016,7 +1016,7 @@ function scheduleFollow(delay) {
 
 async function followLive() {
   let passcode = '';
-  try { passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || ''; } catch (err) { passcode = ''; }
+  passcode = storedCredential();
   if (!game || !passcode || !broadcastEnabled() || document.visibilityState === 'hidden') { scheduleFollow(2000); return; }
   if (follow.running) return;
   follow.running = true;

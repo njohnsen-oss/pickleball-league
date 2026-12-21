@@ -14,11 +14,33 @@ const ADMIN_PASSCODE_STORAGE_KEY = 'pickleballAdminPasscode';
 const ADMIN_ROLE_STORAGE_KEY = 'pickleballAdminRole';
 const ADMIN_MODE_EVENT = 'adminmodechange';
 
+// Phase 19: a signed-in member's role in the league on screen (owner or
+// admin -> 'admin', scorer -> 'scorer') unlocks the same pages a passcode
+// does. Passcodes only count in FreightWise (the default league).
+function passcodeRole() {
+  if (!localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY)) return '';
+  if (typeof isDefaultLeague === 'function' && !isDefaultLeague()) return '';
+  return localStorage.getItem(ADMIN_ROLE_STORAGE_KEY) === 'scorer' ? 'scorer' : 'admin';
+}
+
+function memberRole() {
+  const info = typeof cachedLeagueInfo === 'function' ? cachedLeagueInfo() : null;
+  return info && (info.myStaffRole === 'admin' || info.myStaffRole === 'scorer') ? info.myStaffRole : '';
+}
+
 // 'admin', 'scorer' or ''. A browser unlocked before scorekeepers existed
 // has no role saved; it was unlocked with the admin code.
 function unlockedRole() {
-  if (!localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY)) return '';
-  return localStorage.getItem(ADMIN_ROLE_STORAGE_KEY) === 'scorer' ? 'scorer' : 'admin';
+  return passcodeRole() || memberRole();
+}
+
+// What a write sends without asking: the passcode on this phone, or the
+// member stand-in (js/api.js swaps it for the sign-in), or ''.
+function storedCredential() {
+  if (passcodeRole()) {
+    try { return localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || ''; } catch (err) { return ''; }
+  }
+  return memberRole() ? MEMBER_CREDENTIAL : '';
 }
 
 function isAdminUnlocked() {
@@ -120,6 +142,12 @@ function applyAdminMode() {
 
   const toggle = document.getElementById('admin-mode-toggle');
   if (toggle) {
+    // Unlocked by a member role (not a passcode): the button shows the role
+    // and opens the Leagues page. Outside FreightWise there's no passcode to
+    // type, so a locked button is hidden.
+    const byMember = role !== '' && !passcodeRole();
+    toggle.dataset.member = byMember ? '1' : '';
+    toggle.hidden = !role && typeof isDefaultLeague === 'function' && !isDefaultLeague();
     const label = role === 'scorer' ? 'Scorer' : 'Admin';
     toggle.classList.toggle('unlocked', role !== '');
     toggle.title = role ? `Lock (${label})` : 'Unlock';
@@ -146,8 +174,12 @@ async function unlockAdminMode() {
 }
 
 async function getOrPromptPasscode() {
-  const stored = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY);
+  const stored = storedCredential();
   if (stored) return stored;
+  if (typeof isDefaultLeague === 'function' && !isDefaultLeague()) {
+    window.alert('Only this league’s owner, admins or scorers can do that. Sign in with an account that has that role.');
+    return '';
+  }
   return unlockAdminMode();
 }
 
@@ -176,6 +208,7 @@ function buildAdminChrome() {
   toggle.id = 'admin-mode-toggle';
   toggle.className = 'admin-mode-toggle';
   toggle.addEventListener('click', async () => {
+    if (toggle.dataset.member === '1') { window.location.href = 'leagues.html'; return; }
     if (isStaffUnlocked()) clearStoredPasscode();
     else await unlockAdminMode();
   });
@@ -186,3 +219,5 @@ function buildAdminChrome() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildAdminChrome);
 else buildAdminChrome();
+// The member role comes with the league's info (js/league.js).
+document.addEventListener('leagueinfochange', () => applyAdminMode());

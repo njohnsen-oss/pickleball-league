@@ -28,9 +28,17 @@ try {
 // permanently, as a fallback, if nothing's been set there yet.
 const DEFAULT_LEAGUE_NAME = 'Pickleball League';
 
+// Phase 19: the practice copy. `?api=demo` (or opening a preview of a
+// branch on raw.githack.com) runs the league backend inside this phone's
+// browser (js/demo-backend.mjs) with made-up leagues, players and test
+// accounts. Nothing is sent anywhere; "Reset practice data" starts it over.
+const DEMO_API_URL = 'demo';
+const PREVIEW_HOSTS = ['raw.githack.com', 'rawcdn.githack.com'];
+
 function resolveApiUrl() {
   const params = new URLSearchParams(window.location.search);
   let url = params.get('api');
+  if (!url && PREVIEW_HOSTS.indexOf(window.location.hostname) !== -1 && !localStorage.getItem(API_STORAGE_KEY)) url = DEMO_API_URL;
 
   if (url) {
     localStorage.setItem(API_STORAGE_KEY, url);
@@ -59,6 +67,46 @@ function resetApiUrl() {
 }
 
 const APPS_SCRIPT_URL = resolveApiUrl();
+const IS_DEMO = APPS_SCRIPT_URL === DEMO_API_URL;
+
+// ---------- Which league (Phase 19) ----------
+// One account can be in several leagues. The league this phone is looking
+// at is remembered per data source; `?league=<short address>` picks one.
+// '' (nothing picked) is FreightWise, so every old link and bookmark keeps
+// opening it, and requests for it look exactly as before.
+const LEAGUE_STORAGE_PREFIX = 'pickleballLeague:';
+const DEFAULT_LEAGUE_SLUG = 'freightwise';
+
+function leagueStorageKey() {
+  return LEAGUE_STORAGE_PREFIX + (APPS_SCRIPT_URL || '');
+}
+
+function currentLeagueSlug() {
+  try { return localStorage.getItem(leagueStorageKey()) || ''; } catch (err) { return ''; }
+}
+
+function isDefaultLeague() {
+  const slug = currentLeagueSlug();
+  return !slug || slug === DEFAULT_LEAGUE_SLUG;
+}
+
+function setCurrentLeague(slug) {
+  const clean = String(slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  try {
+    if (!clean || clean === DEFAULT_LEAGUE_SLUG) localStorage.removeItem(leagueStorageKey());
+    else localStorage.setItem(leagueStorageKey(), clean);
+  } catch (err) { /* private browsing: stays on FreightWise */ }
+  if (typeof invalidateAllCache === 'function') invalidateAllCache();
+}
+
+(function pickLeagueFromLink() {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('league')) return;
+  setCurrentLeague(params.get('league'));
+  params.delete('league');
+  const query = params.toString();
+  window.history.replaceState({}, '', `${window.location.pathname}${query ? '?' + query : ''}${window.location.hash}`);
+})();
 
 // First-ever visit (or after clearing the data source): send the user to a
 // guided setup page instead of blocking every page load with a native
@@ -113,6 +161,22 @@ function renderLeagueBanner() {
 function renderDataSourceNotice() {
   const banner = document.getElementById('league-banner');
   if (!banner || !APPS_SCRIPT_URL || APPS_SCRIPT_URL === DEFAULT_API_URL) return;
+  if (IS_DEMO) {
+    const demo = document.createElement('div');
+    demo.className = 'data-source-note demo-note';
+    demo.innerHTML = '<span>Practice copy: made-up leagues that live only on this phone. Nothing here reaches the real league.</span>'
+      + '<button type="button" class="small" id="reset-demo">Reset practice data</button>';
+    banner.insertAdjacentElement('afterend', demo);
+    demo.querySelector('#reset-demo').addEventListener('click', () => {
+      if (!window.confirm('Start the practice copy over? Everything you changed in it goes.')) return;
+      try {
+        Object.keys(localStorage).filter((k) => k.indexOf('pickleballDemo') === 0 || k.indexOf('pickleballSignIn:demo') === 0 || k.indexOf('pickleballLeague') === 0 || k.indexOf('pickleballLeagueInfo') === 0).forEach((k) => localStorage.removeItem(k));
+      } catch (err) { /* nothing saved */ }
+      if (typeof invalidateAllCache === 'function') invalidateAllCache();
+      window.location.href = 'leagues.html';
+    });
+    return;
+  }
   const note = document.createElement('div');
   note.className = 'data-source-note';
   note.innerHTML = '<span>This phone is using a different data source, not the live league.</span>'
@@ -255,7 +319,9 @@ function swActivateWaiting(reg) {
   }
 }
 
-if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+// The practice copy (and branch previews) skip the app's saved copy, so a
+// preview always runs the newest files.
+if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol) && !IS_DEMO && PREVIEW_HOSTS.indexOf(window.location.hostname) === -1) {
   let swUpdated = false;
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {

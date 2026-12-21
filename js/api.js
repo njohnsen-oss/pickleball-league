@@ -30,15 +30,62 @@ async function fetchApiResponse(url, options) {
     throw new Error('Unexpected response from the data source — click the ⚙ icon to check the API URL.');
   }
 
-  if (data && data.error) throw new Error(data.error);
+  if (data && data.error) {
+    const err = new Error(data.error);
+    if (data.upgrade) err.upgrade = data.upgrade; // Phase 19: which plan has it
+    throw err;
+  }
   // The offline strip (js/config.js) says how old the data on screen is.
   try { localStorage.setItem('pickleballLastOnlineAt', String(Date.now())); } catch (err) { /* private browsing */ }
   return data;
 }
 
+// ---------- Leagues and sign-ins on every request (Phase 19) ----------
+// Requests for FreightWise (the default league) go out exactly as before.
+// For any other league they name it, and carry the sign-in when there is
+// one: in the body for writes, in a header for reads (never in the address).
+// MEMBER_CREDENTIAL stands in for a passcode when a signed-in member's role
+// (owner, admin, scorer) is what unlocks a page (js/admin.js).
+const MEMBER_CREDENTIAL = '__member__';
+// Sign-in steps carry their own credentials (and refreshing must not wait on itself).
+// Leagues, plans and roles (Phase 19) always go with the sign-in, if any.
+const SESSION_ACTIONS = ['leagueInfo', 'myAccount', 'createLeague', 'joinLeague', 'leaveLeague', 'getMembers', 'setMemberRole', 'removeMember',
+  'setLeagueSettings', 'opOverview', 'opSetAccountPlan', 'opSetLeaguePlan', 'opSetRole'];
+const NO_SESSION_ACTIONS = ['refreshSignIn', 'sendSignInCode', 'verifySignInCode', 'passwordSignIn', 'testSignIn', 'testAccounts', 'getPlans', 'previewInvite'];
+
+function leagueOfRequest() {
+  return typeof currentLeagueSlug === 'function' ? currentLeagueSlug() : '';
+}
+
+async function sessionForRequest() {
+  if (typeof currentSessionToken !== 'function') return null;
+  try { return await currentSessionToken(); } catch (err) { return null; }
+}
+
+// The practice copy (js/demo-backend.mjs) answers in this browser.
+let demoModule = null;
+async function demoRequest(request) {
+  if (!demoModule) demoModule = import(new URL('js/demo-backend.mjs', document.baseURI).href);
+  const m = await demoModule;
+  const data = JSON.parse(JSON.stringify(await m.request(request)));
+  if (data && data.error) {
+    const err = new Error(data.error);
+    if (data.upgrade) err.upgrade = data.upgrade;
+    throw err;
+  }
+  return data;
+}
+
 async function apiGet(action, params) {
   requireApiUrl();
+  const league = leagueOfRequest();
+  if (IS_DEMO) {
+    const q = { action, ...(params || {}) };
+    if (league) q.league = league;
+    return demoRequest({ method: 'GET', params: q, session: league ? await sessionForRequest() : '' });
+  }
   const url = new URL(APPS_SCRIPT_URL);
+  if (league) url.searchParams.set('league', league);
   url.searchParams.set('action', action);
   if (params) {
     Object.keys(params).forEach((k) => url.searchParams.set(k, params[k]));
@@ -50,14 +97,26 @@ async function apiGet(action, params) {
   // local HTTP cache; this cache-busting param defeats caching wherever it
   // might happen, since the URL itself is now unique per request.
   url.searchParams.set('_', Date.now());
-  return fetchApiResponse(url.toString());
+  const session = league ? await sessionForRequest() : null;
+  return fetchApiResponse(url.toString(), session ? { headers: { 'x-league-session': session } } : undefined);
 }
 
 async function apiPost(action, payload) {
   requireApiUrl();
+  const body = { action, ...payload };
+  const league = leagueOfRequest();
+  if (league && !('league' in body)) body.league = league;
+  if (body.league === '') delete body.league;
+  const member = body.passcode === MEMBER_CREDENTIAL;
+  if (member) delete body.passcode;
+  if (!body.session && (member || body.league || SESSION_ACTIONS.indexOf(action) !== -1) && NO_SESSION_ACTIONS.indexOf(action) === -1) {
+    const session = await sessionForRequest();
+    if (session) body.session = session;
+  }
+  if (IS_DEMO) return demoRequest({ method: 'POST', body });
   return fetchApiResponse(APPS_SCRIPT_URL, {
     method: 'POST',
-    body: JSON.stringify({ action, ...payload }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -74,7 +133,7 @@ async function apiPost(action, payload) {
 const CACHE_PREFIX = 'pickleballCache:';
 
 function cacheKey(action, params) {
-  return CACHE_PREFIX + action + ':' + JSON.stringify(params || {});
+  return CACHE_PREFIX + leagueOfRequest() + ':' + action + ':' + JSON.stringify(params || {});
 }
 
 function readCache(action, params) {

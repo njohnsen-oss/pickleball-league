@@ -1,0 +1,143 @@
+// The league on screen, its plan and your role in it (Phase 19).
+// Asks the backend for leagueInfo once per page (remembering the last answer
+// per data source and league, so pages draw at once), then:
+//   - body classes: plan-free|lite|pro|club, lacks-<feature> for each
+//     feature the league's plan doesn't have (live, brackets, wrapped,
+//     rating-choice), rating-elo|pickle|both, other-league (not FreightWise),
+//     league-locked (a private league you aren't in)
+//   - the "Leagues" link under the banner
+//   - a 'leagueinfochange' event (js/admin.js re-checks member roles)
+// Hiding things is only for the page; the league function checks every
+// request again.
+
+const LEAGUE_INFO_PREFIX = 'pickleballLeagueInfo:';
+const LEAGUE_INFO_EVENT = 'leagueinfochange';
+const FEATURE_LABELS = {
+  liveScoring: 'Live scoring',
+  ratingChoice: 'Choosing the rating display',
+  wrapped: 'Wrapped, the year in review',
+  recaps: 'Weekly and monthly recaps',
+  roles: 'Scorer and admin roles',
+  brackets: 'Tournament brackets',
+  players: 'More players',
+  leagues: 'More leagues',
+};
+const PLAN_LABELS = { free: 'Free', lite: 'Lite', pro: 'Pro', club: 'Club' };
+const LOWEST_PLAN = { liveScoring: 'lite', ratingChoice: 'lite', wrapped: 'lite', recaps: 'pro', roles: 'pro', brackets: 'pro' };
+
+function leagueInfoKey() {
+  return LEAGUE_INFO_PREFIX + (APPS_SCRIPT_URL || '') + ':' + (currentLeagueSlug() || DEFAULT_LEAGUE_SLUG);
+}
+
+function cachedLeagueInfo() {
+  try { return JSON.parse(localStorage.getItem(leagueInfoKey()) || 'null'); } catch (err) { return null; }
+}
+
+function leagueHas(feature) {
+  const info = cachedLeagueInfo();
+  if (!info || !info.features) return true; // older backend: nothing is gated
+  return info.features[feature] !== false;
+}
+
+function applyLeagueInfo(info) {
+  const body = document.body;
+  if (!body) return;
+  ['free', 'lite', 'pro', 'club'].forEach((p) => body.classList.toggle('plan-' + p, Boolean(info && info.plan === p)));
+  const f = (info && info.features) || {};
+  body.classList.toggle('lacks-live', f.liveScoring === false);
+  body.classList.toggle('lacks-brackets', f.brackets === false);
+  body.classList.toggle('lacks-wrapped', f.wrapped === false);
+  body.classList.toggle('lacks-rating-choice', f.ratingChoice === false);
+  const rating = (info && info.ratingSystem) || (isDefaultLeague() ? 'both' : 'elo');
+  ['elo', 'pickle', 'both'].forEach((r) => body.classList.toggle('rating-' + r, rating === r));
+  body.classList.toggle('other-league', !isDefaultLeague());
+  body.classList.toggle('league-locked', Boolean(info && info.locked));
+  // A spot marked data-plan-gate="<feature>" shows the upgrade card when the
+  // league's plan lacks that feature (and is empty otherwise).
+  document.querySelectorAll('[data-plan-gate]').forEach((el) => {
+    const feature = el.getAttribute('data-plan-gate');
+    el.innerHTML = f[feature] === false ? upgradeCardHtml(feature, info) : '';
+  });
+  const usage = document.getElementById('bk-usage');
+  if (usage) {
+    const u = (info && info.usage) || {};
+    usage.hidden = !u.bracketsPerMonth;
+    if (u.bracketsPerMonth) usage.textContent = (u.bracketsThisMonth || 0) + ' of ' + u.bracketsPerMonth + ' brackets used this month. Club has no limit.';
+  }
+  document.dispatchEvent(new CustomEvent(LEAGUE_INFO_EVENT, { detail: { info } }));
+}
+
+let leagueInfoLoad = null;
+function loadLeagueInfo(force) {
+  if (leagueInfoLoad && !force) return leagueInfoLoad;
+  leagueInfoLoad = (async () => {
+    const session = typeof currentSessionToken === 'function' ? await currentSessionToken().catch(() => null) : null;
+    const payload = session ? { session } : {};
+    const info = await apiPost('leagueInfo', payload);
+    try { localStorage.setItem(leagueInfoKey(), JSON.stringify(info)); } catch (err) { /* private browsing */ }
+    applyLeagueInfo(info);
+    return info;
+  })().catch((err) => {
+    // An older backend doesn't know leagueInfo: leave everything as it was.
+    if (/Unknown action/.test(err.message)) return null;
+    return cachedLeagueInfo();
+  });
+  return leagueInfoLoad;
+}
+
+// The card a page shows instead of a feature the league's plan doesn't have.
+// No prices yet: plans are switched by the operator while they're tested.
+function upgradeCardHtml(feature, info) {
+  const i = info || cachedLeagueInfo() || {};
+  const need = PLAN_LABELS[LOWEST_PLAN[feature] || 'pro'];
+  const now = PLAN_LABELS[i.plan] || 'Free';
+  const who = i.myRole === 'owner' ? 'You can upgrade this league from the Leagues page.' : 'The league owner can upgrade it.';
+  return '<div class="upgrade-card" role="note">'
+    + '<div class="modal-kicker">' + need + ' and up</div>'
+    + '<h2>' + FEATURE_LABELS[feature] + '</h2>'
+    + '<p>This league is on ' + now + '. ' + FEATURE_LABELS[feature] + ' comes with ' + need + ', Pro and Club. ' + who + '</p>'
+    + '<a class="btn" href="leagues.html#plans">See plans</a>'
+    + '</div>';
+}
+
+// For an error a write came back with: the upgrade card if it's about the
+// plan, otherwise null (show the message as usual).
+function upgradeCardForError(err) {
+  if (!err || !err.upgrade) return null;
+  const f = err.upgrade.feature;
+  if (LOWEST_PLAN[f]) return upgradeCardHtml(f);
+  const need = PLAN_LABELS[err.upgrade.needs] || 'a bigger plan';
+  return '<div class="upgrade-card" role="note"><div class="modal-kicker">' + need + ' and up</div><h2>' + FEATURE_LABELS[f] + '</h2>'
+    + '<p>' + String(err.message).replace(/[<>&]/g, '') + '</p><a class="btn" href="leagues.html#plans">See plans</a></div>';
+}
+
+function renderLeagueSwitch() {
+  const banner = document.getElementById('league-banner');
+  if (!banner || document.getElementById('league-switch')) return;
+  const link = document.createElement('a');
+  link.id = 'league-switch';
+  link.className = 'league-switch' + (IS_DEMO ? '' : ' signin-only');
+  link.href = 'leagues.html';
+  link.textContent = 'Leagues';
+  banner.insertAdjacentElement('afterend', link);
+}
+
+function startLeagueContext() {
+  const cached = cachedLeagueInfo();
+  if (cached) applyLeagueInfo(cached);
+  else applyLeagueInfo(null);
+  renderLeagueSwitch();
+  if (APPS_SCRIPT_URL) loadLeagueInfo();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLeagueContext);
+else startLeagueContext();
+// Signing in or out changes your role here.
+let lastSignedIn = null;
+document.addEventListener('signinchange', () => {
+  const now = typeof getSignIn === 'function' && getSignIn() ? (getSignIn().accessToken || '').slice(-12) : '';
+  if (lastSignedIn === null) { lastSignedIn = now; return; }
+  if (now === lastSignedIn) return;
+  lastSignedIn = now;
+  loadLeagueInfo(true);
+});

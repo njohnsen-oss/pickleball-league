@@ -35,7 +35,7 @@ function renderRow(p, archived) {
 // Who has an account. Admin only; quietly skipped otherwise.
 async function loadLinkedPlayers() {
   if (typeof isAdminUnlocked !== 'function' || !isAdminUnlocked()) return false;
-  const passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY);
+  const passcode = storedCredential();
   if (!passcode) return false;
   try {
     const res = await apiPost('getAccounts', { passcode });

@@ -1,0 +1,220 @@
+// The practice copy (Phase 19): the real league backend (handler.js and
+// platform.js, the same files the Supabase function runs) inside this
+// phone's browser, on in-memory stores saved in localStorage. js/api.js
+// sends requests here when the data source is 'demo'.
+//
+// It starts with made-up leagues on every plan and a made-up test account
+// for every kind of user, so plans and roles can be tried from one phone
+// with no email, no password and nothing sent anywhere. Every name here is
+// invented. "Reset practice data" (js/config.js) starts it over.
+
+import { createHandler } from '../supabase/functions/league/handler.js';
+import { createMemoryStore } from '../supabase/functions/league/store-memory.js';
+import { createPlatform } from '../supabase/functions/league/platform.js';
+import { createMemoryPlatformStore } from '../supabase/functions/league/platform-memory.js';
+import { PLAN_LIMITS, monthKey } from '../supabase/functions/league/plans.js';
+
+const STATE_KEY = 'pickleballDemo:v1';
+const DEMO_CODE = '000000'; // the "emailed" code in the practice copy
+const DAY = 24 * 60 * 60 * 1000;
+
+// Passcodes are switched off in the practice copy: nobody knows this one.
+const PASSCODE = 'demo-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+
+let world = null;
+
+function makeAuth(state) {
+  const sessionFor = (user) => {
+    const token = 'demo-' + user.id + '-' + Math.random().toString(36).slice(2, 10);
+    state.tokens[token] = user.id;
+    return { accessToken: token, refreshToken: 'r-' + token, expiresAt: Math.floor(Date.now() / 1000) + 30 * 24 * 3600, user: { id: user.id, email: user.email } };
+  };
+  const byEmail = (email) => state.users.find((u) => u.email === email);
+  return {
+    async sendCode(email) {
+      if (!byEmail(email)) state.users.push({ id: newId(state), email });
+    },
+    async verifyCode(email, code) {
+      const user = byEmail(email);
+      if (!user || code !== DEMO_CODE) {
+        const err = new Error('In the practice copy the code is always ' + DEMO_CODE + '.');
+        err.wrongGuess = true;
+        throw err;
+      }
+      return sessionFor(user);
+    },
+    async refresh(refreshToken) {
+      const id = state.tokens[String(refreshToken).replace(/^r-/, '')];
+      const user = state.users.find((u) => u.id === id);
+      if (!user) throw new Error('Your sign-in has run out. Sign in again.');
+      return sessionFor(user);
+    },
+    async getUser(token) {
+      const user = state.users.find((u) => u.id === state.tokens[token]);
+      return user ? { id: user.id, email: user.email } : null;
+    },
+    async signInPassword() {
+      const err = new Error('The practice copy has no passwords. Use a test account, or an email code (' + DEMO_CODE + ').');
+      err.wrongGuess = true;
+      throw err;
+    },
+    async setPassword() { throw new Error('The practice copy has no passwords.'); },
+    async deleteUser(id) { state.users = state.users.filter((u) => u.id !== id); },
+    async testSession(email) { return sessionFor(byEmail(email)); },
+  };
+}
+
+function newId(state) {
+  state.n = (state.n || 0) + 1;
+  return '00000000-0000-4000-8000-' + String(state.n).padStart(12, '0');
+}
+
+function build(state) {
+  const stores = {};
+  const handlers = {};
+  const auth = makeAuth(state);
+  const storeFor = (slug) => {
+    if (!stores[slug]) {
+      stores[slug] = createMemoryStore({});
+      if (state.leagueData[slug]) Object.assign(stores[slug].db, state.leagueData[slug]);
+      state.leagueData[slug] = stores[slug].db;
+    }
+    return stores[slug];
+  };
+  const leagueHandler = (slug) => handlers[slug] || (handlers[slug] = createHandler({ store: storeFor(slug), env: { ADMIN_PASSCODE: PASSCODE, SCORER_PASSCODE: PASSCODE + '-s' }, auth }));
+  const pstore = createMemoryPlatformStore({ storeFor, users: () => state.users });
+  if (state.platform) Object.assign(pstore.db, state.platform);
+  state.platform = pstore.db;
+  const handle = createPlatform({ store: pstore, leagueHandler, auth });
+  return { state, stores, pstore, handle, auth };
+}
+
+function save() {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(world.state)); } catch (err) { /* storage full: the practice copy just won't keep changes */ }
+}
+
+// ---------- The made-up world ----------
+
+const ACCOUNTS = [
+  { key: 'operator', label: 'Test Operator', email: 'operator@example.com', comp: 'club', operator: true },
+  { key: 'free', label: 'Free Owner', email: 'free.owner@example.com', trialOver: true },
+  { key: 'lite', label: 'Lite Owner', email: 'lite.owner@example.com', comp: 'lite' },
+  { key: 'pro', label: 'Pro Owner', email: 'pro.owner@example.com', comp: 'pro' },
+  { key: 'club', label: 'Club Owner', email: 'club.owner@example.com', comp: 'club' },
+  { key: 'admin', label: 'Pro Admin', email: 'pro.admin@example.com' },
+  { key: 'scorer', label: 'Pro Scorer', email: 'pro.scorer@example.com' },
+  { key: 'player', label: 'Pat Player', email: 'pat.player@example.com' },
+  { key: 'newbie', label: 'New Person', email: 'new.person@example.com' },
+];
+
+const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kai', 'Lane', 'Morgan', 'Noel', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sage', 'Tatum'];
+const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
+
+async function seed() {
+  const state = { version: 1, users: [], tokens: {}, leagueData: {}, platform: null, n: 0 };
+  world = build(state);
+  const { pstore, auth, handle } = world;
+  const id = {};
+  const tok = {};
+  for (const a of ACCOUNTS) {
+    const userId = newId(state);
+    state.users.push({ id: userId, email: a.email });
+    id[a.key] = userId;
+    const patch = { isTest: true, label: a.label };
+    if (a.comp) Object.assign(patch, { compPlan: a.comp, compReason: 'Practice copy' });
+    if (a.operator) patch.isOperator = true;
+    if (a.trialOver) Object.assign(patch, { trialStartedAt: new Date(Date.now() - 30 * DAY).toISOString(), trialEndsAt: new Date(Date.now() - 16 * DAY).toISOString() });
+    await pstore.saveAccount(userId, patch);
+    tok[a.key] = (await auth.testSession(a.email)).accessToken;
+  }
+  const post = (body) => handle({ method: 'POST', body });
+  const must = async (body) => {
+    const res = await post(body);
+    if (res && res.error) throw new Error('Practice copy setup: ' + res.error + ' (' + body.action + ')');
+    return res;
+  };
+
+  // The founding league: public, Club for life, owned by the operator, with
+  // the 95 made-up games the tests use.
+  const fw = pstore.seedLeague({ slug: 'freightwise', name: 'Practice FreightWise', isPublic: true, compPlan: 'club', ratingSystem: 'both', ownerUserId: id.operator, inviteCode: 'FWTEST' });
+  await pstore.addMembership(fw.id, id.operator, 'owner');
+  let games = [];
+  try {
+    const res = await fetch(new URL('tests/fixtures/games-all.json', document.baseURI).href);
+    games = await res.json();
+  } catch (err) { games = []; }
+  const fwNames = [];
+  games.forEach((g) => ['SideA_Player1', 'SideA_Player2', 'SideB_Player1', 'SideB_Player2'].forEach((k) => { if (g[k] && fwNames.indexOf(g[k]) === -1) fwNames.push(g[k]); }));
+  for (const name of fwNames) await must({ action: 'addPlayer', passcode: PASSCODE, name });
+  for (const g of games) {
+    await must({ action: 'logGame', passcode: PASSCODE, date: g.Date, format: g.Format, sideAPlayers: [g.SideA_Player1, g.SideA_Player2].filter(Boolean), sideBPlayers: [g.SideB_Player1, g.SideB_Player2].filter(Boolean), scoreA: g.ScoreA, scoreB: g.ScoreB });
+  }
+
+  // One league per plan, each run by its owner (a signed-in session).
+  const leagues = [
+    { owner: 'free', name: 'Free Practice League', last: 'Free', players: 11 },
+    { owner: 'lite', name: 'Lite Practice League', last: 'Lite', players: 8, isPublic: true },
+    { owner: 'pro', name: 'Pro Practice League', last: 'Pro', players: 9 },
+    { owner: 'club', name: 'Club Practice League', last: 'Club', players: 8 },
+  ];
+  const slugs = {};
+  for (const l of leagues) {
+    const made = await must({ action: 'createLeague', session: tok[l.owner], name: l.name, isPublic: Boolean(l.isPublic), playerName: l.last === 'Free' ? 'Fran Free' : 'Owner ' + l.last });
+    const slug = made.league.slug;
+    slugs[l.owner] = slug;
+    const roster = names(l.last, l.players - 1);
+    for (const name of roster) await must({ action: 'addPlayer', league: slug, session: tok[l.owner], name });
+    // A handful of games so leaderboards aren't empty.
+    for (let i = 0; i < 6; i++) {
+      const p = [roster[i % roster.length], roster[(i + 1) % roster.length], roster[(i + 2) % roster.length], roster[(i + 3) % roster.length]];
+      await must({ action: 'logGame', league: slug, session: tok[l.owner], date: new Date(Date.now() - (6 - i) * DAY).toISOString(), format: 'Doubles', sideAPlayers: [p[0], p[1]], sideBPlayers: [p[2], p[3]], scoreA: 11, scoreB: 4 + i });
+    }
+  }
+  // The owners' own plans come from comp plans, not the trial that starting
+  // a league gave them (Free Owner's trial is over).
+  for (const k of ['lite', 'pro', 'club']) await pstore.saveAccount(id[k], { trialEndsAt: new Date(Date.now() - DAY).toISOString() });
+  await pstore.saveAccount(id.free, { trialEndsAt: new Date(Date.now() - 16 * DAY).toISOString() });
+
+  // Pro league: an admin, a scorer and a player, each linked to a player.
+  const pro = await pstore.leagueBySlug(slugs.pro);
+  for (const [key, role, player] of [['admin', 'admin', 'Ari Admin'], ['scorer', 'scorer', 'Sky Scorer'], ['player', 'player', 'Pat Player']]) {
+    await pstore.addMembership(pro.id, id[key], role);
+    await pstore.addLinkedPlayer(pro.id, player, id[key]);
+  }
+  // Pro Owner has used 1 of their 2 brackets this month.
+  await pstore.logBracket(id.pro, pro.id, monthKey(Date.now(), 'America/Chicago'));
+
+  pstore.setFlag('test_logins', true);
+  state.tokens = {}; // the setup sessions aren't anyone's
+  save();
+}
+
+async function ready() {
+  if (world) return world;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
+  if (saved && saved.version === 1) {
+    world = build(saved);
+    return world;
+  }
+  await seed();
+  return world;
+}
+
+let queue = Promise.resolve();
+
+// request({ method: 'GET', params, session }) or request({ method: 'POST', body })
+export function request(req) {
+  const run = queue.then(async () => {
+    const w = await ready();
+    const res = req.method === 'GET'
+      ? await w.handle({ method: 'GET', params: req.params || {}, session: req.session || '' })
+      : await w.handle({ method: 'POST', body: req.body, client: '' });
+    if (req.method !== 'GET') save();
+    return res;
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+export const plans = PLAN_LIMITS;
