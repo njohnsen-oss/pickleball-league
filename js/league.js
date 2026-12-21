@@ -3,7 +3,7 @@
 // per data source and league, so pages draw at once), then:
 //   - body classes: plan-free|lite|pro|club, lacks-<feature> for each
 //     feature the league's plan doesn't have (live, brackets, wrapped,
-//     rating-choice), rating-elo|pickle|both, other-league (not FreightWise),
+//     rating-choice), rating-elo|pickle (one-system leagues), other-league (not FreightWise),
 //     league-locked (a private league you aren't in)
 //   - the "Leagues" link under the banner
 //   - a 'leagueinfochange' event (js/admin.js re-checks member roles)
@@ -48,8 +48,9 @@ function applyLeagueInfo(info) {
   body.classList.toggle('lacks-brackets', f.brackets === false);
   body.classList.toggle('lacks-wrapped', f.wrapped === false);
   body.classList.toggle('lacks-rating-choice', f.ratingChoice === false);
+  // Only a one-system league hides the other rating; "both" needs no class.
   const rating = (info && info.ratingSystem) || (isDefaultLeague() ? 'both' : 'elo');
-  ['elo', 'pickle', 'both'].forEach((r) => body.classList.toggle('rating-' + r, rating === r));
+  ['elo', 'pickle'].forEach((r) => body.classList.toggle('rating-' + r, rating === r));
   body.classList.toggle('other-league', !isDefaultLeague());
   body.classList.toggle('league-locked', Boolean(info && info.locked));
   // A spot marked data-plan-gate="<feature>" shows the upgrade card when the
