@@ -80,6 +80,12 @@ function loadLeagueInfo(force) {
   })().catch((err) => {
     // An older backend doesn't know leagueInfo: leave everything as it was.
     if (/Unknown action/.test(err.message)) return null;
+    // The league picked on this phone is gone: back to FreightWise.
+    if (/league doesn’t exist/.test(err.message) && !isDefaultLeague()) {
+      setCurrentLeague('');
+      window.location.reload();
+      return null;
+    }
     return cachedLeagueInfo();
   });
   return leagueInfoLoad;
@@ -114,6 +120,7 @@ function upgradeCardForError(err) {
 function renderLeagueSwitch() {
   const banner = document.getElementById('league-banner');
   if (!banner || document.getElementById('league-switch')) return;
+  if (/(^|\/)live-view\.html$/.test(window.location.pathname)) return; // the TV board stays as it is
   const link = document.createElement('a');
   link.id = 'league-switch';
   link.className = 'league-switch' + (IS_DEMO ? '' : ' signin-only');

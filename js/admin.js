@@ -147,7 +147,8 @@ function applyAdminMode() {
     // type, so a locked button is hidden.
     const byMember = role !== '' && !passcodeRole();
     toggle.dataset.member = byMember ? '1' : '';
-    toggle.hidden = !role && ((typeof isDefaultLeague === 'function' && !isDefaultLeague()) || (typeof IS_DEMO !== 'undefined' && IS_DEMO));
+    const noPasscodes = (typeof isDefaultLeague === 'function' && !isDefaultLeague()) || (typeof IS_DEMO !== 'undefined' && IS_DEMO);
+    toggle.style.display = !role && noPasscodes ? 'none' : '';
     const label = role === 'scorer' ? 'Scorer' : 'Admin';
     toggle.classList.toggle('unlocked', role !== '');
     toggle.title = role ? `Lock (${label})` : 'Unlock';

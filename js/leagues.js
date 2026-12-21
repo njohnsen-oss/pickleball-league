@@ -356,6 +356,14 @@ async function start() {
       const a = await apiPost('myAccount', { league: '' });
       renderAccount(a, signedInMe());
     } catch (err) {
+      // A sign-in this backend no longer knows (say, after the practice
+      // copy was reset): forget it and start from the signed-out page.
+      if (isSignInError(err)) {
+        clearSignIn();
+        setCurrentLeague('');
+        window.location.reload();
+        return;
+      }
       showError(err);
     }
     if (params.get('join')) findLeague();
