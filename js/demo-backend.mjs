@@ -14,7 +14,7 @@ import { createPlatform } from '../supabase/functions/league/platform.js';
 import { createMemoryPlatformStore } from '../supabase/functions/league/platform-memory.js';
 import { PLAN_LIMITS, monthKey } from '../supabase/functions/league/plans.js';
 
-const STATE_KEY = 'pickleballDemo:v1';
+const STATE_KEY = 'pickleballDemo:v2';
 const DEMO_CODE = '000000'; // the "emailed" code in the practice copy
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -77,6 +77,9 @@ function build(state) {
     if (!stores[slug]) {
       stores[slug] = createMemoryStore({});
       if (state.leagueData[slug]) Object.assign(stores[slug].db, state.leagueData[slug]);
+      // Account names are kept once for the whole practice copy (in the real
+      // backend they're one table for every league).
+      Object.assign(stores[slug].db.profiles, state.profiles || {});
       state.leagueData[slug] = stores[slug].db;
     }
     return stores[slug];
@@ -111,7 +114,7 @@ const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Ha
 const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
 
 async function seed() {
-  const state = { version: 1, users: [], tokens: {}, leagueData: {}, platform: null, n: 0 };
+  const state = { version: 2, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
   world = build(state);
   const { pstore, auth, handle } = world;
   const id = {};
@@ -125,6 +128,7 @@ async function seed() {
     if (a.operator) patch.isOperator = true;
     if (a.trialOver) Object.assign(patch, { trialStartedAt: new Date(Date.now() - 30 * DAY).toISOString(), trialEndsAt: new Date(Date.now() - 16 * DAY).toISOString() });
     await pstore.saveAccount(userId, patch);
+    state.profiles[userId] = { displayName: a.label };
     tok[a.key] = (await auth.testSession(a.email)).accessToken;
   }
   const post = (body) => handle({ method: 'POST', body });
@@ -145,6 +149,7 @@ async function seed() {
   } catch (err) { games = []; }
   const fwNames = [];
   games.forEach((g) => ['SideA_Player1', 'SideA_Player2', 'SideB_Player1', 'SideB_Player2'].forEach((k) => { if (g[k] && fwNames.indexOf(g[k]) === -1) fwNames.push(g[k]); }));
+  await must({ action: 'setLeagueName', passcode: PASSCODE, name: 'Practice FreightWise' });
   for (const name of fwNames) await must({ action: 'addPlayer', passcode: PASSCODE, name });
   for (const g of games) {
     await must({ action: 'logGame', passcode: PASSCODE, date: g.Date, format: g.Format, sideAPlayers: [g.SideA_Player1, g.SideA_Player2].filter(Boolean), sideBPlayers: [g.SideB_Player1, g.SideB_Player2].filter(Boolean), scoreA: g.ScoreA, scoreB: g.ScoreB });
@@ -185,6 +190,7 @@ async function seed() {
   await pstore.logBracket(id.pro, pro.id, monthKey(Date.now(), 'America/Chicago'));
 
   pstore.setFlag('test_logins', true);
+  Object.values(world.stores).forEach((s) => Object.assign(s.db.profiles, state.profiles));
   state.tokens = {}; // the setup sessions aren't anyone's
   save();
 }
@@ -193,7 +199,7 @@ async function ready() {
   if (world) return world;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
-  if (saved && saved.version === 1) {
+  if (saved && saved.version === 2) {
     world = build(saved);
     return world;
   }
