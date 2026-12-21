@@ -9,7 +9,12 @@ const BASE = 'http://localhost:8765/';
 
 async function signInAs(p, label) {
   await p.goto(BASE + 'leagues.html?api=demo');
-  await p.waitForSelector('#test-account-list .test-account, #switch-test-btn:visible', { timeout: 20000 });
+  // Signed out the list shows at once; signed in, the Switch button does.
+  // (A selector list would wait on the first match only, a hidden row.)
+  await p.waitForFunction(() => {
+    const shown = (el) => Boolean(el && el.offsetParent);
+    return shown(document.querySelector('#test-account-list .test-account')) || shown(document.getElementById('switch-test-btn'));
+  }, null, { timeout: 20000 });
   if (await p.isVisible('#switch-test-btn')) await p.click('#switch-test-btn');
   await p.waitForSelector('#test-account-list .test-account', { timeout: 20000 });
   const row = p.locator('#test-account-list .test-account', { hasText: label }).first();
