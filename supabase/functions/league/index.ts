@@ -13,27 +13,46 @@ import { createHandler } from './handler.js';
 import { createPgStore } from './store-pg.js';
 import { createSupabaseAuth } from './auth-supabase.js';
 import { createPushSender } from './push.js';
+import { createPlatform } from './platform.js';
+import { createPgPlatformStore } from './platform-pg.js';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 10 });
-const store = createPgStore(sql, Deno.env.get('LEAGUE_SLUG') || 'freightwise');
+// Phase 19: many leagues. A request with no league goes to this one.
+const DEFAULT_SLUG = Deno.env.get('LEAGUE_SLUG') || 'freightwise';
 const auth = createSupabaseAuth({
   url: Deno.env.get('SUPABASE_URL'),
   anonKey: Deno.env.get('SUPABASE_ANON_KEY'),
   serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
 });
-// Phase 18d: push notices go out after the answer, in the background.
-const sendPush = createPushSender({ store, env: (k: string) => Deno.env.get(k) });
-const notify = (message: unknown) => {
-  const job = sendPush(message).catch((err: unknown) => console.error(err instanceof Error ? err.message : 'push error'));
-  // @ts-ignore EdgeRuntime is the Supabase Edge runtime's global
-  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job);
-};
-const handle = createHandler({ store, env: (k: string) => Deno.env.get(k), auth, notify });
+// One handler per league, made on first use (each one's store and push
+// notices are that league's). Phase 18d: push notices go out after the
+// answer, in the background.
+const handlers = new Map();
+function leagueHandler(slug: string) {
+  if (!handlers.has(slug)) {
+    const store = createPgStore(sql, slug);
+    const sendPush = createPushSender({ store, env: (k: string) => Deno.env.get(k) });
+    const notify = (message: unknown) => {
+      const job = sendPush(message).catch((err: unknown) => console.error(err instanceof Error ? err.message : 'push error'));
+      // @ts-ignore EdgeRuntime is the Supabase Edge runtime's global
+      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job);
+    };
+    handlers.set(slug, createHandler({ store, env: (k: string) => Deno.env.get(k), auth, notify }));
+  }
+  return handlers.get(slug);
+}
+const handle = createPlatform({
+  store: createPgPlatformStore(sql),
+  leagueHandler,
+  auth,
+  defaultSlug: DEFAULT_SLUG,
+  env: (k: string) => Deno.env.get(k),
+});
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info',
+  'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info, x-league-session',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -43,7 +62,10 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method === 'GET') {
       const params = Object.fromEntries(new URL(req.url).searchParams.entries());
-      result = await handle({ method: 'GET', params });
+      // Phase 19: private leagues' reads carry the reader's sign-in in a
+      // header (never in the address, which ends up in logs).
+      const session = req.headers.get('x-league-session') || '';
+      result = await handle({ method: 'GET', params, session });
     } else if (req.method === 'POST') {
       // The caller's network address, for the passcode try limit. Supabase
       // puts the real one first in x-forwarded-for.

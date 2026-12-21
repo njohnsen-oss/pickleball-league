@@ -18,6 +18,11 @@
 import * as C from './core.js';
 import * as P from './push.js';
 
+// Phase 19: a signed-in member's role in a league (owner/admin -> 'admin',
+// scorer -> 'scorer'), set on the request body by platform.js after it has
+// checked the member and the league's plan. Works like the passcodes.
+export const ACTOR = Symbol.for('pickleballers.actorRole');
+
 const LIVE_WAIT_MAX_MS = 5000;
 const LIVE_WAIT_STEP_MS = 100;
 const LIVE_EXPIRY_MS = 6 * 60 * 60 * 1000; // the old cache's 6 hours
@@ -57,7 +62,16 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return diff === 0;
   }
 
-  function passcodeRole(passcode) {
+  // `who` is the request body (or, from older callers, the passcode itself).
+  // A body the platform layer (platform.js) has marked with a member's role
+  // acts with that role; only server code can set it (a Symbol never comes
+  // from JSON).
+  function passcodeRole(who) {
+    if (who && typeof who === 'object') {
+      if (who[ACTOR]) return who[ACTOR];
+      who = who.passcode;
+    }
+    const passcode = who;
     const admin = getEnv('ADMIN_PASSCODE');
     if (!admin) C.fail('Admin passcode not configured on the server (Edge Function secret ADMIN_PASSCODE)');
     if (passcode && sameSecret(passcode, admin)) return 'admin';
@@ -66,11 +80,11 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     C.fail('Incorrect passcode');
   }
 
-  function checkPasscode(passcode) {
-    if (passcodeRole(passcode) !== 'admin') C.fail('Only the league admin can do that.');
+  function checkPasscode(who) {
+    if (passcodeRole(who) !== 'admin') C.fail('Only the league admin can do that.');
   }
 
-  const checkScorer = (passcode) => passcodeRole(passcode);
+  const checkScorer = (who) => passcodeRole(who);
 
   // ---- Passcode try limit ----
 
@@ -228,7 +242,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   }
 
   async function editGame(tx, body) {
-    checkPasscode(body.passcode);
+    checkPasscode(body);
     const sideAPlayers = body.sideAPlayers;
     const sideBPlayers = body.sideBPlayers;
     const scores = C.validateGameInput(body.format, sideAPlayers, sideBPlayers, body.scoreA, body.scoreB);
@@ -253,7 +267,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   }
 
   async function deleteGame(tx, body) {
-    checkPasscode(body.passcode);
+    checkPasscode(body);
     return deleteGameById(tx, body.gameId);
   }
 
@@ -651,14 +665,14 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'checkIn': return checkIn(await sessionUser(body.session), body.here);
       case 'undoMyGame': { const user = await sessionUser(body.session); return store.write((tx) => undoMyGame(tx, user, body.gameId)); }
       case 'deleteMyAccount': return deleteMyAccount(await sessionUser(body.session));
-      case 'createInvite': checkPasscode(body.passcode); return store.write((tx) => createInvite(tx, String(body.playerId || '')));
-      case 'unlinkPlayer': checkPasscode(body.passcode); return store.write(async (tx) => {
+      case 'createInvite': checkPasscode(body); return store.write((tx) => createInvite(tx, String(body.playerId || '')));
+      case 'unlinkPlayer': checkPasscode(body); return store.write(async (tx) => {
         const id = String(body.playerId || '');
         if (!(await tx.players()).some((p) => p.PlayerId === id)) C.fail('Player not found: ' + id);
         await tx.unlinkPlayer(id);
         return { ok: true, PlayerId: id };
       });
-      case 'getAccounts': checkPasscode(body.passcode); return store.read(getAccounts);
+      case 'getAccounts': checkPasscode(body); return store.read(getAccounts);
       default: return undefined;
     }
   }
@@ -902,55 +916,55 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     // Live actions skip the league write lock, so a watch tap never queues
     // behind a slow save (Code.gs: live lock vs script lock).
     if (action === 'pushLive') {
-      checkScorer(body.passcode);
+      checkScorer(body);
       return pushLive(body.live, body.baseVersion, body.fresh, court);
     }
     const watchSave = action === 'liveTap' && body.tap === 'Save';
     if (!watchSave && (action === 'liveTap' || action === 'liveRematch')) {
-      checkScorer(body.passcode);
+      checkScorer(body);
       const rematch = action === 'liveRematch' || body.tap === 'Rematch';
       return rematch ? liveRematch(court) : liveTap(body.tap, body.tapId, court);
     }
     if (action === 'liveSave' || watchSave) {
-      checkScorer(body.passcode);
+      checkScorer(body);
       return liveSave(court);
     }
     switch (action) {
       case 'verifyAdmin': {
-        const role = passcodeRole(body.passcode);
+        const role = passcodeRole(body);
         if (role !== 'admin' || !client || !store.wrongPasscodeTries) return { ok: true, role };
         // Only the admin sees how many wrong tries came in over the last day.
         return { ok: true, role, wrongTriesToday: await store.wrongPasscodeTries(now().getTime() - TRY_DAY_MS) };
       }
-      case 'setDuprAnchor': checkPasscode(body.passcode); return store.write((tx) => setDuprAnchor(tx, body.player, body.rating));
-      case 'createBracket': checkPasscode(body.passcode); return store.write((tx) => createBracket(tx, body.bracket));
+      case 'setDuprAnchor': checkPasscode(body); return store.write((tx) => setDuprAnchor(tx, body.player, body.rating));
+      case 'createBracket': checkPasscode(body); return store.write((tx) => createBracket(tx, body.bracket));
       case 'updateBracket': {
-        const role = checkScorer(body.passcode);
+        const role = checkScorer(body);
         return store.write((tx) => updateBracket(tx, body.id, body.version, body.bracket, role));
       }
-      case 'removeBracket': checkPasscode(body.passcode); return store.write((tx) => removeBracket(tx, body.id));
-      case 'addTeam': checkPasscode(body.passcode); return store.write((tx) => addTeam(tx, body));
-      case 'updateTeam': checkPasscode(body.passcode); return store.write((tx) => updateTeam(tx, body));
-      case 'removeTeam': checkPasscode(body.passcode); return store.write((tx) => removeTeam(tx, body));
-      case 'addPlayer': checkPasscode(body.passcode); return store.write((tx) => addPlayer(tx, body.name));
-      case 'archivePlayer': checkPasscode(body.passcode); return store.write((tx) => setPlayerArchived(tx, body.playerId, true));
-      case 'unarchivePlayer': checkPasscode(body.passcode); return store.write((tx) => setPlayerArchived(tx, body.playerId, false));
+      case 'removeBracket': checkPasscode(body); return store.write((tx) => removeBracket(tx, body.id));
+      case 'addTeam': checkPasscode(body); return store.write((tx) => addTeam(tx, body));
+      case 'updateTeam': checkPasscode(body); return store.write((tx) => updateTeam(tx, body));
+      case 'removeTeam': checkPasscode(body); return store.write((tx) => removeTeam(tx, body));
+      case 'addPlayer': checkPasscode(body); return store.write((tx) => addPlayer(tx, body.name));
+      case 'archivePlayer': checkPasscode(body); return store.write((tx) => setPlayerArchived(tx, body.playerId, true));
+      case 'unarchivePlayer': checkPasscode(body); return store.write((tx) => setPlayerArchived(tx, body.playerId, false));
       case 'logGame':
-        if (!body.passcode && body.session) {
+        if (!body.passcode && !body[ACTOR] && body.session) {
           const user = await sessionUser(body.session);
           return store.write((tx) => logGameAsPlayer(tx, user, body));
         }
-        checkScorer(body.passcode);
+        checkScorer(body);
         return store.write((tx) => logGameOnce(tx, C.cleanRequestId(body.requestId), () => logGame(tx, body.date, body.format, body.sideAPlayers, body.sideBPlayers, body.scoreA, body.scoreB, body.rallies)));
       case 'editGame': return store.write((tx) => editGame(tx, body));
       case 'deleteGame': return store.write((tx) => deleteGame(tx, body));
-      case 'setLeagueName': checkPasscode(body.passcode); return store.write((tx) => setLeagueName(tx, body.name));
+      case 'setLeagueName': checkPasscode(body); return store.write((tx) => setLeagueName(tx, body.name));
       case 'setupSheet':
-        if (getEnv('ADMIN_PASSCODE')) checkPasscode(body.passcode);
+        if (getEnv('ADMIN_PASSCODE')) checkPasscode(body);
         C.fail('Nothing to fix — all tabs already look correct.');
         break;
       case 'recomputeRatings':
-        checkPasscode(body.passcode);
+        checkPasscode(body);
         return store.write(async (tx) => {
           const [players, games] = await Promise.all([tx.players(), tx.games()]);
           const saved = await recomputeAndSave(tx, players, games);
