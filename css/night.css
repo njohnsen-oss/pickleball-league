@@ -117,7 +117,7 @@ nav.tab-bar a.active { color: var(--coral); font-weight: 700; }
 nav.tab-bar a.active svg { stroke: var(--coral); }
 
 /* ---- Controls ---- */
-select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"] {
+select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"], input[type="password"] {
   background: var(--panel);
   border-color: var(--line);
   color: var(--text);
