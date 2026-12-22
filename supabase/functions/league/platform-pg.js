@@ -1,0 +1,184 @@
+// Accounts, leagues and memberships in Postgres (Phase 19), for the Edge
+// Function. Same interface as platform-memory.js. The database repeats the
+// most important limits with triggers (migration phase19_plans), so a bug
+// here can't push a league past its plan.
+
+const iso = (d) => (d instanceof Date ? d.toISOString() : d ? String(d) : null);
+
+function leagueOut(r) {
+  if (!r) return null;
+  return {
+    id: r.id, slug: r.slug, name: r.name, ownerUserId: r.owner_user_id || null, compPlan: r.comp_plan || null,
+    ratingSystem: r.rating_system || 'elo', isPublic: r.is_public === true, inviteCode: r.invite_code || null,
+    timeZone: r.time_zone || 'America/Chicago', status: r.status || 'active',
+  };
+}
+
+function accountOut(r) {
+  if (!r) return null;
+  return {
+    userId: r.user_id, compPlan: r.comp_plan || null, compUntil: iso(r.comp_until), compReason: r.comp_reason || null,
+    trialStartedAt: iso(r.trial_started_at), trialEndsAt: iso(r.trial_ends_at),
+    isOperator: r.is_operator === true, isTest: r.is_test === true, label: r.label || '',
+  };
+}
+
+export function createPgPlatformStore(sql) {
+  async function nextPlayer(q, leagueId) {
+    const rows = await q`
+      select coalesce(max(substring(legacy_id from 2)::int), 0) + 1 as n, coalesce(max(position), 0) + 1 as pos
+      from league.players where league_id = ${leagueId}`;
+    return { legacyId: 'p' + rows[0].n, position: rows[0].pos };
+  }
+
+  return {
+    async leagueBySlug(slug) {
+      const rows = await sql`select * from league.leagues where slug = ${slug}`;
+      return leagueOut(rows[0]);
+    },
+    async leagueByInvite(code) {
+      const rows = await sql`select * from league.leagues where invite_code = ${code}`;
+      return leagueOut(rows[0]);
+    },
+    async allLeagues() {
+      const rows = await sql`select * from league.leagues order by created_at`;
+      return rows.map(leagueOut);
+    },
+
+    // One transaction: the league, then its owner (the owner trigger checks
+    // the owner's "leagues you can run" limit).
+    async createLeague(row) {
+      return sql.begin(async (t) => {
+        const rows = await t`
+          insert into league.leagues (slug, name, owner_user_id, is_public, invite_code, time_zone)
+          values (${row.slug}, ${row.name}, ${row.ownerUserId}, ${row.isPublic}, ${row.inviteCode}, ${row.timeZone})
+          returning *`;
+        await t`insert into league.memberships (league_id, user_id, role) values (${rows[0].id}, ${row.ownerUserId}, 'owner')`;
+        return leagueOut(rows[0]);
+      });
+    },
+
+    async updateLeague(id, patch) {
+      if ('isPublic' in patch) await sql`update league.leagues set is_public = ${patch.isPublic} where id = ${id}`;
+      if ('ratingSystem' in patch) await sql`update league.leagues set rating_system = ${patch.ratingSystem} where id = ${id}`;
+      if ('inviteCode' in patch) await sql`update league.leagues set invite_code = ${patch.inviteCode} where id = ${id}`;
+      if ('compPlan' in patch) await sql`update league.leagues set comp_plan = ${patch.compPlan}, comp_reason = ${patch.compPlan ? 'Set by the operator' : null} where id = ${id}`;
+      if ('name' in patch) await sql`update league.leagues set name = ${patch.name} where id = ${id}`;
+      if ('status' in patch) await sql`update league.leagues set status = ${patch.status} where id = ${id}`;
+    },
+
+    async account(userId) {
+      const rows = await sql`select * from league.accounts where user_id = ${userId}`;
+      return accountOut(rows[0]);
+    },
+    async saveAccount(userId, patch) {
+      await sql`insert into league.accounts (user_id) values (${userId}) on conflict (user_id) do nothing`;
+      const map = { compPlan: 'comp_plan', compUntil: 'comp_until', compReason: 'comp_reason', trialStartedAt: 'trial_started_at', trialEndsAt: 'trial_ends_at', label: 'label' };
+      for (const k of Object.keys(map)) {
+        if (k in patch) await sql`update league.accounts set ${sql(map[k])} = ${patch[k]}, updated_at = now() where user_id = ${userId}`;
+      }
+      return this.account(userId);
+    },
+    async allAccounts() {
+      const rows = await sql`
+        select u.id as uid, u.email, a.* from auth.users u
+        left join league.accounts a on a.user_id = u.id
+        order by a.is_test desc nulls last, u.created_at`;
+      return rows.map((r) => ({ ...(accountOut({ ...r, user_id: r.uid })), email: r.email || '' }));
+    },
+    async userExists(userId) {
+      if (!/^[0-9a-f-]{36}$/i.test(String(userId))) return false;
+      const rows = await sql`select 1 from auth.users where id = ${userId}`;
+      return rows.length > 0;
+    },
+    async emailOf(userId) {
+      const rows = await sql`select email from auth.users where id = ${userId}`;
+      return rows.length ? rows[0].email || '' : '';
+    },
+
+    async membership(leagueId, userId) {
+      const rows = await sql`select role, joined_at from league.memberships where league_id = ${leagueId} and user_id = ${userId}`;
+      return rows.length ? { role: rows[0].role, joinedAt: iso(rows[0].joined_at) } : null;
+    },
+    async leaguesOfUser(userId) {
+      const rows = await sql`
+        select l.*, m.role
+        from league.memberships m join league.leagues l on l.id = m.league_id
+        where m.user_id = ${userId} order by m.joined_at`;
+      return rows.map((r) => ({ ...leagueOut(r), role: r.role }));
+    },
+    async addMembership(leagueId, userId, role) {
+      await sql`insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, ${role})`;
+    },
+    async setRole(leagueId, userId, role) {
+      await sql`update league.memberships set role = ${role} where league_id = ${leagueId} and user_id = ${userId}`;
+    },
+    async removeMembership(leagueId, userId) {
+      await sql`delete from league.memberships where league_id = ${leagueId} and user_id = ${userId} and role <> 'owner'`;
+    },
+    async transferOwnership(leagueId, userId) {
+      await sql.begin(async (t) => {
+        await t`update league.memberships set role = 'admin' where league_id = ${leagueId} and role = 'owner'`;
+        await t`
+          insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, 'owner')
+          on conflict (league_id, user_id) do update set role = 'owner'`;
+        await t`update league.leagues set owner_user_id = ${userId} where id = ${leagueId}`;
+      });
+    },
+    async members(leagueId) {
+      const rows = await sql`
+        select m.user_id, m.role, m.joined_at, u.email, a.label, p.name as player_name
+        from league.memberships m
+        join auth.users u on u.id = m.user_id
+        left join league.accounts a on a.user_id = m.user_id
+        left join league.players p on p.league_id = m.league_id and p.user_id = m.user_id
+        where m.league_id = ${leagueId}
+        order by case m.role when 'owner' then 0 when 'admin' then 1 when 'scorer' then 2 else 3 end, m.joined_at`;
+      return rows.map((r) => ({ userId: r.user_id, role: r.role, joinedAt: iso(r.joined_at), email: r.email || '', label: r.label || '', playerName: r.player_name || '' }));
+    },
+
+    async activePlayerCount(leagueId) {
+      const rows = await sql`select count(*)::int as n from league.players where league_id = ${leagueId} and not archived`;
+      return rows[0].n;
+    },
+    async addLinkedPlayer(leagueId, name, userId) {
+      return sql.begin(async (t) => {
+        await t`select pg_advisory_xact_lock(hashtextextended(${'league:' + leagueId}, 0))`;
+        const dup = await t`select 1 from league.players where league_id = ${leagueId} and lower(name) = lower(${name})`;
+        if (dup.length) throw new Error('A player named ' + name + ' already exists in this league. Pick that player instead, or use another name.');
+        const next = await nextPlayer(t, leagueId);
+        await t`
+          insert into league.players (league_id, legacy_id, position, name, user_id)
+          values (${leagueId}, ${next.legacyId}, ${next.position}, ${name}, ${userId})`;
+        return { PlayerId: next.legacyId, Name: name };
+      });
+    },
+    async claimPlayer(leagueId, playerId, userId) {
+      const rows = await sql`
+        update league.players set user_id = ${userId}
+        where league_id = ${leagueId} and legacy_id = ${playerId} and user_id is null and not archived
+        returning name`;
+      if (!rows.length) throw new Error('That player can’t be picked. They may already be linked to another account.');
+    },
+    async unclaimedPlayers(leagueId) {
+      const rows = await sql`select legacy_id, name from league.players where league_id = ${leagueId} and user_id is null and not archived order by position`;
+      return rows.map((r) => ({ PlayerId: r.legacy_id, Name: r.name }));
+    },
+    async unlinkPlayerOfUser(leagueId, userId) {
+      await sql`update league.players set user_id = null where league_id = ${leagueId} and user_id = ${userId}`;
+    },
+
+    async bracketCount(ownerUserId, month) {
+      const rows = await sql`select count(*)::int as n from league.bracket_log where owner_user_id = ${ownerUserId} and month = ${month}`;
+      return rows[0].n;
+    },
+    async logBracket(ownerUserId, leagueId, month) {
+      await sql`insert into league.bracket_log (owner_user_id, league_id, month) values (${ownerUserId}, ${leagueId}, ${month})`;
+    },
+
+    async flag(key) {
+      const rows = await sql`select value from league.app_flags where key = ${key}`;
+      return rows.length ? rows[0].value === true : false;
+    },
+  };
+}

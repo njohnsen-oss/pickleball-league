@@ -475,3 +475,42 @@ button[data-offline-disabled] { opacity: 0.45; }
   body { padding-left: calc(220px + env(safe-area-inset-left)); }
   nav.tab-bar { width: calc(220px + env(safe-area-inset-left)); padding-left: calc(14px + env(safe-area-inset-left)); }
 }
+
+/* ---------- Phase 19: leagues, plans and roles ---------- */
+.league-switch { display: block; width: max-content; margin: 6px auto 0; padding: 4px 14px; border: 1px solid var(--pb-border, var(--line)); border-radius: 999px; color: var(--pb-text, var(--text)); font-size: 0.8rem; font-weight: 600; text-decoration: none; }
+.league-switch::after { content: ' ▾'; }
+.demo-note { border-color: color-mix(in srgb, #4fc3f7 55%, transparent); background: color-mix(in srgb, #4fc3f7 10%, transparent); }
+.plan-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--pb-border, var(--line)); font-size: 0.72rem; font-weight: 700; text-transform: capitalize; vertical-align: middle; }
+.plan-badge.plan-lite { border-color: #4fc3f7; color: #8fdcff; }
+.plan-badge.plan-pro { border-color: var(--neon, #D9E03C); color: var(--neon, #D9E03C); }
+.plan-badge.plan-club { border-color: #f6b44b; color: #f6c97a; }
+.plan-line { margin: 6px 0; }
+.usage-list, .feature-list { margin: 8px 0; padding-left: 0; list-style: none; }
+.usage-list li, .feature-list li { padding: 3px 0; }
+.feature-list li.off { opacity: 0.7; }
+.league-list, .member-list, .test-account-list, .op-list { display: grid; gap: 8px; }
+.league-row, .member-row, .test-account, .op-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--pb-border, var(--line)); border-radius: 12px; }
+.league-row.current { border-color: var(--neon, #D9E03C); }
+.league-row > div, .member-row > div:first-child, .test-account > div, .op-row > div:first-child { min-width: 0; flex: 1 1 180px; }
+.member-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.member-actions select, .member-row select { min-height: 40px; }
+.op-league { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--pb-border, var(--line)); border-radius: 14px; }
+.leagues-page h3 { margin: 18px 0 6px; font-size: 1rem; }
+.leagues-page select { display: block; width: 100%; min-height: 46px; margin-top: 6px; box-sizing: border-box; }
+.leagues-page .member-actions select, .leagues-page .member-row select { width: auto; display: inline-block; margin-top: 0; }
+.check-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.invite-code { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.25em; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.plan-table-wrap { overflow-x: auto; }
+.plan-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.plan-table th, .plan-table td { padding: 6px 8px; border-bottom: 1px solid var(--pb-border, var(--line)); text-align: left; vertical-align: top; }
+.plan-table thead th { font-size: 0.8rem; }
+.upgrade-card { margin: 12px 0; padding: 16px; border: 1px solid var(--neon, #D9E03C); border-radius: 16px; background: color-mix(in srgb, var(--neon, #D9E03C) 7%, transparent); }
+.upgrade-card h2 { margin: 4px 0 8px; }
+.upgrade-card .btn { margin-top: 8px; }
+.status .upgrade-card { margin-top: 10px; color: var(--pb-text, var(--text)); }
+/* The rating a league shows (Free: league rating only; Lite and up pick). */
+body.rating-elo [data-view="dupr"], body.rating-elo .dupr-only { display: none !important; }
+body.rating-pickle [data-view="league"], body.rating-pickle .elo-only { display: none !important; }
+body.lacks-wrapped #wrapped-teaser { display: none !important; }
+body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wrapped .wr-progress, body.lacks-wrapped .wr-deck, body.lacks-wrapped .wr-nav, body.lacks-wrapped .wr-pick { display: none !important; }
+.league-row .btn, .member-row .btn, .test-account .btn, .op-row .btn, .member-actions .btn { width: auto; flex: none; margin: 0; padding-inline: 18px; }

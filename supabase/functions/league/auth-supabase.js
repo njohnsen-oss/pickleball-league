@@ -123,6 +123,23 @@ export function createSupabaseAuth({ url, anonKey, serviceKey, fetch: fetchFn = 
       return null;
     },
 
+    // Phase 19, TEST project only (platform.js checks the test_logins flag
+    // and that the account is a made-up test account): a session for a test
+    // account with no email sent and no password. Supabase makes a one-time
+    // code for the account, which is used straight away.
+    async testSession(email) {
+      if (!serviceKey) fail(AUTH_DOWN);
+      const bearer = /^eyJ/.test(serviceKey) ? serviceKey : undefined;
+      const link = await call('/admin/generate_link', { body: { type: 'magiclink', email }, key: serviceKey, bearer });
+      const otp = link.ok ? String(link.data.email_otp || (link.data.properties && link.data.properties.email_otp) || '') : '';
+      if (!otp) fail(AUTH_DOWN);
+      const r = await call('/verify', { body: { type: 'magiclink', email, token: otp } });
+      if (r.ok) return sessionOf(r.data);
+      const r2 = await call('/verify', { body: { type: 'email', email, token: otp } });
+      if (r2.ok) return sessionOf(r2.data);
+      fail(AUTH_DOWN);
+    },
+
     async deleteUser(userId) {
       if (!serviceKey) fail(AUTH_DOWN);
       // Legacy service keys are JWTs and go in Authorization too; new

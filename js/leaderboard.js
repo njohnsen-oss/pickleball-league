@@ -199,8 +199,8 @@ function leaderboardRow(v) {
       <a class="player-link" href="${v.profileUrl}">${p.Name}</a>${streakBadgeHtml(p.Streak || 0)}
       ${provisionalBadgeHtml(p)}
     </td>
-    <td class="numeric-column"><strong>${v.elo}</strong></td>
-    <td class="numeric-column">${v.duprText}</td>
+    <td class="numeric-column elo-only"><strong>${v.elo}</strong></td>
+    <td class="numeric-column dupr-only">${v.duprText}</td>
     <td class="record-column">${v.record}</td>
     <td class="numeric-column">${v.winPct}%</td>
     <td class="numeric-column">${v.diffText}</td>
@@ -354,6 +354,24 @@ async function loadLeaderboard() {
       if (help && typeof RANKING_METHODS !== 'undefined') help.textContent = RANKING_METHODS[ratingView].explain;
     };
     paintToggle();
+    // Phase 19: the league's rating display (js/league.js). A league showing
+    // only one rating ranks by it; outside FreightWise the 2.0 to 8.0 scale
+    // is called Pickle Rating.
+    const fitRatingDisplay = () => {
+      const body = document.body;
+      const duprBtn = viewToggle.querySelector('[data-view="dupr"]');
+      if (duprBtn) duprBtn.textContent = body.classList.contains('other-league') ? 'Pickle Rating' : 'DUPR est.';
+      let next = ratingView;
+      if (body.classList.contains('rating-elo') && ratingView === 'dupr') next = 'league';
+      if (body.classList.contains('rating-pickle') && ratingView === 'league') next = 'dupr';
+      if (next !== ratingView) {
+        ratingView = next;
+        paintToggle();
+        if (currentLeaderboard.length) render();
+      }
+    };
+    fitRatingDisplay();
+    document.addEventListener('leagueinfochange', fitRatingDisplay);
     viewToggle.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-view]');
       if (!btn || btn.dataset.view === ratingView) return;

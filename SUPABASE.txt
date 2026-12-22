@@ -213,3 +213,41 @@ Keys   Edge Function secrets, per project (Noah):
 Format  Phase 18i: each notice also carries the Declarative Web Push fields
        (web_push 8030), so an iPhone (iOS 18.4 or later) shows it even if the
        app's service worker failed to load. Other phones read the plain fields.
+
+
+10. MANY LEAGUES, ROLES AND PLANS (PHASE 19)
+--------------------------------------------
+What: users start and join leagues; owner/admin/scorer/player roles per
+league; Free/Lite/Pro/Club limits; the operator's plan switcher (comp
+plans, no payments). How to test: TESTING-PLANS.txt.
+Code    supabase/functions/league/
+          plans.js          the limits and plan rules (same numbers as the
+                            league.plan_limits table)
+          platform.js       picks the league per request, checks the
+                            caller's role and the league's plan, then hands
+                            the request to handler.js for that league
+          platform-pg.js    accounts, memberships, leagues (Postgres)
+          platform-memory.js  the same in memory (tests, practice copy)
+        js/league.js (the league on screen), leagues.html, operator.html,
+        js/demo-backend.mjs (the practice copy, ?api=demo).
+Requests  `league` (short address) in the body or ?league= on reads; none
+        means FreightWise, so the watch, Shortcut, older phones and the
+        Slack post are unchanged. Private leagues' reads carry the sign-in
+        in the x-league-session header. Passcodes only work in FreightWise.
+Tables  migration phase19_plans: plan_limits, accounts, memberships,
+        bracket_log, app_flags, new columns on leagues, database backstops
+        (player cap, leagues run/joined, brackets a month). FreightWise is
+        made public, Club for life, rating display "both" (as today).
+Test sign-in  league.app_flags test_logins = true lets the Leagues page
+        sign into accounts marked is_test with no email or password. TEST
+        only: supabase/test-only/phase19_test_accounts.sql turns it on and
+        makes the test accounts; tests/tools/seed-test-leagues.js makes
+        their leagues. Never on live.
+Order to ship (TEST first, then live only when Noah says):
+  1. select league.take_snapshot();
+  2. apply migration phase19_plans
+  3. deploy the league function (it needs step 2's tables)
+  4. TEST only: run the test-only SQL, then the seed script
+  5. live, later: make Noah's account owner of FreightWise and comp it
+     Club (two SQL lines, by hand, no email in the repo), and mark it
+     operator: update league.accounts set is_operator = true ...
