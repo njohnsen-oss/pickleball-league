@@ -119,7 +119,7 @@ nav.tab-bar a.active { color: var(--pb-lime); font-weight: 600; }
 nav.tab-bar a.active svg { stroke: var(--pb-lime); filter: drop-shadow(0 0 6px rgba(200, 255, 46, 0.6)); }
 
 /* ---- 4. Controls ---- */
-select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], input[type="url"], textarea {
+select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"], input[type="password"], input[type="url"], textarea {
   background-color: var(--pb-surface-2);
   border: 1px solid var(--pb-border-strong);
   border-radius: var(--pb-radius-md);
@@ -514,3 +514,22 @@ body.rating-pickle [data-view="league"], body.rating-pickle .elo-only { display:
 body.lacks-wrapped #wrapped-teaser { display: none !important; }
 body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wrapped .wr-progress, body.lacks-wrapped .wr-deck, body.lacks-wrapped .wr-nav, body.lacks-wrapped .wr-pick { display: none !important; }
 .league-row .btn, .member-row .btn, .test-account .btn, .op-row .btn, .member-actions .btn { width: auto; flex: none; margin: 0; padding-inline: 18px; }
+
+/* Phase 20: "Who's playing?" polls */
+.polls-page input[type="date"], .polls-page input[type="time"], .polls-page select { display: block; width: 100%; min-height: 46px; margin-top: 6px; box-sizing: border-box; }
+.poll-list { display: grid; gap: 0; }
+.poll-card h2 { margin: 4px 0 2px; }
+.poll-time { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; color: var(--pb-lime, var(--neon, #D9E03C)); }
+.poll-note { margin: 0 0 10px; color: var(--pb-text-2, var(--text-muted)); }
+.poll-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 6px; }
+.poll-answer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px; }
+.poll-count { min-width: 1.8em; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-variant-numeric: tabular-nums; text-align: center; }
+.poll-answer.poll-no[aria-pressed="true"] { background: var(--pb-surface-3, #2E3038); color: var(--pb-text, #fff); border-color: var(--pb-chrome, #D9DEE7); }
+.poll-who p { margin: 6px 0; font-size: 0.92rem; }
+.poll-closed { opacity: 0.72; }
+.poll-linked { border-color: var(--pb-lime, var(--neon, #D9E03C)) !important; }
+.poll-cancel { margin-top: 8px; }
+.poll-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--pb-lime, var(--neon, #D9E03C)); border-radius: 16px; background: color-mix(in srgb, var(--pb-lime, #C8FF2E) 8%, transparent); color: var(--pb-text, var(--text)); text-decoration: none; }
+.poll-banner strong { display: block; }
+.poll-banner span { color: var(--pb-text-2, var(--text-muted)); font-size: 0.9rem; }
+.poll-banner .poll-banner-go { flex: none; color: var(--pb-lime, var(--neon, #D9E03C)); font-weight: 700; }

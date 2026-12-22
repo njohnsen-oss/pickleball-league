@@ -307,7 +307,7 @@ label {
    and the 16px below is what stops iOS Safari zooming the page on focus.
    `date` is listed for any future date field — no page uses one today.
    `email` is the sign-in page's email box. */
-select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="password"] {
+select, input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"], input[type="password"] {
   width: 100%;
   padding: 12px;
   font-size: 16px;

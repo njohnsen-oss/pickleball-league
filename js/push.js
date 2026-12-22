@@ -53,7 +53,8 @@ function pushStatus(kind, text) {
 
 const PUSH_CHOICES = `
   <label class="push-choice"><input type="checkbox" name="push-kind" value="live" checked /> A game is live</label>
-  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>`;
+  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>
+  <p class="field-help push-polls-note">“Who’s playing?” polls from the league’s owner or admins come to every phone with notifications on.</p>`;
 
 function renderPushBody(state) {
   const body = document.getElementById('push-body');

@@ -178,7 +178,9 @@ export function createPushSender({ store, env, fetchImpl, nowSec }) {
     if (!vapid.publicKey || !vapid.privateKey || !vapid.subject) return { sent: 0, skipped: 'not set up' };
     // The site the notice opens; SITE_URL changes it (a test site, a new domain).
     const siteUrl = getEnv('SITE_URL') || SITE_URL;
-    const subs = await store.read((tx) => tx.pushSubscriptions(message.kind));
+    // Phase 20: a "Who's playing?" poll goes to every phone that turned on
+    // this league's notices, whatever kinds it picked.
+    const subs = await store.read((tx) => tx.pushSubscriptions(message.kind === 'poll' ? null : message.kind));
     let sent = 0;
     const gone = [];
     await Promise.all(subs.map(async (sub) => {

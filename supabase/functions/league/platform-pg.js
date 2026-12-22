@@ -3,6 +3,17 @@
 // most important limits with triggers (migration phase19_plans), so a bug
 // here can't push a league past its plan.
 
+const pad2 = (v) => String(v).padStart(2, '0');
+const isoDate = (d) => (d instanceof Date ? d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) : String(d).slice(0, 10));
+
+function pollOut(r) {
+  if (!r) return null;
+  return {
+    id: r.id, leagueId: r.league_id, createdBy: r.created_by || null, date: isoDate(r.play_date), startTime: String(r.start_time).slice(0, 5),
+    minutes: Number(r.minutes), note: r.note || '', closesAt: iso(r.closes_at), cancelledAt: iso(r.cancelled_at), createdAt: iso(r.created_at),
+  };
+}
+
 const iso = (d) => (d instanceof Date ? d.toISOString() : d ? String(d) : null);
 
 function leagueOut(r) {
@@ -179,6 +190,61 @@ export function createPgPlatformStore(sql) {
     async flag(key) {
       const rows = await sql`select value from league.app_flags where key = ${key}`;
       return rows.length ? rows[0].value === true : false;
+    },
+
+    // ---- Phase 20: "Who's playing?" polls ----
+    async linkedPlayerName(leagueId, userId) {
+      const rows = await sql`select name from league.players where league_id = ${leagueId} and user_id = ${userId} limit 1`;
+      return rows.length ? rows[0].name : '';
+    },
+    async displayNames(leagueId, userIds) {
+      const out = {};
+      if (!userIds.length) return out;
+      const rows = await sql`
+        select u.id, p.name as player_name, a.label, pr.display_name
+        from auth.users u
+        left join league.players p on p.league_id = ${leagueId} and p.user_id = u.id
+        left join league.accounts a on a.user_id = u.id
+        left join public.profiles pr on pr.id = u.id
+        where u.id = any(${userIds}::uuid[])`;
+      rows.forEach((r) => { out[r.id] = r.player_name || r.label || r.display_name || ''; });
+      return out;
+    },
+    async createPoll(row) {
+      const rows = await sql`
+        insert into league.polls (league_id, created_by, play_date, start_time, minutes, note, closes_at)
+        values (${row.leagueId}, ${row.createdBy}, ${row.date}, ${row.startTime}, ${row.minutes}, ${row.note || null}, ${row.closesAt})
+        returning *`;
+      return pollOut(rows[0]);
+    },
+    async poll(leagueId, id) {
+      if (!/^[0-9a-f-]{36}$/i.test(String(id))) return null;
+      const rows = await sql`select * from league.polls where league_id = ${leagueId} and id = ${id}`;
+      return pollOut(rows[0]);
+    },
+    async pollsOfLeague(leagueId, sinceIso) {
+      const rows = await sql`
+        select * from league.polls where league_id = ${leagueId} and closes_at >= ${sinceIso}
+        order by closes_at desc limit 30`;
+      return rows.map(pollOut);
+    },
+    async openPollCount(leagueId, nowIso) {
+      const rows = await sql`select count(*)::int as n from league.polls where league_id = ${leagueId} and cancelled_at is null and closes_at > ${nowIso}`;
+      return rows[0].n;
+    },
+    async pollVotes(pollIds) {
+      if (!pollIds.length) return [];
+      const rows = await sql`select poll_id, user_id, answer, answered_at from league.poll_votes where poll_id = any(${pollIds}::uuid[])`;
+      return rows.map((r) => ({ pollId: r.poll_id, userId: r.user_id, answer: r.answer, answeredAt: iso(r.answered_at) }));
+    },
+    async setPollVote(pollId, userId, answer, at) {
+      await sql`
+        insert into league.poll_votes (poll_id, user_id, answer, answered_at) values (${pollId}, ${userId}, ${answer}, ${at})
+        on conflict (poll_id, user_id) do update set answer = excluded.answer, answered_at = excluded.answered_at
+        where league.poll_votes.answer <> excluded.answer`;
+    },
+    async cancelPoll(id, at) {
+      await sql`update league.polls set cancelled_at = ${at} where id = ${id} and cancelled_at is null`;
     },
   };
 }

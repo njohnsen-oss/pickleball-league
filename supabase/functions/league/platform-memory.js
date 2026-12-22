@@ -15,6 +15,8 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     accounts: {}, // userId -> account
     bracketLog: [], // { ownerUserId, leagueId, month }
     flags: {},
+    polls: [], // Phase 20: { id, leagueId, createdBy, date, startTime, minutes, note, closesAt, cancelledAt, createdAt }
+    pollVotes: [], // { pollId, userId, answer, answeredAt }
   };
   let n = 0;
 
@@ -141,5 +143,39 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     async logBracket(ownerUserId, leagueId, month) { db.bracketLog.push({ ownerUserId, leagueId, month }); },
 
     async flag(key) { return Boolean(db.flags[key]); },
+
+    // ---- Phase 20: "Who's playing?" polls ----
+    async linkedPlayerName(leagueId, userId) {
+      const p = await storeFor(league(leagueId).slug).read((t) => t.playerOfUser(userId));
+      return p ? p.Name : '';
+    },
+    async displayNames(leagueId, userIds) {
+      const s = storeFor(league(leagueId).slug);
+      const out = {};
+      for (const id of userIds) {
+        const p = await s.read((t) => t.playerOfUser(id));
+        const prof = await s.read((t) => t.profile(id));
+        out[id] = (p && p.Name) || (db.accounts[id] && db.accounts[id].label) || (prof && prof.displayName) || '';
+      }
+      return out;
+    },
+    async createPoll(row) {
+      const poll = { id: 'poll-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), leagueId: row.leagueId, createdBy: row.createdBy, date: row.date, startTime: row.startTime, minutes: row.minutes, note: row.note || '', closesAt: row.closesAt, cancelledAt: null, createdAt: now().toISOString() };
+      db.polls.push(poll);
+      return clone(poll);
+    },
+    async poll(leagueId, id) { return clone(db.polls.find((p) => p.leagueId === leagueId && p.id === id) || null); },
+    async pollsOfLeague(leagueId, sinceIso) {
+      return clone(db.polls.filter((p) => p.leagueId === leagueId && p.closesAt >= sinceIso).slice(-30));
+    },
+    async openPollCount(leagueId, nowIso) {
+      return db.polls.filter((p) => p.leagueId === leagueId && !p.cancelledAt && p.closesAt > nowIso).length;
+    },
+    async pollVotes(pollIds) { return clone(db.pollVotes.filter((v) => pollIds.indexOf(v.pollId) !== -1)); },
+    async setPollVote(pollId, userId, answer, at) {
+      const v = db.pollVotes.find((x) => x.pollId === pollId && x.userId === userId);
+      if (v) { if (v.answer !== answer) { v.answer = answer; v.answeredAt = at; } } else db.pollVotes.push({ pollId, userId, answer, answeredAt: at });
+    },
+    async cancelPoll(id, at) { db.polls.forEach((p) => { if (p.id === id && !p.cancelledAt) p.cancelledAt = at; }); },
   };
 }

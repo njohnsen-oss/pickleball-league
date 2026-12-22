@@ -251,3 +251,13 @@ Order to ship (TEST first, then live only when Noah says):
   5. live, later: make Noah's account owner of FreightWise and comp it
      Club (two SQL lines, by hand, no email in the repo), and mark it
      operator: update league.accounts set is_operator = true ...
+
+11. "WHO'S PLAYING?" POLLS (PHASE 20)
+-------------------------------------
+Tables league.polls and league.poll_votes (migration phase20_polls). The
+league function's getPolls, createPoll, answerPoll and cancelPoll do the
+work; createPoll sends a push notice to every phone subscribed to that
+league. Testing steps: POLLS-TESTING.txt.
+Status Dec 22, 2026: on TEST only (snapshot 12 taken first). Live: not yet.
+To ship to live after Noah's yes: snapshot, apply phase20_polls, deploy the
+league function from main.

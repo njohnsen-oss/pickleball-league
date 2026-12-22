@@ -17,11 +17,15 @@
 //   store          platform-pg.js or platform-memory.js
 //   leagueHandler  (slug) -> handle() from handler.js for that league
 //   auth           the same Supabase Auth helper handler.js uses
+//   notifyLeague   (slug, message) -> { sent, skipped } sends a push notice to
+//                  every phone that turned on that league's notifications
+//                  (Phase 20 polls). Left out: no notices (tests, practice copy).
 // returns handle({ method, params, body, client, session })
 //   session: the sign-in sent in the x-league-session header (GET reads of
 //   private leagues).
 
 import * as PL from './plans.js';
+import * as PO from './polls.js';
 import { ACTOR } from './handler.js';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
@@ -42,7 +46,7 @@ function fail(message, extra) {
   throw err;
 }
 
-export function createPlatform({ store, leagueHandler, auth = null, now = () => new Date(), defaultSlug = 'freightwise', env = () => undefined }) {
+export function createPlatform({ store, leagueHandler, auth = null, now = () => new Date(), defaultSlug = 'freightwise', env = () => undefined, notifyLeague = null }) {
   const nowMs = () => now().getTime();
 
   // ---- Who is calling ----
@@ -449,6 +453,106 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     return { session: { accessToken: s.accessToken, refreshToken: s.refreshToken, expiresAt: s.expiresAt } };
   }
 
+  // ---- "Who's playing?" polls (Phase 20) ----
+  // The owner or an admin asks the league who can play on a day, at a start
+  // time, for a play window. Every member answers yes or no (one answer
+  // each, changeable until play starts). In FreightWise, a signed-in player
+  // linked to a player there counts as a member too. Open on every plan
+  // (Noah's pick, Dec 22, 2026).
+
+  async function pollMemberRole(league, user) {
+    if (!user) return null;
+    const m = await store.membership(league.id, user.id);
+    if (m) return m.role;
+    if (league.slug === defaultSlug && (await store.linkedPlayerName(league.id, user.id))) return 'player';
+    return null;
+  }
+
+  async function canRunPolls(league, user) {
+    if (!user) return false;
+    const m = await store.membership(league.id, user.id);
+    if (!m) return false;
+    if (m.role === 'owner') return true;
+    return PL.effectiveRole(m.role, await planOfLeague(league)) === 'admin';
+  }
+
+  async function pollViews(league, polls, user) {
+    const votes = await store.pollVotes(polls.map((p) => p.id));
+    const ids = new Set();
+    polls.forEach((p) => { if (p.createdBy) ids.add(p.createdBy); });
+    votes.forEach((v) => ids.add(v.userId));
+    const names = await store.displayNames(league.id, [...ids]);
+    const t = nowMs();
+    return polls.map((p) => PO.pollView(p, votes.filter((v) => v.pollId === p.id), names, { nowMs: t, userId: user ? user.id : null }));
+  }
+
+  async function pollOrFail(league, pollId) {
+    const id = String(pollId || '');
+    const poll = id && id.length <= 64 ? await store.poll(league.id, id) : null;
+    if (!poll) fail('That poll isn’t here any more.');
+    return poll;
+  }
+
+  async function getPolls(league, user) {
+    const role = await pollMemberRole(league, user);
+    if (!league.isPublic && !role && !(user && (await store.account(user.id) || {}).isOperator)) fail(PRIVATE_LEAGUE, { privateLeague: true });
+    const t = nowMs();
+    const polls = await store.pollsOfLeague(league.id, new Date(t - PO.KEEP_CLOSED_DAYS * DAY_MS).toISOString());
+    const views = await pollViews(league, polls, user);
+    // Open polls first, soonest first; then closed ones, newest first.
+    const open = views.filter((v) => v.open).sort((a, b) => (a.closesAt < b.closesAt ? -1 : 1));
+    const closed = views.filter((v) => !v.open).sort((a, b) => (a.closesAt < b.closesAt ? 1 : -1));
+    return {
+      polls: open.concat(closed),
+      canCreate: await canRunPolls(league, user),
+      canAnswer: Boolean(role),
+      signedIn: Boolean(user),
+      timeZone: league.timeZone,
+      today: PO.todayIn(t, league.timeZone),
+    };
+  }
+
+  async function createPoll(league, user, body) {
+    if (!(await canRunPolls(league, user))) fail(NOT_ADMIN);
+    if (league.status === 'read_only') fail('This league is read-only until its owner upgrades again.');
+    const t = nowMs();
+    const clean = PO.cleanPoll(body, { nowMs: t, timeZone: league.timeZone });
+    if ((await store.openPollCount(league.id, new Date(t).toISOString())) >= PO.MAX_OPEN_POLLS) {
+      fail('This league already has ' + PO.MAX_OPEN_POLLS + ' open polls. Cancel one, or wait for one to close.');
+    }
+    const poll = await store.createPoll({ leagueId: league.id, createdBy: user.id, ...clean });
+    let push = { sent: 0, skipped: 'not set up' };
+    if (notifyLeague) {
+      try {
+        push = (await notifyLeague(league.slug, PO.pollMessage(poll, league.slug, t))) || push;
+      } catch (err) {
+        console.error('poll push failed: ' + (err && err.message ? err.message : 'error'));
+        push = { sent: 0, skipped: 'failed' };
+      }
+    }
+    const [view] = await pollViews(league, [poll], user);
+    return { ok: true, poll: view, push };
+  }
+
+  async function answerPoll(league, user, body) {
+    if (!(await pollMemberRole(league, user))) fail(league.slug === defaultSlug ? 'Sign in and pick which player you are to answer polls.' : 'Join this league first.');
+    const answer = PO.cleanAnswer(body.answer);
+    const poll = await pollOrFail(league, body.pollId);
+    if (poll.cancelledAt) fail('This poll was cancelled.');
+    if (Date.parse(poll.closesAt) <= nowMs()) fail('This poll closed when play started.');
+    await store.setPollVote(poll.id, user.id, answer, now().toISOString());
+    const [view] = await pollViews(league, [poll], user);
+    return { ok: true, poll: view };
+  }
+
+  async function cancelPoll(league, user, body) {
+    if (!(await canRunPolls(league, user))) fail(NOT_ADMIN);
+    const poll = await pollOrFail(league, body.pollId);
+    if (!poll.cancelledAt) await store.cancelPoll(poll.id, now().toISOString());
+    const [view] = await pollViews(league, [await store.poll(league.id, poll.id)], user);
+    return { ok: true, poll: view };
+  }
+
   // ---- Gates on the league's own actions ----
 
   function isLiveStart(body) {
@@ -556,6 +660,10 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       case 'setMemberRole': return setMemberRole(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'removeMember': return removeMember(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'setLeagueSettings': return setLeagueSettings(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'getPolls': return getPolls(await leagueOrFail(body.league), await userOf(body.session, false));
+      case 'createPoll': return createPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'answerPoll': return answerPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'cancelPoll': return cancelPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'testAccounts': return testAccounts();
       case 'testSignIn': return testSignIn(body);
       case 'opOverview': case 'opSetAccountPlan': case 'opSetLeaguePlan': case 'opSetRole': {

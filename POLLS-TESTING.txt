@@ -1,0 +1,55 @@
+"WHO'S PLAYING?" POLLS: HOW TO TEST (PHASE 20)
+==============================================
+What it does: the league's owner or an admin picks a day, a start time and
+how long you'll play, and sends it. Everyone in the league gets a phone
+notice (if they turned notices on in Settings) and answers on the
+"Who's playing?" page: I'll be there or Can't make it. Counts and names
+update by themselves. A poll closes when play starts.
+
+Where it is: polls.html. Links: a strip on the Leaderboard (open poll, or
+"Ask" for owners and admins), a button on Leagues, and the notice itself.
+
+TEST link (TEST database, made-up accounts; the live league is untouched):
+https://raw.githack.com/njohnsen-oss/pickleball-league/phase-20-whos-playing/leagues.html?api=https://dyctyyfhuxmrihgarfrm.supabase.co/functions/v1/league
+(raw.githack may show a "Open the page" screen once; tap it.)
+
+Practice copy (runs in your phone's browser, nothing saved anywhere):
+https://raw.githack.com/njohnsen-oss/pickleball-league/phase-20-whos-playing/leagues.html
+
+Steps (about 5 minutes)
+ 1. Open the TEST link. Under "Sign in as a test account", pick Pat Player.
+ 2. Go to the Leaderboard. A "Who's playing Thu, Dec 24?" strip shows.
+    Tap it.
+ 3. Tap "I'll be there". The count goes from 1 to 2 and your name shows
+    under In. Tap "Can't make it" to change it.
+ 4. Back on Leagues, switch to Pro Admin (or Pro Owner).
+ 5. Open Who's playing? (Leaderboard strip or the Leagues button). The
+    "Ask who can play" card shows. Pick a day, start time and how long,
+    add a note, tap "Send to the league".
+ 6. The card says whether phone notices went out. On TEST they only go
+    out once TEST has VAPID keys (SUPABASE.txt part 9); until then players
+    still see the poll in the app.
+ 7. Tap "Cancel this poll" on the new poll. It shows Cancelled and nobody
+    can answer.
+ 8. Pro Scorer and Pat Player don't get the "Ask" card (owners and admins
+    only). Free, Lite and Club Owner each have a sample poll in their
+    leagues.
+
+Rules the server checks
+ - Only the owner or an admin starts or cancels a poll. Members answer.
+   In FreightWise, a signed-in player linked to a FreightWise player can
+   answer too.
+ - Play window 30 minutes to 6 hours, in 15-minute steps. Up to 60 days
+   ahead, not in the past, at most 10 open polls per league. Note up to
+   120 characters.
+ - One answer per person, changeable until play starts.
+ - Times are the league's time zone (America/Chicago for every league
+   today).
+ - Every plan gets polls (Noah's pick, Dec 22, 2026).
+ - The notice goes to every phone that turned on notices for that league,
+   whatever kinds it picked.
+
+Code: supabase/functions/league/polls.js (rules and words), platform.js
+(getPolls, createPoll, answerPoll, cancelPoll), migration phase20_polls,
+polls.html + js/polls.js, js/poll-banner.js. Tests: unit/polls-backend,
+pages/polls-page. TEST sample polls: supabase/test-only/phase20_test_polls.sql.

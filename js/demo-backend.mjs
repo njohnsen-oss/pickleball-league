@@ -13,8 +13,9 @@ import { createMemoryStore } from '../supabase/functions/league/store-memory.js'
 import { createPlatform } from '../supabase/functions/league/platform.js';
 import { createMemoryPlatformStore } from '../supabase/functions/league/platform-memory.js';
 import { PLAN_LIMITS, monthKey } from '../supabase/functions/league/plans.js';
+import { todayIn } from '../supabase/functions/league/polls.js';
 
-const STATE_KEY = 'pickleballDemo:v2';
+const STATE_KEY = 'pickleballDemo:v3'; // v3: Phase 20 polls
 const DEMO_CODE = '000000'; // the "emailed" code in the practice copy
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -114,7 +115,7 @@ const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Ha
 const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
 
 async function seed() {
-  const state = { version: 2, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
+  const state = { version: 3, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
   world = build(state);
   const { pstore, auth, handle } = world;
   const id = {};
@@ -189,6 +190,18 @@ async function seed() {
   // Pro Owner has used 1 of their 2 brackets this month.
   await pstore.logBracket(id.pro, pro.id, monthKey(Date.now(), 'America/Chicago'));
 
+  // Phase 20: "Who's playing?" polls, two days out, with a few answers.
+  // Pat Player and the owners haven't answered, so there's one to try.
+  const inDays = (d) => todayIn(Date.now() + d * DAY, 'America/Chicago');
+  const proPoll = await must({ action: 'createPoll', league: slugs.pro, session: tok.pro, date: inDays(2), startTime: '17:30', minutes: 90, note: 'Practice poll: courts 3 and 4' });
+  await must({ action: 'answerPoll', league: slugs.pro, session: tok.admin, pollId: proPoll.poll.id, answer: 'yes' });
+  await must({ action: 'answerPoll', league: slugs.pro, session: tok.scorer, pollId: proPoll.poll.id, answer: 'no' });
+  await must({ action: 'createPoll', league: slugs.pro, session: tok.admin, date: inDays(5), startTime: '12:00', minutes: 60, note: '' });
+  for (const k of ['free', 'lite', 'club']) {
+    await must({ action: 'createPoll', league: slugs[k], session: tok[k], date: inDays(3), startTime: '18:00', minutes: 120, note: '' });
+  }
+  await must({ action: 'createPoll', session: tok.operator, date: inDays(2), startTime: '17:00', minutes: 120, note: 'Practice poll' });
+
   pstore.setFlag('test_logins', true);
   Object.values(world.stores).forEach((s) => Object.assign(s.db.profiles, state.profiles));
   state.tokens = {}; // the setup sessions aren't anyone's
@@ -199,7 +212,7 @@ async function ready() {
   if (world) return world;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
-  if (saved && saved.version === 2) {
+  if (saved && saved.version === 3) {
     world = build(saved);
     return world;
   }
