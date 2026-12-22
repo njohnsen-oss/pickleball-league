@@ -529,6 +529,7 @@ body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wra
 .poll-closed { opacity: 0.72; }
 .poll-linked { border-color: var(--pb-lime, var(--neon, #D9E03C)) !important; }
 .poll-cancel { margin-top: 8px; }
+.poll-banner[hidden] { display: none; }
 .poll-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--pb-lime, var(--neon, #D9E03C)); border-radius: 16px; background: color-mix(in srgb, var(--pb-lime, #C8FF2E) 8%, transparent); color: var(--pb-text, var(--text)); text-decoration: none; }
 .poll-banner strong { display: block; }
 .poll-banner span { color: var(--pb-text-2, var(--text-muted)); font-size: 0.9rem; }
