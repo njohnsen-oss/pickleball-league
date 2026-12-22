@@ -457,8 +457,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   // The owner or an admin asks the league who can play on a day, at a start
   // time, for a play window. Every member answers yes or no (one answer
   // each, changeable until play starts). In FreightWise, a signed-in player
-  // linked to a player there counts as a member too. Open on every plan for
-  // now (whether to keep it that way is Noah's call).
+  // linked to a player there counts as a member too. Open on every plan
+  // (Noah's pick, Dec 22, 2026).
 
   async function pollMemberRole(league, user) {
     if (!user) return null;

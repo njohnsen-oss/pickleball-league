@@ -45,7 +45,7 @@ Rules the server checks
  - One answer per person, changeable until play starts.
  - Times are the league's time zone (America/Chicago for every league
    today).
- - Every plan gets polls for now (Noah to decide whether to gate it).
+ - Every plan gets polls (Noah's pick, Dec 22, 2026).
  - The notice goes to every phone that turned on notices for that league,
    whatever kinds it picked.
 
