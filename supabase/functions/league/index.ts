@@ -28,10 +28,15 @@ const auth = createSupabaseAuth({
 // notices are that league's). Phase 18d: push notices go out after the
 // answer, in the background.
 const handlers = new Map();
+const pushSenders = new Map();
+function pushSenderFor(slug: string) {
+  if (!pushSenders.has(slug)) pushSenders.set(slug, createPushSender({ store: createPgStore(sql, slug), env: (k: string) => Deno.env.get(k) }));
+  return pushSenders.get(slug);
+}
 function leagueHandler(slug: string) {
   if (!handlers.has(slug)) {
     const store = createPgStore(sql, slug);
-    const sendPush = createPushSender({ store, env: (k: string) => Deno.env.get(k) });
+    const sendPush = pushSenderFor(slug);
     const notify = (message: unknown) => {
       const job = sendPush(message).catch((err: unknown) => console.error(err instanceof Error ? err.message : 'push error'));
       // @ts-ignore EdgeRuntime is the Supabase Edge runtime's global
@@ -47,6 +52,9 @@ const handle = createPlatform({
   auth,
   defaultSlug: DEFAULT_SLUG,
   env: (k: string) => Deno.env.get(k),
+  // Phase 20: a new "Who's playing?" poll waits for its notices, so the
+  // owner sees how many phones were reached.
+  notifyLeague: (slug: string, message: unknown) => pushSenderFor(slug)(message),
 });
 
 const CORS = {

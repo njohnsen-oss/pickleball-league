@@ -423,7 +423,7 @@ export function createPgStore(sql, leagueSlug) {
         const L = await league();
         const rows = await q`
           select endpoint, p256dh, auth, kinds from league.push_subscriptions
-          where league_id = ${L} and ${kind} = any(kinds)`;
+          where league_id = ${L} and (${kind}::text is null or ${kind}::text = any(kinds))`;
         return rows.map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, kinds: r.kinds }));
       },
 

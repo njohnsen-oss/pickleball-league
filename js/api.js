@@ -50,7 +50,9 @@ const MEMBER_CREDENTIAL = '__member__';
 // Sign-in steps carry their own credentials (and refreshing must not wait on itself).
 // Leagues, plans and roles (Phase 19) always go with the sign-in, if any.
 const SESSION_ACTIONS = ['leagueInfo', 'myAccount', 'createLeague', 'joinLeague', 'leaveLeague', 'getMembers', 'setMemberRole', 'removeMember',
-  'setLeagueSettings', 'opOverview', 'opSetAccountPlan', 'opSetLeaguePlan', 'opSetRole'];
+  'setLeagueSettings', 'opOverview', 'opSetAccountPlan', 'opSetLeaguePlan', 'opSetRole',
+  // Phase 20: "Who's playing?" polls (your answer, and whether you can start one).
+  'getPolls', 'createPoll', 'answerPoll', 'cancelPoll'];
 const NO_SESSION_ACTIONS = ['refreshSignIn', 'sendSignInCode', 'verifySignInCode', 'passwordSignIn', 'testSignIn', 'testAccounts', 'getPlans', 'previewInvite'];
 
 function leagueOfRequest() {

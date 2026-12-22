@@ -164,7 +164,7 @@ export function createMemoryStore(seed = {}) {
     },
     async removeUsername(userId) { delete db.usernames[userId]; },
     // Push notifications (Phase 18d)
-    async pushSubscriptions(kind) { return clone(db.pushSubscriptions.filter((s) => s.kinds.indexOf(kind) !== -1)); },
+    async pushSubscriptions(kind) { return clone(db.pushSubscriptions.filter((s) => kind === null || s.kinds.indexOf(kind) !== -1)); },
     async pushSubscriptionCount() { return db.pushSubscriptions.length; },
     async hasPushSubscription(endpoint) { return db.pushSubscriptions.some((s) => s.endpoint === endpoint); },
     async savePushSubscription(sub) {
