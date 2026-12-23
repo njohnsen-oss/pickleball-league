@@ -180,7 +180,7 @@ function fxServeSwitch(board, fromPill, toPill) {
     const b = board.getBoundingClientRect(), f = fromPill.getBoundingClientRect(), t = toPill.getBoundingClientRect();
     if (!b.width || !t.width) return;
     const dir = t.left > f.left ? 1 : -1;
-    const lean = Math.min(26, b.width * 0.018) * dir;
+    const lean = Math.min(44, b.width * 0.028) * dir;
     // Not the "Side out" label, which has its own motion.
     Array.from(board.children).filter((el) => !el.matches('.fx, .tv-flash')).forEach((el, i, all) => {
       const order = dir > 0 ? i : all.length - 1 - i;

@@ -84,6 +84,7 @@
     + `<a href="${other[0]}">${other[1]}</a>`;
   // &hold=300 freezes the picture 300 ms into an effect (for screenshots).
   const holdAt = Number(new URLSearchParams(window.location.search).get('hold')) || 0;
+  let holdTimer = null;
   function freeze() {
     fxLive.timers.forEach(clearTimeout);
     document.getAnimations().forEach((a) => a.pause());
@@ -94,8 +95,9 @@
     if (b.dataset.try === 'all') { playAll(); return; }
     document.getAnimations().forEach((a) => { if (a.playState === 'paused') a.play(); });
     EFFECTS[b.dataset.try][1]();
-    const lead = b.dataset.try === 'wait' ? 0 : b.dataset.try === 'start' ? 0 : 60;
-    if (holdAt) setTimeout(freeze, lead + holdAt);
+    const lead = /^(wait|start)$/.test(b.dataset.try) ? 0 : 60; // rally() waits this long
+    clearTimeout(holdTimer);
+    if (holdAt) holdTimer = setTimeout(freeze, lead + holdAt);
   });
   document.body.appendChild(panel);
   document.body.classList.add('trying');

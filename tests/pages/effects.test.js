@@ -38,16 +38,30 @@ async function open(browser, options, file, { reduced = false } = {}) {
 const errors = [];
 const press = (page, what) => page.click(`.try-panel [data-try="${what}"]`);
 const fxCount = (page) => page.evaluate(() => document.querySelectorAll('.fx').length);
-// Longest running one-off effect on the page, in ms from its start.
-const longest = (page) => page.evaluate(() => Math.max(0, ...[...fxLive.anims].map((a) => a.effect.getComputedTiming().endTime)));
-// What a finger or an eye finds at the middle of an element.
-const onTop = (page, sel) => page.evaluate((s) => {
-  const el = document.querySelector(s); const b = el.getBoundingClientRect();
+
+// Presses a try-out button and, the moment `sel` shows up, reads everything in
+// one go inside the page: a slow test machine can't miss a short effect.
+const play = (page, what, sel, s) => page.evaluate(async ([w, q, scr]) => {
+  if (w) document.querySelector(`.try-panel [data-try="${w}"]`).click();
+  const t0 = performance.now();
+  while (!document.querySelector(q) && performance.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 4));
+  const score = document.querySelector(scr.score); const b = score.getBoundingClientRect();
   const z = (n) => Number(getComputedStyle(n).zIndex) || 0;
   const burst = document.querySelector('.fx-burst');
   const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-  return { hitsFx: Boolean(hit && hit.closest('.fx')), aboveBurst: !burst || z(el) > z(burst), text: el.textContent };
-}, sel);
+  return {
+    seen: document.querySelectorAll(q).length,
+    ms: Math.max(0, ...[...fxLive.anims].map((a) => a.effect.getComputedTiming().endTime)), // the longest one-off effect
+    hitsFx: Boolean(hit && hit.closest('.fx')), // what a finger finds on the score
+    aboveBurst: !burst || z(score) > z(burst),
+    score: score.textContent,
+    call: document.querySelector(scr.call).textContent,
+    inA: document.querySelectorAll(scr.cardA + ' .fx-burst').length,
+    inB: document.querySelectorAll(scr.cardB + ' .fx-burst').length,
+    cardMoves: document.querySelector(scr.cardA).getAnimations().length,
+    servingB: document.querySelector(scr.cardB).classList.contains('serving'),
+  };
+}, [what, sel, { score: s.score, call: s.call, cardA: s.cardA, cardB: s.cardB }]);
 
 async function shots(browser, options, name, file) {
   if (!SHOTS_DIR) return;
@@ -83,37 +97,29 @@ async function effects(browser, s) {
   });
   check(n('the waiting ball bounces and turns'), wait.hop === 'ball-hop' && wait.turn === 'ball-turn' && wait.frames === 18 && wait.w >= 24, wait);
 
-  await press(page, 'start');
-  await page.waitForSelector('.fx-start', { state: 'attached' });
-  const start = { ms: await longest(page), ball: await page.locator('.fx-flyer .ball3d').count(), call: await page.textContent(s.call) };
-  check(n('the ball flies across, under a second'), start.ball === 1 && start.ms > 400 && start.ms <= 1000, start);
+  const start = await play(page, 'start', '.fx-start .fx-flyer .ball3d', s);
+  check(n('the ball flies across, under a second'), start.seen === 1 && start.ms > 400 && start.ms <= 1000, start);
   check(n('the board is already drawn behind it'), /0 – 0 – 2/.test(start.call), start);
   await page.waitForTimeout(1300);
   const after = await page.evaluate(([a, b]) => ({ fx: document.querySelectorAll('.fx').length, a: getComputedStyle(document.querySelector(a)).opacity, b: getComputedStyle(document.querySelector(b)).opacity, t: getComputedStyle(document.querySelector(a)).transform }), [s.cardA, s.cardB]);
   check(n('and leaves the board as it should be'), after.fx === 0 && after.a === '1' && after.b === '1' && after.t === 'none', after);
 
-  await press(page, 'point');
-  await page.waitForSelector('.fx-burst', { state: 'attached' });
-  const point = { ...(await onTop(page, s.score)), ms: await longest(page), inA: await page.locator(s.cardA + ' .fx-burst').count(), inB: await page.locator(s.cardB + ' .fx-burst').count() };
+  const point = await play(page, 'point', '.fx-burst', s);
   check(n('a point bursts in the winning side only'), point.inA === 1 && point.inB === 0 && point.ms <= 1000, point);
-  check(n('behind the score, which has already changed'), point.text === '1' && point.aboveBurst && !point.hitsFx, point);
-  await page.waitForTimeout(1100);
+  check(n('behind the score, which has already changed'), point.score === '1' && point.aboveBurst && !point.hitsFx, point);
+  await page.waitForTimeout(1300);
   check(n('the burst cleans up'), (await fxCount(page)) === 0);
 
-  await press(page, 'side');
-  await page.waitForSelector('.fx-red', { state: 'attached' });
-  const red = { ...(await onTop(page, s.score)), ms: await longest(page) };
-  check(n('a fault flashes red once and can’t be tapped'), !red.hitsFx && red.ms <= 1000, red);
-  await page.waitForSelector('.fx-roller', { state: 'attached', timeout: 2000 });
-  const side = { ms: await longest(page), moved: await page.evaluate(([a]) => document.querySelector(a).getAnimations().length, [s.cardA]), serving: await page.evaluate((b) => document.querySelector(b).classList.contains('serving'), s.cardB) };
-  check(n('the serve changes sides: the board slides and the ball rolls over'), side.moved > 0 && side.serving && side.ms <= 1000, side);
-  await page.waitForTimeout(1100);
+  const red = await play(page, 'side', '.fx-red', s);
+  check(n('a fault flashes red once and can’t be tapped'), red.seen === 1 && !red.hitsFx && red.ms <= 1000, red);
+  const side = await play(page, null, '.fx-roller', s);
+  check(n('the serve changes sides: the board slides and the ball rolls over'), side.seen === 1 && side.cardMoves > 0 && side.servingB && side.ms <= 1000, side);
+  await page.waitForTimeout(1300);
   check(n('nothing is left on screen'), (await fxCount(page)) === 0);
 
-  await press(page, 'fault');
-  await page.waitForSelector('.fx-red', { state: 'attached' });
-  await page.waitForTimeout(900);
-  check(n('a second-server fault has no side switch'), (await page.locator('.fx-roller').count()) === 0);
+  await play(page, 'fault', '.fx-red', s);
+  const second = await page.evaluate(async () => { let rolled = 0; for (let i = 0; i < 90; i += 1) { rolled += document.querySelectorAll('.fx-roller').length; await new Promise((r) => setTimeout(r, 10)); } return rolled; });
+  check(n('a second-server fault has no side switch'), second === 0, second);
 
   const kept = await page.evaluate(() => localStorage.getItem('pickleballLiveGame'));
   check(n('the try-out stores and sends nothing'), kept === null && !calls.some((c) => c.startsWith('POST') || /getLive$/.test(c)), { kept, calls });
