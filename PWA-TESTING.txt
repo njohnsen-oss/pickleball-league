@@ -57,7 +57,7 @@ Before you start
     [ ] iPhone Safari: Settings > Notifications says to add the app to the
         Home Screen first.
     [ ] To point the Home Screen app at TEST: Settings > Data source, paste
-        the TEST address (SUPABASE.txt part 2), Save, then open the
+        the TEST address (SUPABASE.txt part 1), Save, then open the
         Leaderboard. Every page then says "different data source"; "Use the
         live league" switches back.
     [ ] Home Screen app (iPhone) and Chrome (Android): leave every kind
