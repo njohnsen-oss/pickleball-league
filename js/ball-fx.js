@@ -76,22 +76,25 @@ function fxNode(host, className, html, ms) {
 // opts.stage: a dark stage behind it until the neon covers (the scorer; the TV
 // keeps its standby screen up instead).
 const FX_START_MS = 1200;
-const FX_CLOSE_UP = 'theme/textures/ball-close.webp';
 
-// Unpacked ahead of time, so the first frame of a game start isn't late.
-const fxCloseUp = new Image();
-fxCloseUp.src = FX_CLOSE_UP;
-if (fxCloseUp.decode) fxCloseUp.decode().catch(() => {});
+// The ball and its three ghosts. Loaded with the page and used again for every
+// start: a picture made on the spot shows up a moment late in Safari.
+const fxCloseUps = [0, 1, 2, 3].map(() => {
+  const img = new Image();
+  img.alt = '';
+  img.decoding = 'sync';
+  img.src = 'theme/textures/ball-close.webp';
+  return img;
+});
 
 function fxPaddleStart(opts = {}) {
   fxSafe(() => {
     fxClear();
     const W = window.innerWidth, H = window.innerHeight, T = FX_START_MS;
-    const ballHtml = `<img src="${FX_CLOSE_UP}" alt="" decoding="sync" />`;
     const layer = fxNode(document.body, 'tv-intro', (opts.stage ? '<div class="tv-intro-stage"></div>' : '')
       + '<div class="tv-intro-paddle">' + paddleSvg() + '</div>'
-      + [3, 2, 1].map((n) => `<div class="tv-intro-ball ghost g${n}">${ballHtml}</div>`).join('')
-      + `<div class="tv-intro-ball">${ballHtml}</div>`
+      + [3, 2, 1].map((n) => `<div class="tv-intro-ball ghost g${n}"></div>`).join('')
+      + '<div class="tv-intro-ball"></div>'
       + '<div class="tv-intro-flood"></div>', T + 80);
 
     const b = Math.round(Math.min(W, H) * 0.09);
@@ -129,6 +132,7 @@ function fxPaddleStart(opts = {}) {
       const k = [1, 0.45, 0.25, 0.12][ghost]; // ghosts trail behind, fainter, as a motion blur
       const z = Math.max(1, Math.min(12, 1200 / b) / (ghost ? 4 : 1)), big = b * z;
       el.style.width = el.style.height = big + 'px';
+      el.appendChild(fxCloseUps[ghost]);
       const at = (x, y, scale, turn) => `translate(${x - big / 2}px, ${y - big / 2}px) scale(${scale / z}) rotate(${turn}deg)`;
       fxAnimate(el, ballFrames(at).map((fr) => (fr.opacity == null ? fr : { ...fr, opacity: fr.opacity * k })), { duration: T, delay: ghost * 28, fill: 'both' });
     });
