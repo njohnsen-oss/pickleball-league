@@ -82,10 +82,20 @@
     + '<div class="try-buttons"><button type="button" data-try="all" class="try-all">Play all</button>'
     + Object.keys(EFFECTS).map((k) => `<button type="button" data-try="${k}">${EFFECTS[k][0]}</button>`).join('') + '</div>'
     + `<a href="${other[0]}">${other[1]}</a>`;
+  // &hold=300 freezes the picture 300 ms into an effect (for screenshots).
+  const holdAt = Number(new URLSearchParams(window.location.search).get('hold')) || 0;
+  function freeze() {
+    fxLive.timers.forEach(clearTimeout);
+    document.getAnimations().forEach((a) => a.pause());
+  }
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-try]');
     if (!b || running) return;
-    if (b.dataset.try === 'all') playAll(); else EFFECTS[b.dataset.try][1]();
+    if (b.dataset.try === 'all') { playAll(); return; }
+    document.getAnimations().forEach((a) => { if (a.playState === 'paused') a.play(); });
+    EFFECTS[b.dataset.try][1]();
+    const lead = b.dataset.try === 'wait' ? 0 : b.dataset.try === 'start' ? 0 : 60;
+    if (holdAt) setTimeout(freeze, lead + holdAt);
   });
   document.body.appendChild(panel);
   document.body.classList.add('trying');

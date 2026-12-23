@@ -103,7 +103,8 @@
 .try-running .try-buttons { opacity: 0.45; }
 .try-panel a { display: inline-block; margin-top: 8px; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--pb-text); }
 body.trying .tv { height: calc(100dvh - 160px); min-height: 0; }
-body.trying .tab-bar { display: none; }
+body.trying .tab-bar, body.trying .data-source-note { display: none; }
+body.trying .tv-sync { visibility: hidden; }
 body.trying.live-page main { padding-bottom: 230px; }
 body.trying.live-page .live-actions, body.trying.live-page .live-bottom-row { display: none; }
 @media (min-width: 700px) { .try-buttons { grid-template-columns: repeat(6, 1fr); } }
