@@ -706,8 +706,10 @@ function wrappedPlayerNight(s, p, nick, opts) {
 // ---------- The league's story ----------
 
 function wrappedDuoCard(s, minGames) {
-  const duos = s.duos.filter((d) => d.games >= minGames && d.wins * 2 > d.games)
-    .sort((x, y) => y.wins - x.wins || (y.wins / y.games) - (x.wins / x.games) || x.names.join().localeCompare(y.names.join()));
+  // Most wins clear of losses, so 10–0 beats 13–5.
+  const clear = (d) => d.wins * 2 - d.games;
+  const duos = s.duos.filter((d) => d.games >= minGames && clear(d) > 0)
+    .sort((x, y) => clear(y) - clear(x) || y.wins - x.wins || x.names.join().localeCompare(y.names.join()));
   if (!duos.length) return null;
   const top = duos[0];
   return { key: 'duo', kind: 'pairs', kicker: 'The duo to beat', star: top.names[0], head: `${s.short[top.names[0]]} & ${s.short[top.names[1]]}: ${wrappedRecord(top.wins, top.games)}.`, rows: wrappedPairRows(s, duos, 5), text: '' };

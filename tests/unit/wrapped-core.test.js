@@ -60,6 +60,14 @@ assert.deepStrictEqual(card(pat, 'rating').big, { n: 8, pre: '+' });
 assert.strictEqual(card(pat, 'rating').text, 'Your high point was +9 on Mar 1.');
 assert.strictEqual(card(pat, 'streak').text, 'Mar 1.'); // two runs of 2: the first one counts
 assert.strictEqual(card(pat, 'partners').head, 'Best with Kim: 3–1.');
+// 3 wins and no losses is a better duo than 4 wins and 2 losses.
+const pairGames = (n, a, b, won, from) => Array.from({ length: n }, (_, k) =>
+  G(`p${from + k}`, `2026-06-0${from + k}T17:00:00`, a, b, won ? 11 : 5, won ? 5 : 11));
+const duoYear = W.wrappedStats([
+  ...pairGames(4, ['Pat', 'Kim'], ['Lee', 'Sam'], true, 1), ...pairGames(2, ['Pat', 'Kim'], ['Lee', 'Sam'], false, 5),
+  ...pairGames(3, ['Pat', 'Sam'], ['Lee', 'Kim'], true, 7),
+], 2026);
+assert.strictEqual(card(W.wrappedStory(duoYear, null), 'duo').head, 'Pat & Sam: 3–0.');
 // Partners level at the top share the headline, so nobody is left out.
 const mixed = W.wrappedStats([
   G('m1', '2026-05-05T17:00:00', ['Pat', 'Kim'], ['Lee', 'Sam'], 11, 5),
