@@ -521,6 +521,12 @@ body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wra
 
 /* Phase 20: "Who's playing?" polls */
 .polls-page input[type="date"], .polls-page input[type="time"], .polls-page select { display: block; width: 100%; min-height: 46px; margin-top: 6px; box-sizing: border-box; }
+/* Phase 20c: iPhones draw date and time boxes their own way: a built-in
+   minimum width that can push the box past the card, centered text, and
+   extra height. Plain boxes instead, sized like the select beside them. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; }
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.polls-page input[type="date"], .polls-page input[type="time"] { height: 46px; min-height: 46px; padding: 0 12px; line-height: 44px; }
 .poll-list { display: grid; gap: 0; }
 .poll-card h2 { margin: 4px 0 2px; }
 .poll-time { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; color: var(--pb-lime, var(--neon, #D9E03C)); }
