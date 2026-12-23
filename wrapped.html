@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <title>Wrapped — Pickleball</title>
-  <meta name="description" content="The league’s year in review: busiest day, best duo, hottest streak and more." />
+  <meta name="description" content="Your year and every league night, wrapped: tap your name and open the ball." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="FreightWise Pickleballers" />
   <meta property="og:title" content="Wrapped · FreightWise Pickleballers" />
-  <meta property="og:description" content="The league’s year in review: busiest day, best duo, hottest streak and more." />
+  <meta property="og:description" content="Your year and every league night, wrapped: tap your name and open the ball." />
   <meta property="og:url" content="https://njohnsen-oss.github.io/pickleball-league/wrapped.html" />
   <meta property="og:image" content="https://njohnsen-oss.github.io/pickleball-league/icons/social-card.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" />
   <link rel="preload" href="theme/fonts/graduate-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="theme/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="theme/fonts/inter-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="theme/css/pickleballers-theme.css" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/night.css" />
@@ -54,23 +54,12 @@
   <header class="top-bar"><h1 id="wr-title">Wrapped</h1><button id="settings-btn" class="settings-link" title="Change data source">⚙</button></header>
   <main>
     <div data-plan-gate="wrapped"></div>
-    <div class="wr-progress" id="wr-progress" aria-hidden="true"><span class="wr-ball" id="wr-ball"></span></div>
-    <section class="wr-deck" id="wr-deck" aria-roledescription="carousel" aria-label="Year in review" tabindex="0">
-      <article class="wr-card wr-loading" id="wr-loading" role="status" aria-live="polite">
-        <p class="wr-lead">Adding up the year…</p>
-      </article>
+    <section class="wr-home" id="wr-home">
+      <div class="wr-when" id="wr-when" role="group" aria-label="Pick a year or a league night" hidden></div>
+      <h2 class="wr-hero" id="wr-hero">Your year, wrapped.</h2>
+      <p class="wr-lede" id="wr-lede" role="status">Adding up the year…</p>
+      <ul class="wr-tiles" id="wr-tiles"></ul>
     </section>
-    <div class="wr-nav" id="wr-nav" hidden>
-      <button type="button" class="btn secondary" id="wr-prev">Back</button>
-      <span class="wr-count" id="wr-count" aria-live="polite"></span>
-      <button type="button" class="btn" id="wr-next">Next</button>
-    </div>
-    <div class="wr-pick" id="wr-pick" hidden>
-      <label for="wr-player">Whose year?</label>
-      <select id="wr-player"><option value="">The whole league</option></select>
-      <label for="wr-year" class="wr-year-label" hidden>Year</label>
-      <select id="wr-year" hidden></select>
-    </div>
   </main>
   <nav class="tab-bar">
     <a href="index.html">
@@ -98,12 +87,26 @@
       Players
     </a>
   </nav>
+  <!-- One story, full screen: a ball to tap open, then cards to swipe. -->
+  <div class="wr-story" id="wr-story" role="dialog" aria-modal="true" aria-label="Wrapped" hidden>
+    <div class="wr-phone" id="wr-phone">
+      <div class="wr-bar">
+        <div class="wr-progress" aria-hidden="true"><div class="wr-segments" id="wr-segments"></div><span class="wr-ball" id="wr-ball"></span></div>
+        <button type="button" class="wr-close" id="wr-close" aria-label="Close">×</button>
+      </div>
+      <span class="visually-hidden" id="wr-count" aria-live="polite"></span>
+      <div class="wr-deck" id="wr-deck" aria-roledescription="carousel" tabindex="0"></div>
+    </div>
+    <button type="button" class="wr-step" id="wr-prev" aria-label="Back">‹</button>
+    <button type="button" class="wr-step" id="wr-next" aria-label="Next">›</button>
+  </div>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/league.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/wrapped-core.js"></script>
+  <script src="js/wrapped-cards.js"></script>
   <script src="js/wrapped.js"></script>
 </body>
 </html>
