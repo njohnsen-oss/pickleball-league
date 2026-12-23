@@ -509,11 +509,17 @@ function wrappedPartnerCard(s, p, minGames) {
     .sort((x, y) => (y.wins / y.games) - (x.wins / x.games) || y.wins - x.wins || x.name.localeCompare(y.name));
   const best = rated[0];
   const most = all[0];
+  // Two or more level at the top: naming one of them would be unfair.
+  const level = best ? rated.filter((r) => r.wins === best.wins && r.games === best.games).length : 0;
+  const head = !best ? `Most often with ${s.short[most.name]}.`
+    : level < 2 ? `Best with ${s.short[best.name]}: ${wrappedRecord(best.wins, best.games)}.`
+      : best.wins === best.games ? `Unbeaten with ${rated.filter((r) => r.wins === r.games).length} partners.`
+        : `${level} partners level at ${wrappedRecord(best.wins, best.games)}.`;
   const rows = all.slice(0, 5);
   if (best && !rows.includes(best)) rows[rows.length - 1] = best;
   return {
     key: 'partners', kind: 'pairs', kicker: 'Your partners',
-    head: best ? `Best with ${s.short[best.name]}: ${wrappedRecord(best.wins, best.games)}.` : `Most often with ${s.short[most.name]}.`,
+    head,
     rows: wrappedPairRows(s, rows, 5),
     text: best && best !== most ? `You played most with ${s.short[most.name]}: ${wrappedCount(most.games, 'game')}.`
       : all.length > 1 ? `${wrappedCount(all.length, 'different partner')} in all.` : '',

@@ -60,6 +60,14 @@ assert.deepStrictEqual(card(pat, 'rating').big, { n: 8, pre: '+' });
 assert.strictEqual(card(pat, 'rating').text, 'Your high point was +9 on Mar 1.');
 assert.strictEqual(card(pat, 'streak').text, 'Mar 1.'); // two runs of 2: the first one counts
 assert.strictEqual(card(pat, 'partners').head, 'Best with Kim: 3–1.');
+// Partners level at the top share the headline, so nobody is left out.
+const mixed = W.wrappedStats([
+  G('m1', '2026-05-05T17:00:00', ['Pat', 'Kim'], ['Lee', 'Sam'], 11, 5),
+  G('m2', '2026-05-05T17:20:00', ['Pat', 'Lee'], ['Kim', 'Sam'], 11, 6),
+  G('m3', '2026-05-05T17:40:00', ['Pat', 'Sam'], ['Kim', 'Lee'], 7, 11),
+], W.wrappedNightSpan('2026-05-05'));
+assert.strictEqual(card(W.wrappedStory(mixed, 'Pat'), 'partners').head, 'Unbeaten with 2 partners.');
+assert.strictEqual(card(W.wrappedStory(mixed, 'Sam'), 'partners').head, 'Most often with Kim.'); // no wins with anyone
 const lee = W.wrappedStory(year, 'Lee');
 assert.deepStrictEqual(card(lee, 'rating').big, { n: 7, pre: '−' }); // -5 -3 +7 -4 -2
 assert.strictEqual(card(lee, 'rivals').head, 'Pat took 4 of 5 from you.');

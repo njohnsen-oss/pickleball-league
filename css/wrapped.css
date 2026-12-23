@@ -146,14 +146,16 @@ body.wr-open { overflow: hidden; }
     radial-gradient(90% 40% at 50% 108%, color-mix(in srgb, var(--neon) 34%, transparent), transparent 70%),
     var(--bg);
 }
-/* Every card stands on the court, seen from the baseline. */
+/* Cards stand on the court, seen from the baseline. It stays below the words;
+   the first card has its big icon instead. */
 .wr-card::before {
   --court: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 240' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23000'%3E%3Cpath stroke-width='.7' d='M62 4v240M138 4v240M100 4v84'/%3E%3Cpath stroke-width='2' d='M62 4h76M62 88h76'/%3E%3C/g%3E%3C/svg%3E");
-  content: ""; position: absolute; left: -45%; right: -45%; top: 76%; height: 60%; pointer-events: none; opacity: .22;
+  content: ""; position: absolute; left: -45%; right: -45%; top: 87%; height: 42%; pointer-events: none; opacity: .22;
   background: currentColor; transform: perspective(420px) rotateX(58deg); transform-origin: 50% 0;
   -webkit-mask: var(--court) center / 100% 100% no-repeat; mask: var(--court) center / 100% 100% no-repeat;
 }
 .wr-card.wr-dark::before { opacity: .4; }
+.wr-card.wr-is-title::before { content: none; }
 .wr-inner {
   position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none;
   padding: calc(64px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) calc(34px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
