@@ -51,6 +51,9 @@ function fakeAuth() {
   ok(PO.todayIn(Date.parse('2026-12-23T04:30:00Z'), tz) === '2026-12-22', 'today is the league’s today (10:30 PM the day before)');
   ok(PO.dayLabel('2026-12-24') === 'Thu, Dec 24' && PO.timeLabel('17:30', 90) === '5:30 PM to 7:00 PM', 'labels');
   ok(PO.timeLabel('11:00', 120) === '11:00 AM to 1:00 PM' && PO.timeLabel('23:00', 120) === '11:00 PM to 1:00 AM', 'labels across noon and midnight');
+  const short = [['14:00', 120], ['17:30', 90], ['17:30', 120], ['11:00', 120], ['11:30', 60], ['12:00', 60], ['09:15', 45], ['23:00', 120], ['22:00', 120], ['00:00', 60]]
+    .map(([t, m]) => PO.shortTimeLabel(t, m)).join(' | ');
+  ok(short === '2 to 4 PM | 5:30 to 7 PM | 5:30 to 7:30 PM | 11 AM to 1 PM | 11:30 AM to 12:30 PM | 12 to 1 PM | 9:15 to 10 AM | 11 PM to 1 AM | 10 PM to 12 AM | 12 to 1 AM', 'short times for a notice: ' + short);
 
   // The world: FreightWise, plus a new league with an owner, admin, scorer, player.
   let clock = Date.parse('2026-12-22T15:00:00Z'); // 9 AM in Chicago
@@ -113,12 +116,12 @@ function fakeAuth() {
   ok(first.push.sent === 3, 'the owner hears how many phones got it');
   ok(notices.length === 1 && notices[0].slug === L, 'one notice, to this league');
   const msg = notices[0].message;
-  ok(msg.kind === 'polls' && msg.title === 'Who’s playing?' && msg.body === 'Thu, Dec 24, 5:30 PM to 7:00 PM. Court 3, bring water. Tap to answer.', 'notice words: ' + msg.body);
+  ok(msg.kind === 'polls' && msg.title === 'Who’s playing?' && msg.body === 'Thu, Dec 24, 5:30 to 7 PM\nCourt 3, bring water', 'notice words: ' + msg.body);
   ok(msg.url === 'polls.html?league=' + L + '#poll-' + first.poll.id && msg.tag === 'poll-' + first.poll.id, 'the notice opens this poll in this league');
   ok(msg.ttl === Math.floor((Date.parse('2026-12-24T23:30:00Z') - clock) / 1000), 'the notice expires when play starts');
   const second = await post({ ...ask, session: people.admin.token, date: '2026-12-29', startTime: '12:00', minutes: 60, note: '' });
   ok(second.ok && second.poll.createdBy === 'Ada Admin', 'an admin starts one too');
-  ok(PO.pollMessage(second.poll, L, clock).body === 'Tue, Dec 29, 12:00 PM to 1:00 PM. Tap to answer.', 'no note, no extra words');
+  ok(PO.pollMessage(second.poll, L, clock).body === 'Tue, Dec 29, 12 to 1 PM', 'no note, one line');
 
   // 4. Reading polls: members only in a private league.
   ok(/private/.test(err(await post({ action: 'getPolls', league: L }))), 'a visitor can’t see a private league’s polls');
@@ -223,6 +226,7 @@ function fakeAuth() {
   ok(calls.length === 1 && /results-only/.test(calls[0].url), 'results still go only to phones that picked them');
   const payload = P.pushPayload(PO.pollMessage(first.poll, L, Date.parse('2026-12-22T15:00:00Z')));
   ok(payload.notification.navigate === 'https://njohnsen-oss.github.io/pickleball-league/polls.html?league=' + L + '#poll-' + first.poll.id, 'iPhones open the poll page by themselves');
+  ok(payload.notification.body === 'Thu, Dec 24, 5:30 to 7 PM\nCourt 3, bring water' && payload.body === payload.notification.body, 'the note goes on its own line, for iPhones and for the rest');
 
   console.log(`POLLS BACKEND TESTS PASSED (${checks} checks)`);
 })().catch((e) => { console.error(e); process.exit(1); });

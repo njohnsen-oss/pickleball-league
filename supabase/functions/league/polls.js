@@ -98,14 +98,23 @@ export function timeLabel(startTime, minutes) {
   return clock(start) + ' to ' + clock(start + minutes);
 }
 
+// The same, short enough for one line of a phone notice: "2 to 4 PM",
+// "5:30 to 7 PM", "11 AM to 1 PM".
+export function shortTimeLabel(startTime, minutes) {
+  const [start, end] = timeLabel(startTime, minutes).replace(/:00/g, '').split(' to ');
+  const sameHalf = start.slice(-2) === end.slice(-2);
+  return (sameHalf ? start.slice(0, -3) : start) + ' to ' + end;
+}
+
 // The push notice for a new poll. It opens the poll in that league.
+// Phase 22b: the day and time on one line, the note on the next, no periods.
 export function pollMessage(poll, slug, nowMs) {
-  const when = dayLabel(poll.date) + ', ' + timeLabel(poll.startTime, poll.minutes);
+  const when = dayLabel(poll.date) + ', ' + shortTimeLabel(poll.startTime, poll.minutes);
   const secsLeft = Math.floor((Date.parse(poll.closesAt) - nowMs) / 1000);
   return {
     kind: 'polls',
     title: 'Who’s playing?',
-    body: when + (poll.note ? '. ' + poll.note : '') + '. Tap to answer.',
+    body: when + (poll.note ? '\n' + poll.note : ''),
     url: 'polls.html?league=' + encodeURIComponent(slug) + '#poll-' + poll.id,
     tag: 'poll-' + poll.id,
     // The notice is no use after play starts; push services keep it 4 weeks at most.
