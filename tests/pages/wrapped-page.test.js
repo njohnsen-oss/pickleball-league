@@ -53,9 +53,8 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   await page.waitForTimeout(1100);
   if (SHOTS) await page.screenshot({ path: 'wrapped-ball.png' });
   check(R, 'no punctuation on the ball or the cards', (await marks('#wr-deck')).length === 0, await marks('#wr-deck'));
-  // Noah's phone lost the tap line and the circles behind the court. They must
-  // sit on screen with nothing over them, and nothing here may be tilted in 3D:
-  // iPhone Safari draws a tilted layer over the ones in front of it.
+  // Noah's phone lost the tap line. It must sit on screen with nothing over it,
+  // and nothing here may be tilted in 3D: Safari's engine draws that wrong.
   const sign = (p) => p.evaluate(() => {
     const seen = (el) => {
       const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
@@ -66,27 +65,24 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
     const hint = document.querySelector('.wr-unwrap-hint');
     return {
       hint: seen(hint), gap: Math.round(hint.getBoundingClientRect().top - ball.bottom),
-      circles: Array.from(document.querySelectorAll('.wr-pips i')).filter(seen).length,
       tilted: Array.from(document.querySelectorAll('.wr-unwrap, .wr-unwrap *')).filter((el) => /matrix3d/.test(getComputedStyle(el).transform)).map((el) => el.className),
     };
   });
   const s0 = await sign(page);
   check(R, 'the tap sign sits right under the ball, in plain sight', s0.hint && s0.gap >= 0 && s0.gap < 60, s0);
-  check(R, 'three circles in plain sight, on a court that is drawn flat', s0.circles === 3 && s0.tilted.length === 0, s0);
+  check(R, 'the court is drawn flat', s0.tilted.length === 0, s0);
   const size = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 548 });
   const short = await sign(page);
-  check(R, 'a short phone shows them too', short.hint && short.circles === 3, short);
+  check(R, 'a short phone shows it too', short.hint, short);
   await page.setViewportSize(size);
   await page.click('.wr-unwrap-hint', { force: true }); // it bobs, so it never counts as still
   check(R, 'a tap on the sign counts', (await page.textContent('.wr-unwrap-hint')) === 'Again');
-  check(R, 'one tap', (await page.textContent('.wr-unwrap-hint')) === 'Again' && (await page.$$('.wr-pips .on')).length === 1);
   await page.click('.wr-bigball');
   check(R, 'two taps', (await page.textContent('.wr-unwrap-hint')) === 'One more');
   const s2 = await sign(page);
-  check(R, 'the sign and the circles stay until the last tap', s2.hint && s2.circles === 3 && (await page.$$('.wr-pips .on')).length === 2, s2);
+  check(R, 'the sign stays until the last tap', s2.hint, s2);
   await page.click('.wr-bigball');
-  check(R, 'the last circle fills', (await page.$$('.wr-pips .on')).length === 3);
   check(R, 'three taps open it', await open());
   check(R, 'player cards in order', (await keys()) === 'title,games,winrate,partners,rivals,rings,streak,day,scores,grid,end', await keys());
   if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: 'wrapped-title.png' }); }

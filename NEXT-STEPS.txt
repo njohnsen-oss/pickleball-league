@@ -145,8 +145,8 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                      games. Pure data, no look (Phase 13, rebuilt Phase 21).
   js/wrapped-cards.js  draws each card; css/wrapped.css has colors and motion.
   js/wrapped.js        the page: player tiles, the ball (3 taps), the story.
-                       Keep 3D transforms off the ball screen: iPhone Safari
-                       can draw a tilted layer over the ones in front.
+                       Keep 3D transforms off the ball screen: Safari's
+                       engine drew the tilted court skewed and cut off.
                      Links: ?year= or ?night=YYYY-MM-DD, &player= or
                      &view=league. Nights go by the league's clock (Central).
                      The wording has no punctuation: a new thought starts
