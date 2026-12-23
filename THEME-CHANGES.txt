@@ -29,8 +29,8 @@
 - Image and page links are absolute (https://njohnsen-oss.github.io/pickleball-league/...), because preview bots don't follow relative paths.
 
 ## The 3D neon ball and live effects (Phase 23)
-- Noah picked the "Glossy" look on 2026-12-23. The ball is ray-traced to pictures by `tools/make-ball.py` (needs Python with numpy and Pillow): `theme/textures/ball-3d.webp` (still, glow included) and `ball-spin.webp` (18 frames of 4 degrees; the holes repeat every 72, so it loops). Pictures look the same on an iPhone, a TV and a laptop.
+- Noah picked the "Glossy" look on 2026-12-23. The ball is ray-traced to pictures by `tools/make-ball.py` (needs Python with numpy and Pillow): `theme/textures/ball-3d.webp` (still, glow included) `ball-spin.webp` (18 frames of 4 degrees; the holes repeat every 72, so it loops) and `ball-close.webp` (a big sharp one for the game start, where the ball fills the screen). Pictures look the same on an iPhone, a TV and a laptop.
 - Theme tokens added: `--pb-glow-ball`, `--pb-glow-ball-soft`, `--pb-glow-fault`, `--pb-tex-ball-3d`, `--pb-tex-ball-spin` (css, json and js copies).
-- `css/ball-fx.css` + `js/ball-fx.js`: the turning ball (`.ball3d`), the waiting loop (`.ball-wait`) and the effects. The new ball is on the TV, the scorer, Wrapped and the empty bracket and team pages.
+- `css/ball-fx.css` + `js/ball-fx.js`: the turning ball (`.ball3d`), the scorer's small bouncing ball (`.ball-wait`) and the effects. The TV's rally over the net and its paddle hit are the ones from before, with the new ball. The new ball is on the TV, the scorer, Wrapped and the empty bracket and team pages.
 - The tiny ball on the court and in badges stays a vector drawing (`pickleballSvg()`), in the new look: it's redrawn on every tap, and a picture could blink there.
 - `ball-neon.svg` and `iso-ball.svg` are no longer used by the app. They're still in `theme/`. The crest and app icons keep their own ball.

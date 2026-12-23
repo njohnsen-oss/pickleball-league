@@ -1032,7 +1032,7 @@ body.matchmaking-page header.top-bar h1 { font-size: clamp(1.4rem, 6.4vw, 2.1rem
 /* TV standby: the bracket in progress. */
 .tv-waiting { position: relative; }
 .tv-waiting.with-bracket { justify-content: flex-start; gap: calc(var(--pad) * 0.45); }
-.tv-waiting.with-bracket p { display: none; }
+.tv-waiting.with-bracket .tv-rally, .tv-waiting.with-bracket p { display: none; }
 .tv-waiting.with-bracket h1 { font-size: clamp(14px, 2.6vmin, 34px); opacity: 0.7; animation: none; }
 .tv-waiting.with-bracket .tv-qr-card { position: absolute; right: 0; bottom: 0; padding: 0.5em 0.7em; font-size: clamp(10px, 1.5vmin, 20px); }
 .tv-waiting.with-bracket .tv-qr-card .tv-qr { width: clamp(48px, 9vmin, 120px); }

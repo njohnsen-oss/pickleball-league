@@ -130,11 +130,11 @@ function render() {
     if (typeof applyTeamColors === 'function') applyTeamColors(document.body, live.setup.colors);
     const state = replayLiveGame(live.setup, live.events);
     if (!state.over) {
-      const from = screen;
+      const fromIdle = screen === 'waiting' || screen === 'final';
       const isNewGame = !shown || shown.requestId !== live.requestId;
       setScreen('live');
       renderLive(live, state);
-      if ((from === 'waiting' || from === 'final') && isNewGame) playStartTransition(from);
+      if (fromIdle && isNewGame) playStartTransition();
     } else if (!snapshot.updatedAt || Date.now() - snapshot.updatedAt < finalHoldMs(live)) {
       setScreen('final');
       renderFinal(live, state);
@@ -204,7 +204,7 @@ function flash(text, side) {
   const el = $('tv-flash');
   el.textContent = text;
   el.className = 'tv-flash side-' + side.toLowerCase();
-  bump(el, 'show', 950);
+  bump(el, 'show', 1600);
 }
 
 function rallyFeedHtml(setup, state, isNew) {
@@ -250,7 +250,7 @@ function renderLive(live, state) {
     const score = String(state.scores[side]);
     if (scoreEl.textContent !== score) {
       scoreEl.textContent = score;
-      if (!fresh) { bump(scoreEl, 'bump', 700); bump(team, 'scored', 700); }
+      if (!fresh) { bump(scoreEl, 'bump', 700); bump(team, 'scored', 1000); }
     }
     team.querySelector('.tv-serving-text').textContent = serving
       ? (state.doubles ? `${firstName(state.server)} · ${state.serverNumber === 1 ? '1st' : '2nd'} server` : `${firstName(state.server)} serving`)
@@ -286,22 +286,22 @@ function renderLive(live, state) {
   $('tv-feed').innerHTML = rallyFeedHtml(setup, state, oneMore);
   $('tv-foot-right').textContent = `Rally ${state.rallies.length + 1}`;
 
-  if (!fresh) fxClear(); // anything still moving gives way to the newest rally
+  if (!fresh) { tv.classList.remove('intro-hold'); fxClear(); } // anything still moving gives way to the newest rally
   if (oneMore) {
     const r = state.rallies[state.rallies.length - 1];
     const kind = liveRallyKind(r, state.servingSide, state.doubles);
     const before = replayLiveGame(setup, live.events.slice(0, -1));
     const sideEl = (side) => $('tv-team-' + side.toLowerCase());
-    if (kind === 'point') {
-      const card = sideEl(r.servingSide);
-      fxPointWon(card, card.querySelector('.tv-score'), 'var(--tc)');
-      animateCourtMoves($('tv-court'), before, state);
-    } else {
-      playFaultAnimation($('tv-court'), before, state, { onImpact: () => fxFault([$('tv-live')], Math.max(6, window.innerHeight * 0.009)) });
+    if (kind !== 'point') {
+      playFaultAnimation($('tv-court'), before, state, { shake: 3, onImpact: () => fxFault([$('tv-live')], Math.max(6, window.innerHeight * 0.009)) });
       if (kind === 'sideout') {
         fxLater(() => fxServeSwitch(document.querySelector('.tv-board'), sideEl(before.servingSide).querySelector('.tv-serving'), sideEl(state.servingSide).querySelector('.tv-serving')), 430);
       }
-      setTimeout(() => { if (screen === 'live') flash(kind === 'sideout' ? 'Side out' : '2nd server', state.servingSide); }, 650);
+      setTimeout(() => flash(kind === 'sideout' ? 'Side out' : '2nd server', state.servingSide), 650);
+    } else {
+      const card = sideEl(r.servingSide);
+      fxPointWon(card, card.querySelector('.tv-score'), 'var(--tc)');
+      animateCourtMoves($('tv-court'), before, state);
     }
   }
   shown = { requestId: live.requestId, events: live.events.length };
@@ -492,16 +492,15 @@ function renderSync() {
 // ---------- game-start transition (TV) ----------
 //
 // Plays when the TV goes from standby (or a finished game) to a new game, not
-// when someone opens the link mid-game. The paddle strikes the ball, the ball
-// flies across, and the already drawn board lands behind it (fxGameStart in
-// js/ball-fx.js, under a second). The standby screen fades out meanwhile.
-function playStartTransition(from) {
+// when someone opens the link mid-game. 1.2s total, drawn over the already
+// rendered scoreboard:
+// (the paddle, the ball at the camera, the neon: fxPaddleStart in js/ball-fx.js)
+function playStartTransition() {
   if (fxReduced()) return;
-  if (from === 'waiting') {
-    tv.classList.add('intro-out');
-    setTimeout(() => tv.classList.remove('intro-out'), 210);
-  }
-  fxGameStart([$('tv-team-a'), document.querySelector('.tv-center'), $('tv-team-b'), $('tv-court'), document.querySelector('.tv-side')], { paddle: true });
+  // Keep the standby screen up until the neon covers everything, then swap.
+  tv.classList.add('intro-hold');
+  setTimeout(() => tv.classList.remove('intro-hold'), FX_START_MS * 0.72);
+  fxPaddleStart();
 }
 
 // ---------- TV niceties ----------

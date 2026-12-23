@@ -1,7 +1,9 @@
 """Makes the app's 3D neon ball (Phase 23): theme/textures/ball-3d.webp, the
-still with its glow, and ball-spin.webp, 18 frames of the ball turning.
+still with its glow, ball-spin.webp, 18 frames of the ball turning, and
+ball-close.webp, a big sharp still for the game start, where the ball fills the
+screen.
 
-  python3 tools/make-ball.py [look]      needs numpy and Pillow; about 10 seconds
+  python3 tools/make-ball.py [look]      needs numpy and Pillow; about 20 seconds
 
 The ball is ray-traced: a hollow shell with 40 drilled holes, so the hole walls
 and the inside are real. The light stays put while the ball turns. The holes
@@ -61,13 +63,14 @@ LOOKS = {
                 glow=.3, spec=.8, amb=.08, key=.7, rim=.5, hole_l=.45, wall_l=1, h=.125, bleed=0.0, tubes=1.0),
 }
 
-def render(N, R, look, ss=3, H=None, margin=1.0, simple=None):
+def render(N, R, look, ss=3, H=None, margin=1.0, simple=None, rows=None):   # rows: only this band
     P = dict(LOOKS[look]); P.update(simple or {})
     H = holes() if H is None else H
     D = H @ R.T
     h = P['h']; M = N * ss
     g = ((np.arange(M) + .5) / M * 2 - 1) * margin
-    x, y = np.meshgrid(g, -g)
+    top, end = rows or (0, N)
+    x, y = np.meshgrid(g, -g[top * ss:end * ss])
     r2 = x * x + y * y
     inside = r2 < 1
     z = np.sqrt(np.clip(1 - r2, 0, 1))
@@ -143,7 +146,7 @@ def render(N, R, look, ss=3, H=None, margin=1.0, simple=None):
     # ---- bloom, kept inside the ball's own picture
     lin = np.clip(col, 0, 4) * alpha[..., None]
     k = ss * ss
-    lin = lin.reshape(N, ss, N, ss, 3).mean((1, 3)); a = alpha.reshape(N, ss, N, ss).mean((1, 3))
+    lin = lin.reshape(end - top, ss, N, ss, 3).mean((1, 3)); a = alpha.reshape(end - top, ss, N, ss).mean((1, 3))
     if P['bleed'] or P['tubes']:
         hot = np.clip(lin - (.55 if P['bleed'] else .25), 0, None)
         lin += sum(blur(hot, N * sg) * w for sg, w in ((.012, .5), (.035, .45))) * (a > 0)[..., None]
@@ -157,14 +160,25 @@ TILT = rot([1, 0, 0], 18) @ rot([0, 0, 1], -20)
 FRAMES = 18
 SIZE = 240            # one frame of the spin
 STILL = 512           # the still, glow included; the ball fills 3/4 of it
+CLOSE = 1200          # the close-up, no glow
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'theme', 'textures')
 
 def frame(job):
     look, i = job
     return render(SIZE, TILT @ rot([0, 1, 0], 10 + i * 72 / FRAMES), look, ss=3, margin=1.02)
 
+def band(job):
+    look, top = job
+    return render(CLOSE, TILT @ rot([0, 1, 0], 10), look, ss=2, rows=(top, top + 60))
+
 def main(look='gloss'):
-    with Pool() as pool: frames = pool.map(frame, [(look, i) for i in range(FRAMES)])
+    with Pool() as pool:
+        frames = pool.map(frame, [(look, i) for i in range(FRAMES)])
+        bands = pool.map(band, [(look, y) for y in range(0, CLOSE, 60)])
+    close = Image.new('RGBA', (CLOSE, CLOSE))
+    for i, b in enumerate(bands): close.paste(b, (0, i * 60))
+    close.save(os.path.join(OUT, 'ball-close.webp'), quality=80, alpha_quality=90, method=6)
+
     strip = Image.new('RGBA', (SIZE * FRAMES, SIZE))
     for i, f in enumerate(frames): strip.paste(f, (i * SIZE, 0))
     strip.save(os.path.join(OUT, 'ball-spin.webp'), quality=82, alpha_quality=90, method=6)

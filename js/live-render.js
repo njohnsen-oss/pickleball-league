@@ -160,7 +160,7 @@ if (typeof document !== 'undefined') document.documentElement.style.setProperty(
 // Drawn inside the court diagram (top-down), so height is shown the classic
 // way: the ball grows a little and its shadow slides away the higher it is.
 // The ball leaves the server toward the receiver, stops dead at the net, the
-// board shakes, the ball drops on its own side on a heavy curve,
+// court shakes (~200ms), the ball drops on its own side on a heavy curve,
 // takes two dead bounces and rolls to whoever serves next, where the normal
 // serving ball takes over. It never blocks taps: the next render of the court
 // replaces it, and it's skipped when the device asks for reduced motion.
@@ -173,8 +173,8 @@ function cancelFaultAnimation(courtHost) {
 }
 
 // prev / next: replayLiveGame states before and after the fault.
-// opts: { speed (1 = TV timing), onImpact (called when the ball meets the net:
-// the shake and red flash, fxFault in js/ball-fx.js) }
+// opts: { shakeEl, speed (1 = TV timing), shake (px of the strongest shake step),
+//   onImpact (also called when the ball meets the net: fxFault in js/ball-fx.js) }
 function playFaultAnimation(courtHost, prev, next, opts = {}) {
   const svg = courtHost && courtHost.querySelector('.live-court-svg');
   if (!svg || !svg.animate || !prev || !next) return;
@@ -228,13 +228,26 @@ function playFaultAnimation(courtHost, prev, next, opts = {}) {
     { offset: 1, transform: `rotate(${dir * 240 + spin}deg)` },
   ], { duration: T, fill: 'forwards' });
 
-  // Impact: the net flashes, and the board shakes (opts.onImpact).
+  // Impact: the net flashes and the court shakes.
+  const impact = T * 0.22;
+  const net = svg.querySelector('.live-court-net');
+  const px = opts.shake || 4;
+  const shakeEl = opts.shakeEl || courtHost;
   setTimeout(() => {
     if (!g.isConnected) return;
-    const net = svg.querySelector('.live-court-net');
     if (net && net.animate) net.animate([{ stroke: '#FFFFFF', strokeWidth: 7 }, { stroke: '#D9DEE7', strokeWidth: 4 }], { duration: 260, easing: 'ease-out' });
+    const k = (n) => f(n * px / 4) + 'px';
+    shakeEl.animate([
+      { transform: 'translate(0, 0)' },
+      { transform: `translate(${k(-4)}, ${k(1)})`, offset: 0.15 },
+      { transform: `translate(${k(4)}, ${k(-2)})`, offset: 0.3 },
+      { transform: `translate(${k(-3)}, ${k(2)})`, offset: 0.45 },
+      { transform: `translate(${k(2)}, ${k(-1)})`, offset: 0.6 },
+      { transform: `translate(${k(-1)}, 0)`, offset: 0.8 },
+      { transform: 'translate(0, 0)' },
+    ], { duration: 200, easing: 'ease-out' });
     if (opts.onImpact) opts.onImpact();
-  }, T * 0.22);
+  }, impact);
 
   // Hand over to the normal serving ball.
   setTimeout(() => {
@@ -246,7 +259,7 @@ function playFaultAnimation(courtHost, prev, next, opts = {}) {
 
 // ---------- the paddle ----------
 //
-// An original paddle for the TV's game start (fxGameStart, js/ball-fx.js), in the modern elongated
+// An original paddle for the game-start transition, in the modern elongated
 // style: tall face with rounded top corners and squarer bottom, thin neon edge
 // guard, black carbon-weave face, long black wrapped grip with a flared butt.
 // Proportioned like a standard elongated paddle (face ~41% as wide as the

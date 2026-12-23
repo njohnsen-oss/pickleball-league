@@ -1,7 +1,7 @@
 // The 3D neon ball and the live effects (Phase 23), shared by the TV
 // (live-view.js) and the scorer (live-game.js). Looks in css/ball-fx.css.
 //
-//   fxGameStart   the ball flies across and the board builds behind it
+//   fxPaddleStart the paddle hits the ball into the screen, then the game shows
 //   fxPointWon    a burst from the score that just went up
 //   fxServeSwitch the board slides and the ball rolls to the side now serving
 //   fxFault       a quick shake with one red flash
@@ -9,7 +9,8 @@
 // Rules every effect keeps:
 //   - It only draws. Scoring never waits for it, and an error in here can't
 //     reach the scorer (fxSafe).
-//   - It's over in under a second and never covers a score.
+//   - It's over in under a second and never covers a score. (The game start is
+//     1.2 s, as it always was on the TV: there's no score to read yet.)
 //   - It can't be tapped, and the Point and Fault buttons never move.
 //   - It's skipped when the phone or TV asks for reduced motion.
 //   - The next tap clears whatever is still running (fxClear).
@@ -65,60 +66,72 @@ function fxNode(host, className, html, ms) {
 
 // ---------- a game starts ----------
 //
-// pieces: the parts of the board, already drawn in place. Each one lands as
-// the ball passes over it. opts.paddle: the TV's paddle hits the ball first.
-const FX_START_MS = 960;
+// The TV's game start, since before Phase 23 (the ball got its 3D look then),
+// and the scorer's too. 1.2s total, drawn over the already rendered scoreboard:
+//   0-250ms    paddle sweeps in from the bottom right and strikes the ball
+//   250-450ms  paddle follows through and recoils
+//   250-800ms  ball flies at the camera (scale 1 -> 50) with a ghost trail
+//   700-950ms  neon covers the screen
+//   950-1200ms neon fades away to reveal the live game
+// opts.stage: a dark stage behind it until the neon covers (the scorer; the TV
+// keeps its standby screen up instead).
+const FX_START_MS = 1200;
 
-function fxGameStart(pieces, opts = {}) {
+function fxPaddleStart(opts = {}) {
   fxSafe(() => {
     fxClear();
-    const W = window.innerWidth, H = window.innerHeight;
-    const size = Math.round(Math.min(W, H) * (opts.paddle ? 0.24 : 0.3));
-    const hit = opts.paddle ? 170 : 0; // ms until the ball leaves
-    const flight = opts.paddle ? 500 : 560;
-    const from = opts.paddle ? [W * 0.1, H * 0.62] : [-size, H * 0.5];
-    const to = [W + size, H * (opts.paddle ? 0.34 : 0.3)];
-    const lift = H * 0.07;
-    const at = (p) => [from[0] + (to[0] - from[0]) * p, from[1] + (to[1] - from[1]) * p - Math.sin(p * Math.PI) * lift];
+    const W = window.innerWidth, H = window.innerHeight, T = FX_START_MS;
+    const ballHtml = '<img src="theme/textures/ball-close.webp" alt="" decoding="sync" />';
+    const layer = fxNode(document.body, 'tv-intro', (opts.stage ? '<div class="tv-intro-stage"></div>' : '')
+      + '<div class="tv-intro-paddle">' + paddleSvg() + '</div>'
+      + [3, 2, 1].map((n) => `<div class="tv-intro-ball ghost g${n}">${ballHtml}</div>`).join('')
+      + `<div class="tv-intro-ball">${ballHtml}</div>`
+      + '<div class="tv-intro-flood"></div>', T + 80);
 
-    const layer = fxNode(document.body, 'fx-start', (opts.paddle && typeof paddleSvg === 'function' ? '<div class="fx-paddle-hit">' + paddleSvg() + '</div>' : '')
-      + '<div class="fx-flyer"><span class="fx-trail"></span>' + ball3dHtml('fast') + '</div>', FX_START_MS + 40);
-    layer.style.setProperty('--ball', size + 'px');
+    const b = Math.round(Math.min(W, H) * 0.09);
+    const hitX = W * 0.58, hitY = H * 0.52; // where paddle meets ball
+    const pH = Math.round(H * 0.68), pW = Math.round(pH * 135 / 300);
+    const paddle = layer.querySelector('.tv-intro-paddle');
+    Object.assign(paddle.style, { width: pW + 'px', height: pH + 'px', left: (hitX - pW * 0.5) + 'px', top: (hitY - pH * (90 / 300)) + 'px' });
+    // Pivot at the grip, like a wrist swing.
+    paddle.style.transformOrigin = `50% ${(280 / 300) * 100}%`;
+    fxAnimate(paddle, [
+      { offset: 0, transform: `translate(${W * 0.45}px, ${H * 0.7}px) rotate(-55deg)`, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+      { offset: 0.21, transform: 'translate(0, 0) rotate(6deg)', easing: 'cubic-bezier(0.3, 0, 0.3, 1)' }, // contact, slight overshoot
+      { offset: 0.3, transform: `translate(${-W * 0.02}px, ${-H * 0.01}px) rotate(14deg)`, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' }, // follow-through
+      { offset: 0.38, transform: 'translate(0, 0) rotate(-3deg)', easing: 'ease-out' }, // recoil
+      { offset: 0.6, transform: `translate(${W * 0.2}px, ${H * 0.5}px) rotate(20deg)`, opacity: 1, easing: 'ease-in' },
+      { offset: 0.75, transform: `translate(${W * 0.35}px, ${H * 0.8}px) rotate(30deg)`, opacity: 0 },
+      { offset: 1, opacity: 0 },
+    ], { duration: T, fill: 'forwards' });
 
-    const flyer = layer.querySelector('.fx-flyer');
-    const steps = [0, 0.25, 0.5, 0.75, 1];
-    const place = (p) => { const [x, y] = at(p); return `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`; };
-    fxAnimate(flyer, steps.map((p) => ({ offset: p, transform: place(p) })), { duration: flight, delay: hit, fill: 'both', easing: 'linear' });
-    if (opts.paddle) {
-      fxAnimate(flyer, [{ opacity: 0 }, { opacity: 1 }], { duration: 90, fill: 'both' });
-      const pH = Math.round(H * 0.5), pW = Math.round(pH * 0.45);
-      const paddle = layer.querySelector('.fx-paddle-hit');
-      Object.assign(paddle.style, { width: pW + 'px', height: pH + 'px', left: Math.round(from[0] - pW * 0.72) + 'px', top: Math.round(from[1] - pH * 0.3) + 'px' });
-      fxAnimate(paddle, [
-        { offset: 0, transform: `translate(${-W * 0.16}px, ${H * 0.3}px) rotate(-70deg)`, opacity: 1, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
-        { offset: 0.36, transform: 'translate(0, 0) rotate(4deg)', opacity: 1, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' }, // contact
-        { offset: 0.58, transform: `translate(${W * 0.03}px, ${-H * 0.03}px) rotate(26deg)`, opacity: 1, easing: 'ease-in' },
-        { offset: 1, transform: `translate(${-W * 0.12}px, ${H * 0.4}px) rotate(-10deg)`, opacity: 0 },
-      ], { duration: hit / 0.36, fill: 'both' });
-      fxLater(() => fxRing(layer, from[0], from[1], size * 0.9, 'var(--pb-lime-hi)', 320), hit);
-    }
-    fxAnimate(layer.querySelector('.fx-trail'), [
-      { transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.25 }, { transform: 'scaleX(1)', opacity: 0.9 },
-    ], { duration: flight, delay: hit, fill: 'both' });
-
-    const land = 260;
-    pieces.filter(Boolean).forEach((el) => {
-      const r = el.getBoundingClientRect();
-      if (!r.width) return;
-      const across = Math.min(1, Math.max(0, (r.left + r.width / 2 - from[0]) / (to[0] - from[0])));
-      const down = Math.min(1, Math.max(0, r.top / H)) * 90; // stacked parts land top to bottom
-      const delay = Math.min(FX_START_MS - land, hit + flight * across + down);
-      fxAnimate(el, [
-        { opacity: 0, transform: 'translateY(26px) scale(0.94)' },
-        { opacity: 1, transform: 'translateY(-4px) scale(1.012)', offset: 0.65 },
-        { opacity: 1, transform: 'none' },
-      ], { duration: land, delay, fill: 'backwards', easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    // Ball: waits at the contact point, then flies at the camera toward the
+    // center. It's a picture, so it's laid out big and starts scaled down
+    // (z times): the browser then draws it sharp when it's close, not from a
+    // small copy. On screen it still goes from b to 50 times b.
+    const z = Math.max(1, Math.min(12, 1200 / b)), big = b * z;
+    const at = (x, y, scale, turn) => `translate(${x - big / 2}px, ${y - big / 2}px) scale(${scale / z}) rotate(${turn}deg)`;
+    const ballFrames = [
+      { offset: 0, transform: at(hitX, hitY, 1, 0), opacity: 0 },
+      { offset: 0.08, opacity: 1 },
+      { offset: 0.21, transform: at(hitX, hitY, 1, 0), easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
+      { offset: 0.67, transform: at(W / 2, H / 2, 50, 320), opacity: 1 },
+      { offset: 0.8, transform: at(W / 2, H / 2, 50, 340), opacity: 0 },
+      { offset: 1, opacity: 0 },
+    ];
+    layer.querySelectorAll('.tv-intro-ball').forEach((el) => {
+      el.style.width = el.style.height = big + 'px';
+      const ghost = el.classList.contains('ghost') ? Number(el.className.match(/g(\d)/)[1]) : 0;
+      const k = [1, 0.45, 0.25, 0.12][ghost]; // ghosts trail behind, fainter, as a motion blur
+      fxAnimate(el, ballFrames.map((fr) => (fr.opacity == null ? fr : { ...fr, opacity: fr.opacity * k })), { duration: T, delay: ghost * 28, fill: 'both' });
     });
+
+    fxAnimate(layer.querySelector('.tv-intro-flood'), [
+      { offset: 0, opacity: 0 }, { offset: 0.58, opacity: 0 },
+      { offset: 0.7, opacity: 1 }, { offset: 0.79, opacity: 1, easing: 'ease-in-out' },
+      { offset: 1, opacity: 0 },
+    ], { duration: T, fill: 'forwards' });
+    if (opts.stage) fxAnimate(layer.querySelector('.tv-intro-stage'), [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: T * 0.72, fill: 'both' });
   });
 }
 
@@ -217,6 +230,7 @@ function fxFault(parts, px = 7) {
     fxAnimate(flash, [{ opacity: 0 }, { opacity: 1, offset: 0.16 }, { opacity: 0.75, offset: 0.4 }, { opacity: 0 }], { duration: FX_FAULT_MS, fill: 'both', easing: 'ease-out' });
     const k = (n) => ((n * px) / 8).toFixed(1) + 'px';
     const frames = [[0, 0], [-8, 2], [7, -3], [-6, 3], [4, -2], [-2, 1], [0, 0]].map(([x, y]) => ({ transform: `translate(${k(x)}, ${k(y)})` }));
-    parts.filter(Boolean).forEach((el) => fxAnimate(el, frames, { duration: 340, easing: 'linear' }));
+    // Added to the court's own shake (playFaultAnimation), not in place of it.
+    parts.filter(Boolean).forEach((el) => fxAnimate(el, frames, { duration: 340, easing: 'linear', composite: 'add' }));
   });
 }

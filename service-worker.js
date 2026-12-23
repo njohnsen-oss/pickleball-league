@@ -63,6 +63,7 @@ const STATIC_ASSETS = [
   './theme/textures/ball-neon.svg',
   './theme/textures/ball-3d.webp',
   './theme/textures/ball-spin.webp',
+  './theme/textures/ball-close.webp',
   './theme/textures/court-lines.svg',
   './js/config.js',
   './js/api.js',

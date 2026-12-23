@@ -539,10 +539,10 @@ function startGame() {
   playScorerStart();
 }
 
-// The ball flies across and the scoreboard lands behind it, while Point and
-// Fault say "Get ready" anyway (js/ball-fx.js).
+// The TV's paddle hit, on the phone too, while Point and Fault say "Get ready"
+// anyway. It's over before they can be tapped (START_HOLD_MS).
 function playScorerStart() {
-  fxGameStart([$('live-team-a'), document.querySelector('.live-call-row'), $('live-call-caption'), $('live-team-b'), document.querySelector('.live-court-wrap')]);
+  fxPaddleStart({ stage: true });
 }
 
 function startHoldActive() {
@@ -599,7 +599,7 @@ function tap(result) {
   fxClear(); // anything still moving gives way to this tap
   const tile = (side) => $('live-team-' + side.toLowerCase());
   if (result === 'Fault') {
-    playFaultAnimation($('live-court'), before, after, { speed: 0.85, onImpact: () => fxFault([document.querySelector('.live-scoreboard'), document.querySelector('.live-court-wrap')], 6) });
+    playFaultAnimation($('live-court'), before, after, { shakeEl: document.querySelector('.live-court-wrap'), speed: 0.85, shake: 4, onImpact: () => fxFault([document.querySelector('.live-scoreboard'), document.querySelector('.live-court-wrap')], 6) });
     if (after.servingSide !== before.servingSide) {
       fxLater(() => fxServeSwitch(document.querySelector('.live-tiles'), tile(before.servingSide).querySelector('.live-tile-serving'), tile(after.servingSide).querySelector('.live-tile-serving')), 380);
     }

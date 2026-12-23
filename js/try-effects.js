@@ -6,7 +6,7 @@
 (() => {
   const onTv = typeof VIEW_TRY !== 'undefined' && VIEW_TRY;
   const NAMES = { sideA: ['Riley Brooks', 'Quinn Avery'], sideB: ['Morgan Ellis', 'Casey Rowe'] }; // made up
-  const EFFECT_MS = 1500; // from one effect to the next in "Play all"
+  const EFFECT_MS = 2300; // from one effect to the next in "Play all" (the TV's label stays up 1.6 s)
   let events = [];
   let id = 0;
   let running = false;
@@ -69,7 +69,7 @@
     document.body.classList.add('try-running');
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     screens.wait(); await pause(3200);
-    begin(); await pause(EFFECT_MS + 700);
+    begin(); await pause(EFFECT_MS);
     for (const k of ['point', 'point', 'side', 'fault', 'side', 'point']) { EFFECTS[k][1](); await pause(EFFECT_MS); }
     running = false;
     document.body.classList.remove('try-running');
