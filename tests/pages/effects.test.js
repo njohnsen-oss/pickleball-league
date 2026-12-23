@@ -36,7 +36,7 @@ async function open(browser, options, file, { reduced = false } = {}) {
   return { ctx, page, calls };
 }
 const errors = [];
-const press = (page, what) => page.click(`.try-panel [data-try="${what}"]`);
+const press = (page, what) => page.evaluate((w) => document.querySelector(`.try-panel [data-try="${w}"]`).click(), what);
 const fxCount = (page) => page.evaluate(() => document.querySelectorAll('.fx').length);
 
 // Presses a try-out button and, the moment `sel` shows up, reads everything in
@@ -66,7 +66,7 @@ const play = (page, what, sel, s) => page.evaluate(async ([w, q, scr]) => {
 async function shots(browser, options, name, file) {
   if (!SHOTS_DIR) return;
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
-  for (const [what, hold] of [['wait', 900], ['start', 330], ['point', 330], ['fault', 330], ['side', 740]]) {
+  await Promise.all([['wait', 900], ['start', 330], ['point', 330], ['fault', 330], ['side', 740]].map(async ([what, hold]) => {
     const { ctx, page } = await open(browser, options, `${file}?try=1&hold=${hold}`);
     await page.waitForSelector('.try-panel');
     await page.waitForTimeout(500);
@@ -75,7 +75,7 @@ async function shots(browser, options, name, file) {
     await page.waitForTimeout(hold + 250);
     await page.screenshot({ path: path.join(SHOTS_DIR, `effects-${name}-${what}.png`) });
     await ctx.close();
-  }
+  }));
 }
 
 const SCREENS = [
@@ -168,8 +168,9 @@ async function realScorer(browser) {
 
 (async () => {
   const browser = await launch();
-  for (const s of SCREENS) { await effects(browser, s); await reduced(browser, s); await shots(browser, s.options, s.name, s.file); }
-  await realScorer(browser);
+  await Promise.all(SCREENS.map((s) => effects(browser, s)));
+  await Promise.all([...SCREENS.map((s) => reduced(browser, s)), realScorer(browser)]);
+  for (const s of SCREENS) await shots(browser, s.options, s.name, s.file);
   await browser.close();
   report('effects', R, errors);
 })().catch((e) => { console.error(e); process.exit(1); });
