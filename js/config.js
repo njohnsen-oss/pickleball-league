@@ -33,11 +33,15 @@ const DEFAULT_LEAGUE_NAME = 'Pickleball League';
 // browser (js/demo-backend.mjs) with made-up leagues, players and test
 // accounts. Nothing is sent anywhere; "Reset practice data" starts it over.
 const DEMO_API_URL = 'demo';
+const LIVE_API_WORD = 'live';
 const PREVIEW_HOSTS = ['raw.githack.com', 'rawcdn.githack.com'];
 
 function resolveApiUrl() {
   const params = new URLSearchParams(window.location.search);
   let url = params.get('api');
+  // `?api=live`: this one page with the real league, on a branch preview.
+  // Not saved, so the next preview still opens the practice copy.
+  if (url === LIVE_API_WORD) return DEFAULT_API_URL;
   if (!url && PREVIEW_HOSTS.indexOf(window.location.hostname) !== -1 && !localStorage.getItem(API_STORAGE_KEY)) url = DEMO_API_URL;
 
   if (url) {
