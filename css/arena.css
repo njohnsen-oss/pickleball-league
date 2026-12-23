@@ -306,7 +306,7 @@ th, td { border-bottom-color: var(--pb-border); }
   left: calc(50% - 75px);
   width: 20.6px;
   height: 20.6px;
-  background: url("../theme/textures/iso-ball.svg") center / contain no-repeat;
+  background: url("../theme/textures/ball-3d.webp") center / contain no-repeat;
   transform: translate(88.1px, 24.1px); /* resting on the near side */
   transform-origin: 50% 85%;
   pointer-events: none;
@@ -399,7 +399,6 @@ th, td { border-bottom-color: var(--pb-border); }
 .tv-score, .tv-call, .tv-final-score, .tv-stat b { font-variant-numeric: tabular-nums; }
 .tv-team { border-radius: var(--pb-radius-xl); }
 .tv-pill.live { background: color-mix(in srgb, var(--pb-danger) 16%, transparent); color: var(--pb-text); }
-.tv-intro-flood { background: var(--pb-gradient-lime-ball); }
 .tv-qr-card, .tv-stat, .tv-feed li { border: 1px solid var(--pb-border); }
 
 /* ---- 15. One lime action per screen: Settings keeps lime for the passcode Save

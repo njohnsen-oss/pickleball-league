@@ -21,6 +21,10 @@ const VIEW_FINAL_HOLD_MS = 30 * 60 * 1000; // a finished, unsaved game stays up 
 const VIEW_SAVED_HOLD_MS = 15 * 1000; // once it's saved, the winner screen stays up this long, then standby
 const VIEW_FEED_SIZE = 7;
 
+// ?try=1: the effects try-out (js/try-effects.js). A made-up game that lives
+// only on this screen: nothing is asked of the league or sent to it.
+const VIEW_TRY = new URLSearchParams(window.location.search).get('try') === '1';
+
 const $ = (id) => document.getElementById(id);
 const tv = $('tv');
 
@@ -59,6 +63,7 @@ function gameKey(live) {
 // ---------- polling ----------
 
 async function poll() {
+  if (VIEW_TRY) return;
   clearTimeout(pollTimer);
   pollTimer = null;
   const started = performance.now();
@@ -125,11 +130,11 @@ function render() {
     if (typeof applyTeamColors === 'function') applyTeamColors(document.body, live.setup.colors);
     const state = replayLiveGame(live.setup, live.events);
     if (!state.over) {
-      const fromIdle = screen === 'waiting' || screen === 'final';
+      const from = screen;
       const isNewGame = !shown || shown.requestId !== live.requestId;
       setScreen('live');
       renderLive(live, state);
-      if (fromIdle && isNewGame) playStartTransition();
+      if ((from === 'waiting' || from === 'final') && isNewGame) playStartTransition(from);
     } else if (!snapshot.updatedAt || Date.now() - snapshot.updatedAt < finalHoldMs(live)) {
       setScreen('final');
       renderFinal(live, state);
@@ -199,7 +204,7 @@ function flash(text, side) {
   const el = $('tv-flash');
   el.textContent = text;
   el.className = 'tv-flash side-' + side.toLowerCase();
-  bump(el, 'show', 1600);
+  bump(el, 'show', 950);
 }
 
 function rallyFeedHtml(setup, state, isNew) {
@@ -245,7 +250,7 @@ function renderLive(live, state) {
     const score = String(state.scores[side]);
     if (scoreEl.textContent !== score) {
       scoreEl.textContent = score;
-      if (!fresh) { bump(scoreEl, 'bump', 700); bump(team, 'scored', 1000); }
+      if (!fresh) { bump(scoreEl, 'bump', 700); bump(team, 'scored', 700); }
     }
     team.querySelector('.tv-serving-text').textContent = serving
       ? (state.doubles ? `${firstName(state.server)} · ${state.serverNumber === 1 ? '1st' : '2nd'} server` : `${firstName(state.server)} serving`)
@@ -281,14 +286,22 @@ function renderLive(live, state) {
   $('tv-feed').innerHTML = rallyFeedHtml(setup, state, oneMore);
   $('tv-foot-right').textContent = `Rally ${state.rallies.length + 1}`;
 
+  if (!fresh) fxClear(); // anything still moving gives way to the newest rally
   if (oneMore) {
     const r = state.rallies[state.rallies.length - 1];
     const kind = liveRallyKind(r, state.servingSide, state.doubles);
-    if (kind !== 'point') {
-      playFaultAnimation($('tv-court'), replayLiveGame(setup, live.events.slice(0, -1)), state, { shake: 3 });
-      setTimeout(() => flash(kind === 'sideout' ? 'Side out' : '2nd server', state.servingSide), 650);
+    const before = replayLiveGame(setup, live.events.slice(0, -1));
+    const sideEl = (side) => $('tv-team-' + side.toLowerCase());
+    if (kind === 'point') {
+      const card = sideEl(r.servingSide);
+      fxPointWon(card, card.querySelector('.tv-score'), 'var(--tc)');
+      animateCourtMoves($('tv-court'), before, state);
     } else {
-      animateCourtMoves($('tv-court'), replayLiveGame(setup, live.events.slice(0, -1)), state);
+      playFaultAnimation($('tv-court'), before, state, { onImpact: () => fxFault([$('tv-live')], Math.max(6, window.innerHeight * 0.009)) });
+      if (kind === 'sideout') {
+        fxLater(() => fxServeSwitch(document.querySelector('.tv-board'), sideEl(before.servingSide).querySelector('.tv-serving'), sideEl(state.servingSide).querySelector('.tv-serving')), 430);
+      }
+      setTimeout(() => { if (screen === 'live') flash(kind === 'sideout' ? 'Side out' : '2nd server', state.servingSide); }, 650);
     }
   }
   shown = { requestId: live.requestId, events: live.events.length };
@@ -363,7 +376,7 @@ let tvBracket = null;
 let tvBracketAt = 0;
 
 async function refreshTvBracket() {
-  if (typeof upNext !== 'function') return;
+  if (typeof upNext !== 'function' || VIEW_TRY) return;
   tvBracketAt = Date.now();
   try {
     const list = ((await apiGet('getBrackets')) || {}).brackets || [];
@@ -479,70 +492,16 @@ function renderSync() {
 // ---------- game-start transition (TV) ----------
 //
 // Plays when the TV goes from standby (or a finished game) to a new game, not
-// when someone opens the link mid-game. 1.2s total, drawn over the already
-// rendered scoreboard:
-//   0-250ms    paddle sweeps in from the bottom right and strikes the ball
-//   250-450ms  paddle follows through and recoils
-//   250-800ms  ball flies at the camera (scale 1 -> 50) with a ghost trail
-//   700-950ms  neon covers the screen
-//   950-1200ms neon fades away to reveal the live game
-function playStartTransition() {
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  document.querySelectorAll('.tv-intro').forEach((el) => el.remove());
-  // Keep the standby screen up until the neon covers everything, then swap.
-  tv.classList.add('intro-hold');
-  setTimeout(() => tv.classList.remove('intro-hold'), 1200 * 0.72);
-  const W = window.innerWidth, H = window.innerHeight;
-  const layer = document.createElement('div');
-  layer.className = 'tv-intro';
-  const ballHtml = pickleballSvg();
-  layer.innerHTML = '<div class="tv-intro-paddle">' + paddleSvg() + '</div>'
-    + [3, 2, 1].map((n) => `<div class="tv-intro-ball ghost g${n}">${ballHtml}</div>`).join('')
-    + `<div class="tv-intro-ball">${ballHtml}</div>`
-    + '<div class="tv-intro-flood"></div>';
-  document.body.appendChild(layer);
-
-  const T = 1200;
-  const b = Math.round(Math.min(W, H) * 0.09);
-  const hitX = W * 0.58, hitY = H * 0.52; // where paddle meets ball
-  const pH = Math.round(H * 0.68), pW = Math.round(pH * 135 / 300);
-  const paddle = layer.querySelector('.tv-intro-paddle');
-  Object.assign(paddle.style, { width: pW + 'px', height: pH + 'px', left: (hitX - pW * 0.5) + 'px', top: (hitY - pH * (90 / 300)) + 'px' });
-  // Pivot at the grip, like a wrist swing.
-  paddle.style.transformOrigin = `50% ${(280 / 300) * 100}%`;
-  paddle.animate([
-    { offset: 0, transform: `translate(${W * 0.45}px, ${H * 0.7}px) rotate(-55deg)`, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
-    { offset: 0.21, transform: 'translate(0, 0) rotate(6deg)', easing: 'cubic-bezier(0.3, 0, 0.3, 1)' }, // contact, slight overshoot
-    { offset: 0.3, transform: `translate(${-W * 0.02}px, ${-H * 0.01}px) rotate(14deg)`, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' }, // follow-through
-    { offset: 0.38, transform: 'translate(0, 0) rotate(-3deg)', easing: 'ease-out' }, // recoil
-    { offset: 0.6, transform: `translate(${W * 0.2}px, ${H * 0.5}px) rotate(20deg)`, opacity: 1, easing: 'ease-in' },
-    { offset: 0.75, transform: `translate(${W * 0.35}px, ${H * 0.8}px) rotate(30deg)`, opacity: 0 },
-    { offset: 1, opacity: 0 },
-  ], { duration: T, fill: 'forwards' });
-
-  // Ball: waits at the contact point, then flies at the camera toward the center.
-  const ballFrames = [
-    { offset: 0, transform: `translate(${hitX - b / 2}px, ${hitY - b / 2}px) scale(1) rotate(0deg)`, opacity: 0 },
-    { offset: 0.08, opacity: 1 },
-    { offset: 0.21, transform: `translate(${hitX - b / 2}px, ${hitY - b / 2}px) scale(1) rotate(0deg)`, easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
-    { offset: 0.67, transform: `translate(${W / 2 - b / 2}px, ${H / 2 - b / 2}px) scale(50) rotate(320deg)`, opacity: 1 },
-    { offset: 0.8, transform: `translate(${W / 2 - b / 2}px, ${H / 2 - b / 2}px) scale(50) rotate(340deg)`, opacity: 0 },
-    { offset: 1, opacity: 0 },
-  ];
-  layer.querySelectorAll('.tv-intro-ball').forEach((el) => {
-    el.style.width = el.style.height = b + 'px';
-    const ghost = el.classList.contains('ghost') ? Number(el.className.match(/g(\d)/)[1]) : 0;
-    const k = [1, 0.45, 0.25, 0.12][ghost]; // ghosts trail behind, fainter, as a motion blur
-    el.animate(ballFrames.map((fr) => (fr.opacity == null ? fr : { ...fr, opacity: fr.opacity * k })), { duration: T, delay: ghost * 28, fill: 'both' });
-  });
-
-  layer.querySelector('.tv-intro-flood').animate([
-    { offset: 0, opacity: 0 }, { offset: 0.58, opacity: 0 },
-    { offset: 0.7, opacity: 1 }, { offset: 0.79, opacity: 1, easing: 'ease-in-out' },
-    { offset: 1, opacity: 0 },
-  ], { duration: T, fill: 'forwards' });
-
-  setTimeout(() => layer.remove(), T + 80);
+// when someone opens the link mid-game. The paddle strikes the ball, the ball
+// flies across, and the already drawn board lands behind it (fxGameStart in
+// js/ball-fx.js, under a second). The standby screen fades out meanwhile.
+function playStartTransition(from) {
+  if (fxReduced()) return;
+  if (from === 'waiting') {
+    tv.classList.add('intro-out');
+    setTimeout(() => tv.classList.remove('intro-out'), 210);
+  }
+  fxGameStart([$('tv-team-a'), document.querySelector('.tv-center'), $('tv-team-b'), $('tv-court'), document.querySelector('.tv-side')], { paddle: true });
 }
 
 // ---------- TV niceties ----------
@@ -577,8 +536,6 @@ document.addEventListener('visibilitychange', () => {
   else { clearTimeout(pollTimer); pollTimer = null; }
 });
 
-document.querySelector('.tv-ball').innerHTML = pickleballSvg();
-
 // QR codes point at this same page (with ?api= so a fresh phone lands here).
 const qr = qrSvg(liveViewUrl());
 $('tv-qr-wait').innerHTML = qr;
@@ -589,3 +546,4 @@ setInterval(() => { updateClock(); renderSync(); }, 1000);
 updateClock();
 requestWakeLock();
 if (typeof APPS_SCRIPT_URL !== 'undefined' && APPS_SCRIPT_URL) poll();
+if (VIEW_TRY) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'js/try-effects.js' }));

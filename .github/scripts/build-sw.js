@@ -18,7 +18,7 @@ function wanted(rel) {
   if (/^css\/[^/]+\.css$/.test(rel)) return true;
   if (/^theme\/css\/[^/]+\.css$/.test(rel)) return true;
   if (/^theme\/fonts\/[^/]+\.woff2$/.test(rel)) return true;
-  if (/^theme\/(textures|logos)\/[^/]+\.svg$/.test(rel)) return true;
+  if (/^theme\/(textures|logos)\/[^/]+\.(svg|webp)$/.test(rel)) return true;
   if (/^icons\/[^/]+\.(png|ico)$/.test(rel)) return true;
   return rel === 'manifest.json' || rel === 'manifest-tv.json';
 }

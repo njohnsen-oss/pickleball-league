@@ -2126,7 +2126,7 @@ body.tv-page { padding-left: 0; }
 .tv-team.side-b { --tc: var(--tv-b); --tc-soft: rgba(254, 85, 0, 0.34); }
 .tv-team.serving { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc), 0 0 clamp(24px, 7vmin, 110px) -12px var(--tc); }
 .tv-team::after { content: ''; position: absolute; inset: 0; background: var(--tc); opacity: 0; pointer-events: none; }
-.tv-team.scored::after { animation: tv-team-flash 1s ease-out; }
+.tv-team.scored::after { animation: tv-team-flash 0.7s ease-out; }
 .tv-team-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; max-width: 100%; font-size: min(clamp(15px, 3.3vmin, 46px), 7.5cqi); font-weight: 700; line-height: 1.2; }
 .tv-team-player { display: inline-flex; align-items: center; gap: 0.4em; max-width: 100%; min-width: 0; white-space: nowrap; }
 .tv-team-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -2163,7 +2163,7 @@ body.tv-page { padding-left: 0; }
 }
 .tv-flash.side-a { background: var(--skyway); }
 .tv-flash.side-b { background: var(--momentum); }
-.tv-flash.show { animation: tv-flash-in 1.6s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+.tv-flash.show { animation: tv-flash-in 0.95s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
 
 .tv-court { grid-area: court; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .tv-court .live-court-svg { width: 100%; height: 100%; max-height: 100%; }
@@ -2213,31 +2213,8 @@ body.tv-page { padding-left: 0; }
 .tv-waiting { flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--pad) * 0.8); text-align: center; }
 .tv-waiting h1 { margin: 0; font-size: clamp(26px, 6.5vmin, 90px); font-weight: 800; letter-spacing: -0.02em; }
 .tv-waiting p { margin: 0; max-width: 34em; font-size: clamp(14px, 2.6vmin, 32px); opacity: 0.78; line-height: 1.4; }
-/* Waiting loop: a ball rallying over a little net. One cycle is one crossing
-   (1.6s): sideways motion is linear and reverses each crossing; height rises
-   on an ease-out (hangs at the top) and falls on an ease-in (drops fast); the
-   ball squashes on landing and its holes spin with the direction of travel.
-   The heading breathes on its own 2.8s loop so the two never fall in step. */
-.tv-rally {
-  --rw: clamp(240px, 46vmin, 600px); --rh: clamp(120px, 22vmin, 280px); --rb: clamp(40px, 7.4vmin, 96px);
-  position: relative; width: var(--rw); height: var(--rh);
-}
-.tv-rally-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22) 15%, rgba(255, 255, 255, 0.22) 85%, transparent); }
-.tv-rally-net {
-  position: absolute; left: 50%; bottom: 0; width: clamp(3px, 0.5vmin, 6px); height: 42%; transform: translateX(-50%); border-radius: 3px 3px 0 0;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.28) 0 3px, rgba(255, 255, 255, 0.1) 3px 7px);
-  box-shadow: 0 -2px 0 rgba(255, 255, 255, 0.55);
-}
-.tv-rally-track { position: absolute; left: 0; bottom: 0; width: calc(var(--rw) - var(--rb)); height: var(--rb); }
-.tv-rally-x { position: absolute; inset: 0; animation: tv-rally-x 1.6s linear infinite alternate; }
-.tv-rally-y { position: absolute; left: 0; bottom: 0; width: var(--rb); height: var(--rb); animation: tv-rally-y 1.6s infinite; }
-.tv-ball { width: 100%; height: 100%; transform-origin: 50% 100%; animation: tv-rally-squash 1.6s infinite; }
-.tv-ball .ball-svg { display: block; width: 100%; height: 100%; }
-.tv-ball .ball-holes { transform-box: view-box; transform-origin: 50% 50%; animation: tv-rally-spin 1.6s linear infinite alternate; }
-.tv-rally-shadow {
-  position: absolute; left: 0; bottom: -0.18em; width: var(--rb); height: calc(var(--rb) * 0.16); border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); animation: tv-rally-shadow 1.6s infinite;
-}
+/* Waiting loop: the bouncing 3D ball, css/ball-fx.css. The heading breathes
+   on its own 2.8s loop so the two never fall in step. */
 .tv-waiting h1 { animation: tv-breathe 2.8s ease-in-out infinite alternate; }
 .tv-qr-card { display: flex; align-items: center; gap: 1em; padding: 0.8em 1.1em; border-radius: 1em; background: rgba(255, 255, 255, 0.08); font-size: clamp(13px, 2.2vmin, 28px); font-weight: 700; text-align: left; line-height: 1.3; }
 .tv-qr-card .tv-qr { width: clamp(90px, 16vmin, 220px); }
@@ -2260,24 +2237,6 @@ body.tv-page { padding-left: 0; }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
 }
 @keyframes tv-feed-in { from { opacity: 0; transform: translateY(-0.6em); } to { opacity: 1; transform: none; } }
-@keyframes tv-rally-x { from { transform: translateX(0); } to { transform: translateX(100%); } }
-@keyframes tv-rally-y {
-  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.45, 1, 0.8, 1); }
-  50% { transform: translateY(calc(var(--rb) - var(--rh))); animation-timing-function: cubic-bezier(0.2, 0, 0.55, 0); }
-  100% { transform: translateY(0); }
-}
-@keyframes tv-rally-squash {
-  0% { transform: scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 1.4, 0.4, 1); }
-  9% { transform: scale(0.96, 1.05); }
-  16%, 94% { transform: scale(1, 1); }
-  100% { transform: scale(1.16, 0.82); }
-}
-@keyframes tv-rally-shadow {
-  0% { transform: scale(1.1); opacity: 0.85; animation-timing-function: cubic-bezier(0.45, 1, 0.8, 1); }
-  50% { transform: scale(0.45); opacity: 0.25; animation-timing-function: cubic-bezier(0.2, 0, 0.55, 0); }
-  100% { transform: scale(1.1); opacity: 0.85; }
-}
-@keyframes tv-rally-spin { from { transform: rotate(0deg); } to { transform: rotate(220deg); } }
 @keyframes tv-breathe { from { opacity: 0.72; } to { opacity: 1; } }
 
 /* Phones held upright (and narrow windows): stack and scroll. */
@@ -2302,12 +2261,10 @@ body.tv-page { padding-left: 0; }
   .tv-final-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tv-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .tv-waiting { min-height: 70dvh; }
-  .tv-rally { --rw: min(78vw, 420px); --rh: min(36vw, 200px); --rb: min(12vw, 68px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tv-pill.live i, .tv-score.bump, .tv-team.scored::after, .tv-gamepoint, .tv-flash.show, .tv-feed li.new, .tv-rally-x, .tv-rally-y, .tv-ball, .tv-rally-shadow, .tv-ball .ball-holes, .tv-waiting h1 { animation: none; }
-  .tv-rally-x { transform: translateX(30%); }
+  .tv-pill.live i, .tv-score.bump, .tv-team.scored::after, .tv-gamepoint, .tv-flash.show, .tv-feed li.new, .tv-waiting h1 { animation: none; }
   .tv-flash.show { opacity: 1; transform: translate(-50%, -50%); }
   .tv-chance-bar i { transition: none; }
 }
@@ -2319,17 +2276,6 @@ body.tv-page { padding-left: 0; }
 .fx-ball, .fx-shadow, .fx-ball-spin { transform-box: view-box; transform-origin: 0 0; }
 .fx-shadow { fill: #0E125B; opacity: 0.5; }
 .fx-ball .ball-svg { overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(14, 18, 91, 0.45)); }
-
-/* ---- Game-start transition on the TV (playStartTransition in js/live-view.js) ---- */
-.tv-intro { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden; }
-.tv-intro-paddle { position: absolute; will-change: transform; filter: drop-shadow(0 1.5vmin 3vmin rgba(0, 0, 0, 0.45)); }
-.tv-intro-paddle .paddle { display: block; width: 100%; height: 100%; }
-.tv-intro-ball { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform, opacity; }
-.tv-intro-ball .ball-svg { display: block; width: 100%; height: 100%; }
-.tv-intro-flood { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 50%, #EEEC4E, #DDE03C 60%, #C9CE33); }
-.tv.intro-hold[data-screen="live"] .tv-live { display: none; }
-.tv.intro-hold[data-screen="live"] .tv-waiting { display: flex; }
-.tv.intro-hold .tv-rally { visibility: hidden; }
 
 /* Point/Fault wait while the TV plays its game-start animation. */
 .live-btn { position: relative; }

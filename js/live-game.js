@@ -18,6 +18,10 @@
 // pushLive answers conflict and the phone replays its unsent taps on top of
 // the backend's list (adoptServerLive). Nothing is ever overwritten silently.
 
+// ?try=1: the effects try-out (js/try-effects.js). A made-up game that lives
+// only on this screen: never stored, sent to the TV or saved to the league.
+const LIVE_TRY = new URLSearchParams(window.location.search).get('try') === '1';
+
 const LIVE_STORAGE_KEY = 'pickleballLiveGame';
 const TAP_GUARD_MS = 350; // taps closer together than this are a double-tap
 
@@ -59,6 +63,7 @@ function oddsForA(sideA, sideB) {
 // ---------- storage ----------
 
 function storeGame() {
+  if (LIVE_TRY) return;
   try {
     if (game) localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(game));
     else localStorage.removeItem(LIVE_STORAGE_KEY);
@@ -69,6 +74,7 @@ function storeGame() {
 }
 
 function loadStoredGame() {
+  if (LIVE_TRY) return null;
   try {
     const raw = localStorage.getItem(LIVE_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
@@ -530,6 +536,13 @@ function startGame() {
   render();
   broadcastGame();
   tickStartHold();
+  playScorerStart();
+}
+
+// The ball flies across and the scoreboard lands behind it, while Point and
+// Fault say "Get ready" anyway (js/ball-fx.js).
+function playScorerStart() {
+  fxGameStart([$('live-team-a'), document.querySelector('.live-call-row'), $('live-team-b'), document.querySelector('.live-court-wrap')]);
 }
 
 function startHoldActive() {
@@ -583,8 +596,18 @@ function tap(result) {
   render();
   const after = replayLiveGame(game.setup, game.events);
   if (after.over) return;
-  if (result === 'Fault') playFaultAnimation($('live-court'), before, after, { shakeEl: document.querySelector('.live-court-wrap'), speed: 0.85, shake: 4 });
-  else animateCourtMoves($('live-court'), before, after, { speed: 0.85 });
+  fxClear(); // anything still moving gives way to this tap
+  const tile = (side) => $('live-team-' + side.toLowerCase());
+  if (result === 'Fault') {
+    playFaultAnimation($('live-court'), before, after, { speed: 0.85, onImpact: () => fxFault([document.querySelector('.live-scoreboard'), document.querySelector('.live-court-wrap')], 6) });
+    if (after.servingSide !== before.servingSide) {
+      fxLater(() => fxServeSwitch(document.querySelector('.live-tiles'), tile(before.servingSide).querySelector('.live-tile-serving'), tile(after.servingSide).querySelector('.live-tile-serving')), 380);
+    }
+  } else {
+    const won = before.servingSide;
+    fxPointWon(tile(won), tile(won).querySelector('.live-tile-score'), `var(--team-${won.toLowerCase()})`);
+    animateCourtMoves($('live-court'), before, after, { speed: 0.85 });
+  }
   // The toast waits for the ball to reach the net, so it doesn't cover the fault animation.
   const toastDelay = result === 'Fault' ? 650 : 0;
   if (after.servingSide !== before.servingSide) setTimeout(() => showToast(`Side out · ${firstName(after.server)} serves`, after.servingSide), toastDelay);
@@ -736,6 +759,7 @@ window.addEventListener('online', () => {
 });
 
 async function saveGame() {
+  if (LIVE_TRY) return;
   if (!game) return;
   const state = replayLiveGame(game.setup, game.events);
   if (!state.over || game.saved) return;
@@ -933,6 +957,7 @@ function announceRemote(res) {
 }
 
 function broadcastEnabled() {
+  if (LIVE_TRY) return false;
   try { return localStorage.getItem(LIVE_BROADCAST_KEY) !== 'off'; } catch (err) { return true; }
 }
 
@@ -1292,3 +1317,4 @@ if (livePrefill && !game) {
 loadRoster();
 if (game) broadcastGame(); // a resumed game: bring the TV up to date
 scheduleFollow(game ? 300 : 2000);
+if (LIVE_TRY) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'js/try-effects.js' }));

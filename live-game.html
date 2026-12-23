@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/night.css" />
   <link rel="stylesheet" href="css/arena.css" />
+  <link rel="stylesheet" href="css/ball-fx.css" />
+  <link rel="preload" href="theme/textures/ball-spin.webp" as="image" type="image/webp" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
@@ -77,7 +79,10 @@
             <div class="slot-names" id="live-slots-a"></div>
             <button type="button" class="live-color-chip" id="live-color-chip-a" data-side="A"></button>
           </div>
-          <div class="live-lineup-vs" aria-hidden="true">VS</div>
+          <div class="live-lineup-vs" aria-hidden="true">
+            <div class="ball-wait"><span class="ball-wait-pool"></span><span class="ball-wait-ring"></span><span class="ball-wait-ring"></span><div class="ball-wait-hop"><span class="ball3d"><i></i></span></div></div>
+            VS
+          </div>
           <div class="live-lineup-team side-b">
             <div class="live-lineup-head"><span class="live-side-dot">B</span>Side B<button type="button" class="live-swap-court" data-side="b" title="Swap who starts in the right court">⇄ Courts</button></div>
             <div class="slot-names" id="live-slots-b"></div>
@@ -285,6 +290,7 @@
   <script src="js/vendor/qrcode.min.js"></script>
   <script src="js/team-colors.js"></script>
   <script src="js/live-render.js"></script>
+  <script src="js/ball-fx.js"></script>
   <script src="js/teams-model.js"></script>
   <script src="js/bracket-engine.js"></script>
   <script src="js/bracket-sync.js"></script>
