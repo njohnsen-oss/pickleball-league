@@ -270,30 +270,39 @@ function wrWatchCards() {
   const cards = Array.from(deck.children);
   if (!('IntersectionObserver' in window)) { cards.forEach((c) => c.classList.add('is-in')); return; }
   wr.observer = new IntersectionObserver((seen) => {
-    seen.forEach((e) => { if (e.intersectionRatio >= 0.6) wrShow(cards.indexOf(e.target)); });
-  }, { root: deck, threshold: [0.6] });
+    seen.forEach((e) => {
+      if (e.intersectionRatio >= 0.6) wrShow(cards.indexOf(e.target));
+      else if (e.intersectionRatio >= 0.3) wrPlay(e.target); // already moving by the time it lands
+    });
+  }, { root: deck, threshold: [0.3, 0.6] });
   cards.forEach((c) => wr.observer.observe(c));
 }
 
-// A card has come up: play it in, count its number up, move the ball along.
+// Plays a card in, once: its picture draws and its number counts up.
+function wrPlay(card) {
+  if (card.classList.contains('is-in') || wrEl('wr-story').classList.contains('is-locked')) return;
+  card.classList.add('is-in');
+  wrCountUp(card.querySelector('.wr-big'));
+}
+
+// A card has come up: play it in and move the ball along.
 function wrShow(i, force) {
   const cards = wrEl('wr-deck').children;
   const card = cards[i];
   const locked = wrEl('wr-story').classList.contains('is-locked');
   if (!card || (!force && (locked || (i === wr.index && card.classList.contains('is-in'))))) return;
+  const moved = i !== wr.index;
   wr.index = i;
   const n = cards.length;
   Array.from(wrEl('wr-segments').children).forEach((seg, k) => seg.classList.toggle('on', k <= i));
   const ball = wrEl('wr-ball');
   ball.style.left = `${((i + 1) / n) * 100}%`; // at the front of the lit line, never on top of it
-  if (!force) { ball.classList.remove('hop'); void ball.offsetWidth; ball.classList.add('hop'); }
+  if (moved) { ball.classList.remove('hop'); void ball.offsetWidth; ball.classList.add('hop'); }
   wrEl('wr-count').textContent = `${i + 1} of ${n}`;
-  if (!locked) card.classList.add('is-in');
+  wrPlay(card);
   wrEl('wr-story').dataset.tone = card.classList.contains('wr-dark') ? 'dark' : 'neon';
   wrEl('wr-prev').disabled = i === 0;
   wrEl('wr-next').disabled = i === n - 1;
-  if (force) return;
-  wrCountUp(card.querySelector('.wr-big'));
   if (card.dataset.party && !card.dataset.partied) {
     card.dataset.partied = '1';
     setTimeout(() => wrConfetti(card, 0.5, 0.42, 70), 450);

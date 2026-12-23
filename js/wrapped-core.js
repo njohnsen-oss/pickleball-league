@@ -454,7 +454,7 @@ function wrappedTapeCard(s, tape, me) {
   let head;
   let text = '';
   if (won && down.by >= 3) {
-    head = me ? `Down ${down.at[side]}–${down.at[other]}. You won it ${mine}–${theirs}.` : `From ${down.at[side]}–${down.at[other]} down to a ${mine}–${theirs} win.`;
+    head = me ? `Down ${down.at[side]}–${down.at[other]}. You won it ${mine}–${theirs}.` : `Down ${down.at[side]}–${down.at[other]}, then won ${mine}–${theirs}.`;
     if (best.n >= 3) text = me ? `Your longest run of serves that scored: ${best.n}.` : `${s.short[best.server]} scored ${best.n} straight on serve.`;
   } else if (won && row.margin <= 2) {
     head = `Won by ${row.margin}, ${mine}–${theirs}.`;
@@ -700,7 +700,7 @@ function wrappedPlayerNight(s, p, nick, opts) {
 // ---------- The league's story ----------
 
 function wrappedDuoCard(s, minGames) {
-  const duos = s.duos.filter((d) => d.games >= minGames && d.wins > 0)
+  const duos = s.duos.filter((d) => d.games >= minGames && d.wins * 2 > d.games)
     .sort((x, y) => y.wins - x.wins || (y.wins / y.games) - (x.wins / x.games) || x.names.join().localeCompare(y.names.join()));
   if (!duos.length) return null;
   const top = duos[0];
