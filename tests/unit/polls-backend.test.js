@@ -116,12 +116,12 @@ function fakeAuth() {
   ok(first.push.sent === 3, 'the owner hears how many phones got it');
   ok(notices.length === 1 && notices[0].slug === L, 'one notice, to this league');
   const msg = notices[0].message;
-  ok(msg.kind === 'polls' && msg.title === 'Who’s playing?' && msg.body === 'Thu, Dec 24, 5:30 to 7 PM\nCourt 3, bring water', 'notice words: ' + msg.body);
+  ok(msg.kind === 'polls' && msg.title === 'Who’s playing?' && msg.body === 'Can you play Thursday, Dec 24 from 5:30 to 7 PM? Court 3, bring water', 'notice words: ' + msg.body);
   ok(msg.url === 'polls.html?league=' + L + '#poll-' + first.poll.id && msg.tag === 'poll-' + first.poll.id, 'the notice opens this poll in this league');
   ok(msg.ttl === Math.floor((Date.parse('2026-12-24T23:30:00Z') - clock) / 1000), 'the notice expires when play starts');
   const second = await post({ ...ask, session: people.admin.token, date: '2026-12-29', startTime: '12:00', minutes: 60, note: '' });
   ok(second.ok && second.poll.createdBy === 'Ada Admin', 'an admin starts one too');
-  ok(PO.pollMessage(second.poll, L, clock).body === 'Tue, Dec 29, 12 to 1 PM', 'no note, one line');
+  ok(PO.pollMessage(second.poll, L, clock).body === 'Can you play Tuesday, Dec 29 from 12 to 1 PM?', 'no note, just the question');
 
   // 4. Reading polls: members only in a private league.
   ok(/private/.test(err(await post({ action: 'getPolls', league: L }))), 'a visitor can’t see a private league’s polls');
@@ -226,7 +226,7 @@ function fakeAuth() {
   ok(calls.length === 1 && /results-only/.test(calls[0].url), 'results still go only to phones that picked them');
   const payload = P.pushPayload(PO.pollMessage(first.poll, L, Date.parse('2026-12-22T15:00:00Z')));
   ok(payload.notification.navigate === 'https://njohnsen-oss.github.io/pickleball-league/polls.html?league=' + L + '#poll-' + first.poll.id, 'iPhones open the poll page by themselves');
-  ok(payload.notification.body === 'Thu, Dec 24, 5:30 to 7 PM\nCourt 3, bring water' && payload.body === payload.notification.body, 'the note goes on its own line, for iPhones and for the rest');
+  ok(payload.notification.body === 'Can you play Thursday, Dec 24 from 5:30 to 7 PM? Court 3, bring water' && payload.body === payload.notification.body, 'the same sentence for iPhones and for the rest');
 
   console.log(`POLLS BACKEND TESTS PASSED (${checks} checks)`);
 })().catch((e) => { console.error(e); process.exit(1); });
