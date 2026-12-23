@@ -94,7 +94,21 @@ async function browserDecrypt(body, ua) {
   }
   assert.throws(() => P.checkSubscription({ endpoint: phone.subscription.endpoint, keys: { p256dh: 'short', auth: phone.subscription.keys.auth } }), /key/); checks += 1;
   assert.throws(() => P.cleanKinds(['spam']), /at least one/); checks += 1;
-  ok(P.cleanKinds(['results', 'live', 'spam']).join() === 'live,results', 'kinds kept in order, unknown dropped');
+  ok(P.cleanKinds(['results', 'live', 'spam', 'polls']).join() === 'polls,live,results', 'kinds kept in order, unknown dropped');
+
+  // Phase 22: secrets pasted on a phone, with the odd space or line break.
+  const pasted = (o) => P.vapidFrom((k) => o[k]);
+  const clean = pasted({ VAPID_PUBLIC_KEY: vapid.publicKey + '\n', VAPID_PRIVATE_KEY: ' ' + vapid.privateKey, VAPID_SUBJECT: 'mailto: league@example.test ' });
+  ok(clean.publicKey === vapid.publicKey && clean.privateKey === vapid.privateKey && clean.subject === 'mailto:league@example.test', 'stray spaces dropped');
+  ok(pasted({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'league@example.test' }).subject === 'mailto:league@example.test', 'a bare email gets mailto:');
+  ok(pasted({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b' }).subject === 'https://njohnsen-oss.github.io/pickleball-league/support.html', 'no contact set: the support page');
+  ok(pasted({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'nonsense' }).subject.startsWith('https://'), 'a contact Apple would refuse is replaced');
+  ok(pasted({ VAPID_PUBLIC_KEY: 'a' }) === null && pasted({ VAPID_PRIVATE_KEY: 'b' }) === null, 'half a pair is not set up');
+
+  // Phase 22: a notice opens its own league.
+  ok(P.inLeague('history.html', 'pro-test') === 'history.html?league=pro-test', 'league added');
+  ok(P.inLeague('polls.html?league=x#poll-1', 'pro-test') === 'polls.html?league=x#poll-1', 'a league already there stays');
+  ok(P.inLeague('a.html?b=1#c', 'l') === 'a.html?b=1&league=l#c' && P.inLeague('a.html', '') === 'a.html', 'query and hash kept');
 
   // 4. The handler: off until the keys are set, then subscribe and unsubscribe.
   let clock = Date.parse('2026-12-20T01:00:00Z');
@@ -108,11 +122,17 @@ async function browserDecrypt(body, ua) {
 
   ok((await get({ action: 'pushKey' })).publicKey === null, 'no key until set');
   ok(/aren’t turned on/.test((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live'] })).error), 'subscribe refused until set');
+  env.VAPID_PUBLIC_KEY = vapid.publicKey;
+  ok((await get({ action: 'pushKey' })).publicKey === null, 'still off with only half the pair');
   Object.assign(env, { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: vapid.subject });
   ok((await get({ action: 'pushKey' })).publicKey === vapid.publicKey, 'public key handed out');
-  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live', 'results'] })).ok, 'subscribed');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live', 'results'], pollsChoice: true })).ok, 'subscribed');
   ok(store.db.pushSubscriptions.length === 1 && store.db.pushSubscriptions[0].kinds.join() === 'live,results', 'stored with kinds');
-  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] })).kinds.join() === 'results', 'changing kinds');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'], pollsChoice: true })).kinds.join() === 'results', 'changing kinds');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] })).kinds.join() === 'polls,results', 'a phone on the older page still gets polls');
+  ok(/at least one/.test((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: [] })).error), 'nothing picked is refused');
+  ok((await post({ action: 'pushStatus', endpoint: phone.subscription.endpoint })).kinds.join() === 'polls,results', 'the phone can look up what it gets');
+  ok((await post({ action: 'pushStatus', endpoint: 'https://web.push.apple.com/someone-else' })).kinds === null, 'a phone this league doesn’t know');
   ok(store.db.pushSubscriptions.length === 1, 'same phone, one row');
   ok(/isn’t supported/.test((await post({ action: 'pushSubscribe', subscription: { ...phone.subscription, endpoint: 'https://example.com/x' }, kinds: ['live'] })).error), 'other sites refused');
   ok((await post({ action: 'pushUnsubscribe', endpoint: phone.subscription.endpoint })).ok && store.db.pushSubscriptions.length === 0, 'unsubscribed');
@@ -139,7 +159,7 @@ async function browserDecrypt(body, ua) {
   // 6. Sending: to each phone that picked the kind; gone phones are forgotten.
   const other = await newBrowser('https://fcm.googleapis.com/fcm/send/gone-phone');
   const third = await newBrowser('https://updates.push.services.mozilla.com/wpush/v2/live-only');
-  await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] });
+  await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'], pollsChoice: true });
   await post({ action: 'pushSubscribe', subscription: other.subscription, kinds: ['results', 'live'] });
   await post({ action: 'pushSubscribe', subscription: third.subscription, kinds: ['live'] });
   const calls = [];
@@ -147,19 +167,20 @@ async function browserDecrypt(body, ua) {
     calls.push({ url, opts });
     return { status: url.includes('gone-phone') ? 410 : 201 };
   };
-  const sendPush = P.createPushSender({ store, env, fetchImpl, nowSec: () => nowSec });
+  const sendPush = P.createPushSender({ store, env, fetchImpl, nowSec: () => nowSec, slug: 'pro-test' });
   const result = await sendPush(P.resultMessage({ GameId: 'g9', SideA_Player1: 'Avery Test', SideB_Player1: 'Casey Test', ScoreA: 11, ScoreB: 4 }));
-  ok(result.sent === 1 && result.removed === 1, 'one sent, one gone: ' + JSON.stringify(result));
+  ok(result.sent === 1 && result.removed === 1 && result.failed === 0, 'one sent, one gone: ' + JSON.stringify(result));
   ok(calls.length === 2 && calls.every((c) => !c.url.includes('live-only')), 'only phones that picked results');
   const h = calls.find((c) => c.url === phone.subscription.endpoint).opts.headers;
   ok(h['Content-Encoding'] === 'aes128gcm' && /^vapid t=/.test(h.Authorization) && h.TTL === '21600' && h.Urgency === 'normal', 'push headers');
   const delivered = await browserDecrypt(calls.find((c) => c.url === phone.subscription.endpoint).opts.body, phone);
   const msg = JSON.parse(delivered.text);
-  ok(msg.title === 'New result' && msg.body === 'Avery beat Casey 11–4' && msg.url === 'history.html', 'phone reads the result: ' + delivered.text);
+  ok(msg.title === 'New result' && msg.body === 'Avery beat Casey 11–4' && msg.url === 'history.html?league=pro-test', 'phone reads the result: ' + delivered.text);
   // Phase 18i: the same notice as Declarative Web Push, for iPhones to show by themselves.
-  ok(msg.web_push === 8030 && msg.mutable === true, 'declarative web push marker');
+  // Not mutable: that hands an iPhone's service worker a notice with no data (blank).
+  ok(msg.web_push === 8030 && !('mutable' in msg), 'declarative web push marker');
   ok(msg.notification && msg.notification.title === 'New result' && msg.notification.body === 'Avery beat Casey 11–4'
-    && msg.notification.navigate === 'https://njohnsen-oss.github.io/pickleball-league/history.html'
+    && msg.notification.navigate === 'https://njohnsen-oss.github.io/pickleball-league/history.html?league=pro-test'
     && msg.notification.tag === 'result-g9', 'declarative notice: ' + JSON.stringify(msg.notification));
   env.SITE_URL = 'https://example.org/test-league/';
   const viaTestSite = P.pushPayload(P.liveStartedMessage(setup), env.SITE_URL);
@@ -169,6 +190,22 @@ async function browserDecrypt(body, ua) {
   try { P.pushPayload(P.liveStartedMessage(setup), 'http://example.org/'); } catch (e) { refused = true; }
   ok(refused, 'a plain http site is refused');
   ok(!store.db.pushSubscriptions.some((s) => s.endpoint === other.subscription.endpoint), 'gone phone forgotten');
+
+  // Phase 22: a push service that refuses is counted, kept, and logged with
+  // its reason but not the phone's address.
+  const logged = [];
+  const errLog = console.error;
+  console.error = (line) => logged.push(String(line));
+  const refusing = P.createPushSender({ store, env, nowSec: () => nowSec, fetchImpl: async () => ({ status: 403, text: async () => '{"reason":"BadJwtToken"}' }) });
+  const turnedDown = await refusing(P.liveStartedMessage(setup));
+  const down = P.createPushSender({ store, env, nowSec: () => nowSec, fetchImpl: async () => { throw new Error('no answer'); } });
+  const noAnswer = await down(P.liveStartedMessage(setup));
+  console.error = errLog;
+  ok(turnedDown.sent === 0 && turnedDown.failed === 1 && turnedDown.removed === 0, 'refused: ' + JSON.stringify(turnedDown));
+  ok(noAnswer.failed === 1, 'no answer counts as failed');
+  ok(/updates\.push\.services\.mozilla\.com: 403 .*BadJwtToken/.test(logged[0]) && !logged[0].includes('live-only'), 'log: ' + logged[0]);
+  ok(store.db.pushSubscriptions.some((s) => s.endpoint === third.subscription.endpoint), 'a refused phone is kept');
+
   delete env.VAPID_PRIVATE_KEY;
   ok((await sendPush(P.liveStartedMessage(setup))).skipped === 'not set up', 'nothing sent without the keys');
 

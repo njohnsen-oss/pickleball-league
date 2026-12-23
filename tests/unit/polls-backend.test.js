@@ -113,7 +113,7 @@ function fakeAuth() {
   ok(first.push.sent === 3, 'the owner hears how many phones got it');
   ok(notices.length === 1 && notices[0].slug === L, 'one notice, to this league');
   const msg = notices[0].message;
-  ok(msg.kind === 'poll' && msg.title === 'Who’s playing?' && msg.body === 'Thu, Dec 24, 5:30 PM to 7:00 PM. Court 3, bring water. Tap to answer.', 'notice words: ' + msg.body);
+  ok(msg.kind === 'polls' && msg.title === 'Who’s playing?' && msg.body === 'Thu, Dec 24, 5:30 PM to 7:00 PM. Court 3, bring water. Tap to answer.', 'notice words: ' + msg.body);
   ok(msg.url === 'polls.html?league=' + L + '#poll-' + first.poll.id && msg.tag === 'poll-' + first.poll.id, 'the notice opens this poll in this league');
   ok(msg.ttl === Math.floor((Date.parse('2026-12-24T23:30:00Z') - clock) / 1000), 'the notice expires when play starts');
   const second = await post({ ...ask, session: people.admin.token, date: '2026-12-29', startTime: '12:00', minutes: 60, note: '' });
@@ -200,7 +200,7 @@ function fakeAuth() {
   console.error = errLog;
   ok(broken.ok && broken.push.skipped === 'failed', 'a failed push: the poll is still made');
 
-  // 11. The push sender sends a poll to every subscribed phone, whatever kinds it picked.
+  // 11. The push sender sends a poll to the phones that picked polls (Phase 22).
   const vapidKeys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const env = {
     VAPID_PUBLIC_KEY: P.b64url(new Uint8Array(await crypto.subtle.exportKey('raw', vapidKeys.publicKey))),
@@ -208,7 +208,7 @@ function fakeAuth() {
     VAPID_SUBJECT: 'mailto:league@example.test',
   };
   const pushStore = createMemoryStore({});
-  for (const [endpoint, kinds] of [['https://web.push.apple.com/live-only', ['live']], ['https://fcm.googleapis.com/fcm/send/results-only', ['results']]]) {
+  for (const [endpoint, kinds] of [['https://web.push.apple.com/polls-and-live', ['polls', 'live']], ['https://web.push.apple.com/polls-only', ['polls']], ['https://fcm.googleapis.com/fcm/send/results-only', ['results']]]) {
     const keys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
     const p256dh = P.b64url(new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey)));
     await pushStore.write((t) => t.savePushSubscription({ endpoint, p256dh, auth: P.b64url(crypto.getRandomValues(new Uint8Array(16))), kinds }));
@@ -216,7 +216,7 @@ function fakeAuth() {
   const calls = [];
   const sendPush = P.createPushSender({ store: pushStore, env, fetchImpl: async (url, opts) => { calls.push({ url, opts }); return { status: 201 }; } });
   const pollSent = await sendPush(PO.pollMessage(first.poll, L, Date.parse('2026-12-22T15:00:00Z')));
-  ok(pollSent.sent === 2 && calls.length === 2, 'a poll reaches every subscribed phone');
+  ok(pollSent.sent === 2 && calls.every((c) => /polls-/.test(c.url)), 'a poll reaches the phones that picked polls');
   ok(calls.every((c) => c.opts.headers.Urgency === 'normal' && Number(c.opts.headers.TTL) > 0), 'normal urgency, expires at the start');
   calls.length = 0;
   await sendPush(P.resultMessage({ GameId: 'g1', SideA_Player1: 'Avery Test', SideB_Player1: 'Blake Test', ScoreA: 11, ScoreB: 3 }));

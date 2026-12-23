@@ -185,8 +185,9 @@ commits. If that happens, Actions > Health has an "Enable workflow" button.
 
 9. PUSH NOTIFICATIONS (PHASE 18D)
 ---------------------------------
-Phones turn on notifications in Settings > Notifications and pick "A game
-is live" and/or "New results". The league function sends them itself, with
+Phones turn on notifications in Settings > Notifications and pick "Who's
+playing?" polls, "A game is live" (not on Free leagues, which have no live
+scoring) and "New results". The league function sends them itself, with
 the standard web push encryption (supabase/functions/league/push.js), to
 each phone's own push service (Apple, Google, Mozilla, Microsoft). Free: no
 push company, no Apple Developer account. iPhones need iOS 16.4 or later and
@@ -194,25 +195,37 @@ the app on the Home Screen.
 When   "A game is live": a phone starts a new live game (pushLive, no
        rallies yet). "New result": any saved game (Log Game, a player's own
        game, the live scorer, the watch's Save). Each game is announced once.
-Table  league.push_subscriptions (migration phase18d_push): the browser's
-       push address and keys plus the kinds picked. No names or accounts.
+       "Who's playing?": the owner or an admin sends a poll (part 11).
+Table  league.push_subscriptions (migrations phase18d_push and
+       phase22_push_polls): the browser's push address and keys plus the
+       kinds picked, one row per phone and league. No names or accounts, so
+       someone who leaves a private league gets its notices until they turn
+       them off on that phone.
        Phones that the push service says are gone are deleted on the next send.
 Actions  GET pushKey (the public key, or null when not set up),
-         POST pushSubscribe {subscription, kinds}, pushUnsubscribe {endpoint}.
+         POST pushSubscribe {subscription, kinds}, pushUnsubscribe {endpoint},
+         pushStatus {endpoint} (what this phone gets from this league).
          Only addresses at the push services above are accepted, up to 1,000.
-Keys   Edge Function secrets, per project (Noah):
-         VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY   make a pair with
-           https://njohnsen-oss.github.io/pickleball-league/tools/push-keys.html
-           (made on your device, sent nowhere)
-         VAPID_SUBJECT   mailto: and an email address you read
-       Until all three are set, Settings says notifications aren't turned on
+Keys   Edge Function secrets, per project (Noah, about 2 minutes on a phone):
+         1. Open https://njohnsen-oss.github.io/pickleball-league/tools/push-keys.html
+            and tap Make a key pair, then Copy both keys. (Made on your
+            device, sent nowhere, never shown.)
+         2. Supabase dashboard > the project > Edge Functions > Secrets: tap
+            the first Key box, paste, Save. One paste fills in
+            VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.
+         VAPID_SUBJECT (optional) is a contact for the push services, mailto:
+         or https:. Unset means the site's support page.
+       Until both keys are set, Settings says notifications aren't turned on
        and nothing is sent. Use a different pair for TEST and live.
-       Changing the pair later means every phone turns notifications on again.
+       Changing the pair later means every phone turns notifications on again
+       (Settings shows them as off, and Turn on makes a new push address).
+       Refused notices show in the function's log as "push refused by".
        SITE_URL (optional): the site a tapped notice opens. Unset means
          https://njohnsen-oss.github.io/pickleball-league/ (must be https).
 Format  Phase 18i: each notice also carries the Declarative Web Push fields
-       (web_push 8030), so an iPhone (iOS 18.4 or later) shows it even if the
-       app's service worker failed to load. Other phones read the plain fields.
+       (web_push 8030), so an iPhone (iOS 18.4 or later) shows it by itself.
+       Never add "mutable" (Phase 22): the iPhone then hands the notice to the
+       service worker without its words. Other phones read the plain fields.
 
 
 10. MANY LEAGUES, ROLES AND PLANS (PHASE 19)
@@ -258,8 +271,5 @@ Order to ship (TEST first, then live only when Noah says):
 -------------------------------------
 Tables league.polls and league.poll_votes (migration phase20_polls). The
 league function's getPolls, createPoll, answerPoll and cancelPoll do the
-work; createPoll sends a push notice to every phone subscribed to that
-league. Testing steps: POLLS-TESTING.txt.
-Status Dec 22, 2026: on TEST only (snapshot 12 taken first). Live: not yet.
-To ship to live after Noah's yes: snapshot, apply phase20_polls, deploy the
-league function from main.
+work; createPoll sends a push notice to every phone that picked polls in
+that league. Testing steps: POLLS-TESTING.txt. On live since Dec 22, 2026.

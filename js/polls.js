@@ -167,7 +167,7 @@
       let text;
       if (push.sent > 0) text = 'Sent. ' + push.sent + (push.sent === 1 ? ' phone' : ' phones') + ' got a notice, and everyone can answer here.';
       else if (push.skipped === 'not set up') text = 'Saved. Phone notices aren’t turned on for this league’s server yet, so players will see it here in the app.';
-      else if (push.skipped === 'failed') text = 'Saved, but the phone notices didn’t go out. Players can still answer here.';
+      else if (push.skipped === 'failed' || push.failed > 0) text = 'Saved, but the phone notices didn’t go out. Players can still answer here.';
       else text = 'Saved. No phones have turned on notices yet, so players will see it here in the app.';
       $('send-poll-result').textContent = text;
       $('poll-note').value = '';

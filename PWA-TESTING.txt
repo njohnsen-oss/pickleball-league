@@ -8,7 +8,7 @@ phone can do. About 20 minutes with an iPhone and an Android phone.
 
 Before you start
   - Merge 13, 14, 15, 16, 17 and 18 in that order (each waits for its tests).
-  - For notifications, the TEST project needs its three VAPID secrets
+  - For notifications, the TEST project needs its two VAPID secrets
     (SUPABASE.txt part 9). Try notifications on TEST first:
     open the site with the TEST link (SUPABASE.txt part 3).
 
@@ -56,8 +56,14 @@ Before you start
 4. NOTIFICATIONS (PR 16; TEST first)
     [ ] iPhone Safari: Settings > Notifications says to add the app to the
         Home Screen first.
-    [ ] Home Screen app (iPhone) and Chrome (Android): pick both kinds,
-        Turn on notifications, Allow.
+    [ ] To point the Home Screen app at TEST: Settings > Data source, paste
+        the TEST address (SUPABASE.txt part 2), Save, then open the
+        Leaderboard. Every page then says "different data source"; "Use the
+        live league" switches back.
+    [ ] Home Screen app (iPhone) and Chrome (Android): leave every kind
+        ticked, Turn on notifications, Allow.
+    [ ] Send a "Who's playing?" poll from another device: it arrives; tapping
+        it opens the poll.
     [ ] Start a live game on another phone: "A game is live" arrives;
         tapping it opens the TV board.
     [ ] Save that game: "New result" arrives; tapping it opens History.

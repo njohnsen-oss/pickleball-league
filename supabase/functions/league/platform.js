@@ -38,7 +38,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Reads a player who isn't staff may still make, plus the account actions
 // that handler.js already checks itself.
 const ACCOUNT_ACTIONS = ['sendSignInCode', 'verifySignInCode', 'refreshSignIn', 'passwordSignIn', 'setLogin', 'whoAmI', 'claimPlayer', 'setMyName', 'checkIn', 'undoMyGame', 'deleteMyAccount'];
-const OPEN_ACTIONS = ['pushSubscribe', 'pushUnsubscribe'];
+const OPEN_ACTIONS = ['pushSubscribe', 'pushUnsubscribe', 'pushStatus'];
 
 function fail(message, extra) {
   const err = new Error(message);

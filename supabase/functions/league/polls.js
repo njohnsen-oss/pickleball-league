@@ -103,7 +103,7 @@ export function pollMessage(poll, slug, nowMs) {
   const when = dayLabel(poll.date) + ', ' + timeLabel(poll.startTime, poll.minutes);
   const secsLeft = Math.floor((Date.parse(poll.closesAt) - nowMs) / 1000);
   return {
-    kind: 'poll',
+    kind: 'polls',
     title: 'Who’s playing?',
     body: when + (poll.note ? '. ' + poll.note : '') + '. Tap to answer.',
     url: 'polls.html?league=' + encodeURIComponent(slug) + '#poll-' + poll.id,

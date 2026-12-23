@@ -46,8 +46,8 @@ Rules the server checks
  - Times are the league's time zone (America/Chicago for every league
    today).
  - Every plan gets polls (Noah's pick, Dec 22, 2026).
- - The notice goes to every phone that turned on notices for that league,
-   whatever kinds it picked.
+ - The notice goes to every phone that picked "Who's playing?" polls for
+   that league in Settings (ticked by default, Phase 22).
 
 Code: supabase/functions/league/polls.js (rules and words), platform.js
 (getPolls, createPoll, answerPoll, cancelPoll), migration phase20_polls,
