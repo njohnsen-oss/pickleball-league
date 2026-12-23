@@ -85,7 +85,7 @@ body.wr-open { overflow: hidden; }
 }
 
 .wr-bar {
-  position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 12px; pointer-events: none;
+  position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 14px; pointer-events: none;
   padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
   color: var(--pb-bg); transition: color .3s, opacity .3s;
 }
@@ -94,11 +94,13 @@ body.wr-open { overflow: hidden; }
 .wr-story.is-locked .wr-bar { color: var(--pb-chrome-hi); }
 .wr-progress { position: relative; flex: 1; }
 .wr-segments { display: flex; gap: 4px; }
-.wr-segments i { flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: .28; transition: opacity .25s; }
-.wr-segments i.on { opacity: 1; }
-/* The ball from the old Wrapped still rolls along, now hopping card to card. */
+.wr-segments i { position: relative; flex: 1; height: 3px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, currentColor 28%, transparent); }
+.wr-segments i::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .42s var(--pb-motion-ease); }
+.wr-segments i.on::after { transform: none; }
+/* The ball from the old Wrapped leads the line, hopping card to card. The
+   line fills in behind it at the same speed. */
 .wr-ball {
-  position: absolute; top: 50%; left: 0; width: 15px; height: 15px; margin: -8px 0 0 -8px; border-radius: 50%;
+  position: absolute; top: 50%; left: 0; width: 15px; height: 15px; margin: -7.5px 0 0 -9.5px; border-radius: 50%;
   background: var(--pb-gradient-lime-ball); box-shadow: 0 0 0 2px rgba(10, 10, 12, .85), 0 0 12px rgba(200, 255, 46, .7);
   transition: left .42s var(--pb-motion-ease);
 }

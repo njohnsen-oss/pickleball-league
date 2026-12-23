@@ -285,7 +285,7 @@ function wrShow(i, force) {
   const n = cards.length;
   Array.from(wrEl('wr-segments').children).forEach((seg, k) => seg.classList.toggle('on', k <= i));
   const ball = wrEl('wr-ball');
-  ball.style.left = `${((i + 0.5) / n) * 100}%`;
+  ball.style.left = `${((i + 1) / n) * 100}%`; // at the front of the lit line, never on top of it
   if (!force) { ball.classList.remove('hop'); void ball.offsetWidth; ball.classList.add('hop'); }
   wrEl('wr-count').textContent = `${i + 1} of ${n}`;
   if (!locked) card.classList.add('is-in');
