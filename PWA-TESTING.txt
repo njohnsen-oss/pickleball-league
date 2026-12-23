@@ -8,7 +8,7 @@ phone can do. About 20 minutes with an iPhone and an Android phone.
 
 Before you start
   - Merge 13, 14, 15, 16, 17 and 18 in that order (each waits for its tests).
-  - For notifications, the TEST project needs its two VAPID secrets
+  - For notifications, the TEST project needs its VAPID_KEYS secret
     (SUPABASE.txt part 9). Try notifications on TEST first:
     open the site with the TEST link (SUPABASE.txt part 3).
 

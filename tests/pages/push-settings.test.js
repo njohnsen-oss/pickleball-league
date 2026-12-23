@@ -187,7 +187,7 @@ async function sectionText(browser, device, setup) {
   check(R, 'Free league: no live games choice', free.offered === 'polls,results' && freeSent.kinds.join() === 'polls,results', { free, freeSent });
   await freeLeague.ctx.close();
 
-  // The key page: one copy holds both secrets as a matching pair, and the
+  // The key page: one copy holds both keys as a matching pair, and the
   // private one never shows on screen.
   const keyCtx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   const keyPage = await keyCtx.newPage();
@@ -209,7 +209,7 @@ async function sectionText(browser, device, setup) {
     const works = await crypto.subtle.verify(alg, check, await crypto.subtle.sign(alg, priv, new Uint8Array([1])), new Uint8Array([1]));
     return { names: lines.map((l) => l[0]).join(), works, shown: document.documentElement.outerHTML.includes(lines[1][1]) };
   });
-  check(R, 'key page: one copy, both secrets, a working pair, never on screen', keyInfo.names === 'VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY' && keyInfo.works && !keyInfo.shown, keyInfo);
+  check(R, 'key page: one copy, both keys, a working pair, never on screen', keyInfo.names === 'VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY' && keyInfo.works && !keyInfo.shown, keyInfo);
   await keyCtx.close();
 
   [notSetUp, android, blocked, safari, installed].forEach((r) => errors.push(...r.errors));

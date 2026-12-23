@@ -914,7 +914,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
       case 'signInStatus': return { available: Boolean(auth), passwords: Boolean(auth && auth.signInPassword) }; // the site shows sign-in (and passwords) only when this says so
       case 'getCheckIns': return store.read(getCheckIns);
-      case 'pushKey': return { publicKey: pushPublicKey(), kinds: P.PUSH_KINDS }; // null: notifications aren't set up
+      case 'pushKey': return { publicKey: pushPublicKey(), kinds: P.PUSH_KINDS, keys: await P.vapidCheck(getEnv) }; // null: notifications aren't set up
       default: return { error: 'Unknown action: ' + action };
     }
   }

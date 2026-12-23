@@ -5,9 +5,11 @@
 // using only WebCrypto, so the same code runs in the Edge Function (Deno)
 // and in the Node tests. No push company account or fee.
 //
-// Keys: Edge Function secrets VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (both
-// base64url: the 65-byte public point and the 32-byte private number). Noah
-// makes and sets them; until then the site says notifications aren't on.
+// Keys: the Edge Function secret VAPID_KEYS, which holds both lines that
+// tools/push-keys.html copies, or VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY as
+// two secrets (base64url: the 65-byte public point and the 32-byte private
+// number). Noah makes and sets them; until then the site says notifications
+// aren't on.
 // VAPID_SUBJECT (optional) is a mailto: or https: contact for the push
 // services; without it they get the site's support page.
 
@@ -75,17 +77,37 @@ export function cleanKinds(kinds) {
   return picked;
 }
 
-// The secrets as saved, minus what a phone's paste can add (spaces, line
-// breaks, a space after "mailto:"). Null until both keys are there.
+// The league's keys, or null until a usable pair is saved.
+// Only text that is exactly a key gets through: the public one is handed to
+// every phone, so a secret with anything else in it (say, both keys pasted
+// into one box) must never be passed on.
+// Allowed for: spaces and line breaks a phone's paste can add or lose.
 export function vapidFrom(getEnv, siteUrl = SITE_URL) {
   const read = (k) => String(getEnv(k) || '').replace(/\s+/g, '');
-  const publicKey = read('VAPID_PUBLIC_KEY');
-  const privateKey = read('VAPID_PRIVATE_KEY');
-  if (!publicKey || !privateKey) return null;
+  const both = /^VAPID_PUBLIC_KEY=([A-Za-z0-9_-]{87})VAPID_PRIVATE_KEY=([A-Za-z0-9_-]{43})$/.exec(read('VAPID_KEYS'));
+  const publicKey = both ? both[1] : read('VAPID_PUBLIC_KEY');
+  const privateKey = both ? both[2] : read('VAPID_PRIVATE_KEY');
+  // 65 bytes starting with 4 always begin with B in base64url.
+  if (!/^B[A-Za-z0-9_-]{86}$/.test(publicKey) || !/^[A-Za-z0-9_-]{43}$/.test(privateKey)) return null;
   let subject = read('VAPID_SUBJECT');
   if (/^[^:@/]+@[^:@/]+$/.test(subject)) subject = 'mailto:' + subject;
   if (!/^(mailto:|https:)/i.test(subject)) subject = new URL('support.html', siteUrl).href; // Apple refuses anything else
   return { publicKey, privateKey, subject };
+}
+
+// Do the two saved keys belong together? 'ok', 'missing' (nothing saved),
+// 'unusable' (something saved, not a pair of keys) or 'mismatch'. Says
+// nothing about the keys themselves, so it can be read by anyone.
+export async function vapidCheck(getEnv) {
+  const vapid = vapidFrom(getEnv);
+  if (!vapid) return ['VAPID_KEYS', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].some((k) => getEnv(k)) ? 'unusable' : 'missing';
+  try {
+    const token = /t=([^.]+\.[^.]+)\.([^,]+),/.exec(await vapidHeader('https://example.com/', vapid, 0));
+    const pub = await crypto.subtle.importKey('raw', fromB64url(vapid.publicKey), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, fromB64url(token[2]), enc.encode(token[1])) ? 'ok' : 'mismatch';
+  } catch (err) {
+    return 'mismatch';
+  }
 }
 
 // RFC 8291: encrypts `payload` for one subscription. Returns the request body.

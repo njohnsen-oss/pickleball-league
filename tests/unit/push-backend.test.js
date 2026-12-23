@@ -100,10 +100,29 @@ async function browserDecrypt(body, ua) {
   const pasted = (o) => P.vapidFrom((k) => o[k]);
   const clean = pasted({ VAPID_PUBLIC_KEY: vapid.publicKey + '\n', VAPID_PRIVATE_KEY: ' ' + vapid.privateKey, VAPID_SUBJECT: 'mailto: league@example.test ' });
   ok(clean.publicKey === vapid.publicKey && clean.privateKey === vapid.privateKey && clean.subject === 'mailto:league@example.test', 'stray spaces dropped');
-  ok(pasted({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'league@example.test' }).subject === 'mailto:league@example.test', 'a bare email gets mailto:');
-  ok(pasted({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b' }).subject === 'https://njohnsen-oss.github.io/pickleball-league/support.html', 'no contact set: the support page');
-  ok(pasted({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'nonsense' }).subject.startsWith('https://'), 'a contact Apple would refuse is replaced');
-  ok(pasted({ VAPID_PUBLIC_KEY: 'a' }) === null && pasted({ VAPID_PRIVATE_KEY: 'b' }) === null, 'half a pair is not set up');
+  const pair = { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  ok(pasted({ ...pair, VAPID_SUBJECT: 'league@example.test' }).subject === 'mailto:league@example.test', 'a bare email gets mailto:');
+  ok(pasted(pair).subject === 'https://njohnsen-oss.github.io/pickleball-league/support.html', 'no contact set: the support page');
+  ok(pasted({ ...pair, VAPID_SUBJECT: 'nonsense' }).subject.startsWith('https://'), 'a contact Apple would refuse is replaced');
+  ok(pasted({ VAPID_PUBLIC_KEY: vapid.publicKey }) === null && pasted({ VAPID_PRIVATE_KEY: vapid.privateKey }) === null, 'half a pair is not set up');
+
+  // Both lines from the key page in one secret, however the paste kept them.
+  const lines = [`VAPID_PUBLIC_KEY=${vapid.publicKey}`, `VAPID_PRIVATE_KEY=${vapid.privateKey}`];
+  for (const gap of ['\n', '\r\n', ' ', '']) {
+    const got = pasted({ VAPID_KEYS: lines.join(gap) + gap });
+    ok(got && got.publicKey === vapid.publicKey && got.privateKey === vapid.privateKey, 'both keys in VAPID_KEYS, joined by ' + JSON.stringify(gap));
+  }
+  // The same text in the public key's box is never used: phones are handed
+  // the public key, and this one holds the private one too.
+  const spilled = { VAPID_PUBLIC_KEY: lines.join(''), VAPID_PRIVATE_KEY: vapid.privateKey };
+  ok(pasted(spilled) === null, 'both keys in the public box are refused');
+  const spill = createHandler({ store: createMemoryStore({}), env: spilled, now: () => new Date(), sleep: async () => {} });
+  const answer = await spill({ method: 'GET', params: { action: 'pushKey' } });
+  ok(answer.publicKey === null && answer.keys === 'unusable' && !JSON.stringify(answer).includes(vapid.privateKey), 'the private key never reaches a phone: ' + answer.keys);
+  const strangers = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const check = (o) => P.vapidCheck((k) => o[k]);
+  ok(await check(pair) === 'ok' && await check({}) === 'missing', 'a working pair, and nothing saved');
+  ok(await check({ ...pair, VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', strangers.privateKey)).d }) === 'mismatch', 'halves of two pairs');
 
   // Phase 22: a notice opens its own league.
   ok(P.inLeague('history.html', 'pro-test') === 'history.html?league=pro-test', 'league added');

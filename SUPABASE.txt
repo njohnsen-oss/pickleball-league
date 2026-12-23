@@ -210,12 +210,18 @@ Keys   Edge Function secrets, per project (Noah, about 2 minutes on a phone):
          1. Open https://njohnsen-oss.github.io/pickleball-league/tools/push-keys.html
             and tap Make a key pair, then Copy both keys. (Made on your
             device, sent nowhere, never shown.)
-         2. Supabase dashboard > the project > Edge Functions > Secrets: tap
-            the first Key box, paste, Save. One paste fills in
-            VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.
+         2. Supabase dashboard > the project > Edge Functions > Secrets: add
+            one secret, Key VAPID_KEYS, Value: paste. Save. It holds both.
+         (Two secrets, VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, each with only
+         its own key, work too. VAPID_KEYS wins when both are there.)
+         Check: <function URL>?action=pushKey answers "keys":"ok". "unusable"
+         means what's saved isn't a pair of keys, "mismatch" that the two
+         come from different pairs. The league never hands out a public key
+         that isn't exactly one, so a private key pasted in the wrong box
+         stays put.
          VAPID_SUBJECT (optional) is a contact for the push services, mailto:
          or https:. Unset means the site's support page.
-       Until both keys are set, Settings says notifications aren't turned on
+       Until a pair is set, Settings says notifications aren't turned on
        and nothing is sent. Use a different pair for TEST and live.
        Changing the pair later means every phone turns notifications on again
        (Settings shows them as off, and Turn on makes a new push address).

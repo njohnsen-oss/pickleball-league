@@ -10,8 +10,7 @@
     body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #0A0A0C; color: #E9ECF2; }
     code { font: 14px/1.4 ui-monospace, monospace; }
     button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 0; background: #C8FF2E; color: #0A0A0C; font-weight: 700; }
-    button.plain { background: #1A1B20; color: #E9ECF2; border: 1px solid #3A3D46; font-weight: 600; }
-    button:disabled { opacity: 0.45; }
+       button:disabled { opacity: 0.45; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .note { color: #AEB6C6; }
     #status { min-height: 1.5em; font-weight: 600; }
@@ -25,14 +24,13 @@
     <button type="button" id="copy" disabled>2. Copy both keys</button>
   </p>
   <p id="status" role="status"></p>
-  <p>Then, in Supabase, open <strong>Edge Functions &gt; Secrets</strong> for the right project, tap the first <strong>Key</strong> box, paste, and tap <strong>Save</strong>. One paste fills in both names and values.</p>
-  <details id="one-by-one">
-    <summary>If one paste doesn’t fill in both</summary>
-    <p>Type the name yourself, then copy its value here.</p>
-    <p class="row"><code>VAPID_PUBLIC_KEY</code> <button type="button" class="plain" id="copy-pub" disabled>Copy value</button></p>
-    <p class="row"><code>VAPID_PRIVATE_KEY</code> <button type="button" class="plain" id="copy-priv" disabled>Copy value</button></p>
-  </details>
-  <p class="note">The private key is a secret: paste it only into Supabase, never into a chat. Keep this page open until you’ve saved, because the two keys only work as a pair and closing it forgets them. Use a different pair for TEST and live.</p>
+  <p>Then, in Supabase, open <strong>Edge Functions &gt; Secrets</strong> for the right project and add one secret:</p>
+  <ul>
+    <li><strong>Key</strong> (the name): <code>VAPID_KEYS</code></li>
+    <li><strong>Value</strong>: paste. Both keys go in together, so it looks long.</li>
+  </ul>
+  <p>Tap <strong>Save</strong>. That’s all: one secret holds both.</p>
+  <p class="note">The private key is a secret: paste it only into Supabase, never into a chat. Keep this page open until you’ve saved, because closing it forgets the keys. Use a different pair for TEST and live.</p>
   <script>
     const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const $ = (id) => document.getElementById(id);
@@ -46,22 +44,19 @@
         pub: b64url(await crypto.subtle.exportKey('raw', keys.publicKey)),
         priv: (await crypto.subtle.exportKey('jwk', keys.privateKey)).d,
       };
-      ['copy', 'copy-pub', 'copy-priv'].forEach((id) => { $(id).disabled = false; });
+      $('copy').disabled = false;
       $('make').disabled = true; // one pair per visit, so two halves never get mixed
       say('Made. Now tap Copy both keys.');
     });
 
-    async function copy(text, done) {
+    $('copy').addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(text);
-        say(done);
+        await navigator.clipboard.writeText('VAPID_PUBLIC_KEY=' + pair.pub + '\nVAPID_PRIVATE_KEY=' + pair.priv + '\n');
+        say('Copied. In Supabase, name the secret VAPID_KEYS and paste this as its value.');
       } catch (err) {
         say('This browser didn’t let the page copy. Open the page in Safari or Chrome and try again.');
       }
-    }
-    $('copy').addEventListener('click', () => copy('VAPID_PUBLIC_KEY=' + pair.pub + '\nVAPID_PRIVATE_KEY=' + pair.priv + '\n', 'Copied. Paste into the first Key box in Supabase and tap Save.'));
-    $('copy-pub').addEventListener('click', () => copy(pair.pub, 'Copied the value for VAPID_PUBLIC_KEY.'));
-    $('copy-priv').addEventListener('click', () => copy(pair.priv, 'Copied the value for VAPID_PRIVATE_KEY.'));
+    });
   </script>
 </body>
 </html>
