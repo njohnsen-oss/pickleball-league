@@ -347,14 +347,13 @@ function wrArmBall(card, name, tone) {
   cover.style.setProperty('--neon', tone.neon);
   cover.innerHTML = `<p class="wr-unwrap-name">${wrEscape(wr.stats.short[name])}\nThis one’s yours</p>`
     + '<div class="wr-floor" aria-hidden="true"></div><div class="wr-shadow" aria-hidden="true"></div>'
-    + `<div class="wr-tap"><p class="wr-unwrap-hint" aria-live="polite">Tap the ball</p><div class="wr-pips" aria-hidden="true">${reduced ? '' : '<i></i><i></i><i></i>'}</div></div>`
+    + '<div class="wr-tap"><p class="wr-unwrap-hint" aria-live="polite">Tap the ball</p></div>'
     + '<div class="wr-flood" aria-hidden="true"></div><div class="wr-flash" aria-hidden="true"></div>'
     + '<button type="button" class="wr-bigball" aria-label="Tap the ball to open your Wrapped"><span><img src="theme/textures/ball-neon.svg" alt="" draggable="false" /></span></button>';
   card.appendChild(cover);
   const ball = cover.querySelector('.wr-bigball');
   const face = ball.querySelector('span');
   const hint = cover.querySelector('.wr-unwrap-hint');
-  const pips = Array.from(cover.querySelectorAll('.wr-pips i'));
   const need = reduced ? 1 : 3;
   let taps = 0;
 
@@ -372,7 +371,6 @@ function wrArmBall(card, name, tone) {
   wr.tapBall = () => {
     if (taps >= need) return;
     taps += 1;
-    pips.slice(0, taps).forEach((p) => p.classList.add('on'));
     cover.classList.add('is-touched');
     face.className = '';
     void face.offsetWidth;
