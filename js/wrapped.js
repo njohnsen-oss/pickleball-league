@@ -346,9 +346,10 @@ function wrArmBall(card, name, tone) {
   cover.className = 'wr-unwrap';
   cover.style.setProperty('--neon', tone.neon);
   cover.innerHTML = `<p class="wr-unwrap-name">${wrEscape(wr.stats.short[name])}\nThis one’s yours</p>`
-    + '<div class="wr-floor" aria-hidden="true"></div><div class="wr-shadow" aria-hidden="true"></div><div class="wr-flood" aria-hidden="true"></div><div class="wr-flash" aria-hidden="true"></div>'
-    + '<button type="button" class="wr-bigball" aria-label="Tap the ball to open your Wrapped"><span><img src="theme/textures/ball-neon.svg" alt="" draggable="false" /></span></button>'
-    + `<div class="wr-pips" aria-hidden="true">${reduced ? '' : '<i></i><i></i><i></i>'}</div><p class="wr-unwrap-hint" aria-live="polite">Tap the ball</p>`;
+    + '<div class="wr-floor" aria-hidden="true"></div><div class="wr-shadow" aria-hidden="true"></div>'
+    + `<div class="wr-tap"><p class="wr-unwrap-hint" aria-live="polite">Tap the ball</p><div class="wr-pips" aria-hidden="true">${reduced ? '' : '<i></i><i></i><i></i>'}</div></div>`
+    + '<div class="wr-flood" aria-hidden="true"></div><div class="wr-flash" aria-hidden="true"></div>'
+    + '<button type="button" class="wr-bigball" aria-label="Tap the ball to open your Wrapped"><span><img src="theme/textures/ball-neon.svg" alt="" draggable="false" /></span></button>';
   card.appendChild(cover);
   const ball = cover.querySelector('.wr-bigball');
   const face = ball.querySelector('span');
@@ -375,12 +376,13 @@ function wrArmBall(card, name, tone) {
     cover.classList.add('is-touched');
     face.className = '';
     void face.offsetWidth;
-    if (taps >= need) { hint.textContent = ''; face.className = 'burst'; open(); return; }
+    if (taps >= need) { face.className = 'burst'; open(); return; }
     hint.textContent = taps === 1 ? 'Again' : 'One more';
     face.className = taps === 1 ? 'squash' : 'spin';
     wrBuzz(taps === 1 ? 15 : 25);
   };
-  ball.addEventListener('click', (e) => { e.stopPropagation(); if (wr.tapBall) wr.tapBall(); });
+  // The sign counts as the ball: people tap the words too.
+  [ball, cover.querySelector('.wr-tap')].forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); if (wr.tapBall) wr.tapBall(); }));
 }
 
 function wrConfetti(host, fx, fy, count) {
