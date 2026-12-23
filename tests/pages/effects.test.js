@@ -118,6 +118,17 @@ async function effects(browser, s) {
   await page.waitForTimeout(1300);
   check(n('nothing is left on screen'), (await fxCount(page)) === 0);
 
+  if (s.name === 'tv') {
+    const label = await page.evaluate(() => {
+      const el = document.getElementById('tv-flash'); el.textContent = 'Side out'; el.className = 'tv-flash side-b show';
+      const a = el.getAnimations()[0]; a.pause(); a.currentTime = 400;
+      const f = el.getBoundingClientRect(); const c = document.getElementById('tv-call').getBoundingClientRect(); const p = document.querySelector('.tv-board').getBoundingClientRect();
+      const out = { shown: getComputedStyle(el).opacity === '1', below: Math.round(f.top - c.bottom), inBoard: Math.round(p.bottom - f.bottom) };
+      el.className = 'tv-flash'; return out;
+    });
+    check(n('the “Side out” label stays off the call'), label.shown && label.below >= 0 && label.inBoard >= -20, label);
+  }
+
   await play(page, 'fault', '.fx-red', s);
   const second = await page.evaluate(async () => { let rolled = 0; for (let i = 0; i < 90; i += 1) { rolled += document.querySelectorAll('.fx-roller').length; await new Promise((r) => setTimeout(r, 10)); } return rolled; });
   check(n('a second-server fault has no side switch'), second === 0, second);
