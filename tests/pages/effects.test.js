@@ -148,6 +148,7 @@ async function readable(browser, s) {
   await page.waitForSelector('.try-panel');
   await page.waitForTimeout(500);
   const visibleBall = (await page.locator('.tv-waiting .ball3d').count()) ? '.tv-waiting .ball3d' : '.live-lineup-vs .ball3d';
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.pause())); // mid-bounce; the next button starts them again
   const waiting = await drawn(page, visibleBall);
   check(`${s.name}: the waiting ball is drawn yellow-green`, waiting.lime > 0.5, waiting);
   await press(page, 'start');
