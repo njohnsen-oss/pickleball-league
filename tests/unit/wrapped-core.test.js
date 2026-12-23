@@ -42,12 +42,12 @@ const year = W.wrappedStats(games, 2026);
 const league = W.wrappedStory(year, null, { league: 'Tiny' });
 assert.strictEqual(card(league, 'title').kicker, 'Tiny');
 assert.strictEqual(card(league, 'games').big.n, 5);
-assert.strictEqual(card(league, 'games').text, '97 points and 4 players.');
-assert.strictEqual(card(league, 'busiest').head, 'Mar 1: 2 games.'); // ties go to the earlier day
-assert.strictEqual(card(league, 'most-games').head, 'Lee, Pat: 5 each.');
-assert.strictEqual(card(league, 'climber').head, 'Pat rose 8 points.');
-assert.strictEqual(card(league, 'duo').head, 'Kim & Pat: 3–1.');
-assert.strictEqual(card(league, 'close').head, '3 games were that close.'); // 11-9, 9-11, 15-13
+assert.strictEqual(card(league, 'games').text, '97 points and 4 players');
+assert.strictEqual(card(league, 'busiest').head, '2 games on Mar 1'); // ties go to the earlier day
+assert.strictEqual(card(league, 'most-games').head, 'Lee & Pat\n5 each');
+assert.strictEqual(card(league, 'climber').head, 'Pat rose 8 points');
+assert.strictEqual(card(league, 'duo').head, 'Kim & Pat\n3–1');
+assert.strictEqual(card(league, 'close').head, '3 games were that close'); // 11-9, 9-11, 15-13
 assert.strictEqual(card(league, 'close').rows[0].who, 'Pat & Kim over Lee & Sam'); // the longest first
 assert.ok(!card(league, 'streak'), 'a 2-win run is too short for the league card');
 assert.strictEqual(league[league.length - 1].key, 'end');
@@ -57,9 +57,9 @@ const pat = W.wrappedStory(year, 'Pat');
 assert.strictEqual(card(pat, 'games').alt, '4 won, 1 lost');
 assert.deepStrictEqual(card(pat, 'games').balls, ['on', 'on', 'off', 'on', 'on']);
 assert.deepStrictEqual(card(pat, 'rating').big, { n: 8, pre: '+' });
-assert.strictEqual(card(pat, 'rating').text, 'Your high point was +9 on Mar 1.');
-assert.strictEqual(card(pat, 'streak').text, 'Mar 1.'); // two runs of 2: the first one counts
-assert.strictEqual(card(pat, 'partners').head, 'Best with Kim: 3–1.');
+assert.strictEqual(card(pat, 'rating').text, 'Your high point was +9 on Mar 1');
+assert.strictEqual(card(pat, 'streak').text, 'Mar 1'); // two runs of 2: the first one counts
+assert.strictEqual(card(pat, 'partners').head, 'Best with Kim\n3–1');
 // 3 wins and no losses is a better duo than 4 wins and 2 losses.
 const pairGames = (n, a, b, won, from) => Array.from({ length: n }, (_, k) =>
   G(`p${from + k}`, `2026-06-0${from + k}T17:00:00`, a, b, won ? 11 : 5, won ? 5 : 11));
@@ -67,18 +67,18 @@ const duoYear = W.wrappedStats([
   ...pairGames(4, ['Pat', 'Kim'], ['Lee', 'Sam'], true, 1), ...pairGames(2, ['Pat', 'Kim'], ['Lee', 'Sam'], false, 5),
   ...pairGames(3, ['Pat', 'Sam'], ['Lee', 'Kim'], true, 7),
 ], 2026);
-assert.strictEqual(card(W.wrappedStory(duoYear, null), 'duo').head, 'Pat & Sam: 3–0.');
+assert.strictEqual(card(W.wrappedStory(duoYear, null), 'duo').head, 'Pat & Sam\n3–0');
 // Partners level at the top share the headline, so nobody is left out.
 const mixed = W.wrappedStats([
   G('m1', '2026-05-05T17:00:00', ['Pat', 'Kim'], ['Lee', 'Sam'], 11, 5),
   G('m2', '2026-05-05T17:20:00', ['Pat', 'Lee'], ['Kim', 'Sam'], 11, 6),
   G('m3', '2026-05-05T17:40:00', ['Pat', 'Sam'], ['Kim', 'Lee'], 7, 11),
 ], W.wrappedNightSpan('2026-05-05'));
-assert.strictEqual(card(W.wrappedStory(mixed, 'Pat'), 'partners').head, 'Unbeaten with 2 partners.');
-assert.strictEqual(card(W.wrappedStory(mixed, 'Sam'), 'partners').head, 'Most often with Kim.'); // no wins with anyone
+assert.strictEqual(card(W.wrappedStory(mixed, 'Pat'), 'partners').head, 'Unbeaten with 2 partners');
+assert.strictEqual(card(W.wrappedStory(mixed, 'Sam'), 'partners').head, 'Most often with Kim'); // no wins with anyone
 const lee = W.wrappedStory(year, 'Lee');
 assert.deepStrictEqual(card(lee, 'rating').big, { n: 7, pre: '−' }); // -5 -3 +7 -4 -2
-assert.strictEqual(card(lee, 'rivals').head, 'Pat took 4 of 5 from you.');
+assert.strictEqual(card(lee, 'rivals').head, 'Pat took 4 of 5 from you');
 assert.deepStrictEqual(W.wrappedStory(year, 'Nobody'), []);
 
 // Nicknames: one each, and the best record is always the one to beat.
@@ -122,12 +122,12 @@ assert.strictEqual(n.live.players.Pat.run, 12);
 assert.strictEqual(n.live.players.Pat.clutch, 10, 'points scored while the other side sat on game point');
 assert.strictEqual(n.live.players.Pat.closed, 1);
 const patNight = W.wrappedStory(n, 'Pat');
-assert.strictEqual(card(patNight, 'games').head, '2 of 3 games. 2–0, +11.');
+assert.strictEqual(card(patNight, 'games').head, '2 of 3 games\n2–0 and +11');
 assert.deepStrictEqual(card(patNight, 'games').slots.map((x) => x.result), ['W', 'W', null]);
-assert.strictEqual(card(patNight, 'tape').head, 'Down 0–10. You won it 12–10.');
+assert.strictEqual(card(patNight, 'tape').head, 'Down 0–10\nYou won it 12–10');
 assert.strictEqual(card(patNight, 'tape').kicker, '5:00 PM with Kim');
 const leeNight = W.wrappedStory(n, 'Lee');
-assert.strictEqual(card(leeNight, 'tape').head, 'Up 10–0. It ended 10–12.');
+assert.strictEqual(card(leeNight, 'tape').head, 'Up 10–0\nIt ended 10–12');
 const whole = W.wrappedStory(n, null, { league: 'Tiny' });
 assert.strictEqual(card(whole, 'title').name, 'Nov 5');
 assert.strictEqual(card(whole, 'scores').rows.length, 3);
@@ -140,7 +140,11 @@ assert.strictEqual(W.wrappedTarget({ A: 12, B: 10 }), 11);
 assert.strictEqual(W.wrappedTarget({ A: 15, B: 9 }), 15);
 assert.strictEqual(W.wrappedTarget({ A: 21, B: 19 }), 21);
 
-// ---- Drawing: every card of every story comes out whole ----
+// ---- Drawing: every card of every story comes out whole, and with no
+// punctuation (Noah's rule). Inside a number is fine: 1.14, 2,339, 5:18. ----
+const words = (html) => html.replace(/<[^>]*>/g, '\n').replace(/&amp;/g, '&').replace(/&#39;/g, '’').replace(/&(lt|gt|quot);/g, '');
+const punctuated = (text) => /[.,:;!?…—]/.test(text.replace(/(\d)[.,:](?=\d)/g, '$1'));
+assert.ok(punctuated('Won by 2.') && punctuated('Pat: 3') && !punctuated('1.14 points in 2,339 at 5:18 PM'));
 const tones = C.wrappedTones(all);
 let drawn = 0;
 [W.wrappedStats(all, 2026), n].concat(W.wrappedNights(all).map((x) => W.wrappedStats(all, W.wrappedNightSpan(x.key)))).forEach((s) => {
@@ -150,11 +154,13 @@ let drawn = 0;
     cards.forEach((c, i) => {
       const html = C.wrCard(c, i, cards.length, tones[who] || C.WR_LEAGUE_TONE, '');
       assert.ok(!/undefined|NaN|null|Infinity/.test(html), `${who || 'league'} ${s.span.key} ${c.key}: ${html.slice(0, 200)}`);
+      assert.ok(!punctuated(words(html)), `${who || 'league'} ${s.span.key} ${c.key} has punctuation: ${words(html).replace(/\n+/g, ' | ')}`);
       drawn += 1;
     });
   });
 });
 assert.ok(drawn > 500, String(drawn));
+assert.ok(Object.values(nicks).every((x) => !punctuated(x.title)));
 // Names are text, never HTML.
 const bad = '<img src=x onerror=1>';
 const evil = W.wrappedStats([G('x', '2026-03-01T10:00:00', [bad], ['Pat'], 11, 9)], 2026);

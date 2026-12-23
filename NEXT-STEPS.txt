@@ -147,6 +147,8 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
   js/wrapped.js        the page: player tiles, the ball (3 taps), the story.
                      Links: ?year= or ?night=YYYY-MM-DD, &player= or
                      &view=league. Nights go by the league's clock (Central).
+                     The wording has no punctuation: a new thought starts
+                     a new line. The tests check every card for it.
                      The leaderboard links to the year in Dec and Jan, and to
                      a night for three days after it (3+ games on a date).
   js/bracket-engine.js, brackets.js, bracket-sync.js   single elimination

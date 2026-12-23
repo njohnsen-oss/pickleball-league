@@ -34,8 +34,11 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   check(R, 'one tile per player, and the league', (await page.$$('.wr-tile')).length === 12);
   check(R, 'home sums up the year', /95 games and 11 players in 2026/.test(await page.textContent('#wr-lede')), await page.textContent('#wr-lede'));
   check(R, 'most games comes first', (await page.$eval('.wr-tile', (t) => t.dataset.who)) === 'Jody Jarvis');
-  check(R, 'a tile has a short name, a nickname and a record', /Jamie C.*The one to beat.*52 games, 40–12/.test(await page.textContent(tile('Jamie Cole'))), await page.textContent(tile('Jamie Cole')));
+  check(R, 'a tile has a short name, a nickname and a record', /Jamie C.*The one to beat.*40–12 in 52 games/.test(await page.textContent(tile('Jamie Cole'))), await page.textContent(tile('Jamie Cole')));
   check(R, 'a chip for the year and each league night', (await page.$$('.wr-chip')).length === 13 && (await page.textContent('.wr-chip[aria-pressed="true"]')) === 'Year2026');
+  // Noah's rule: no punctuation in the wording. Inside a number (2,339) is fine.
+  const marks = (sel) => page.$$eval(sel, (els) => els.map((e) => e.innerText).filter((t) => /[.,:;!?…]/.test(t.replace(/(\d)[.,:](?=\d)/g, '$1'))));
+  check(R, 'no punctuation on the first page', (await marks('#wr-home')).length === 0, await marks('#wr-home'));
   check(R, 'every tile starts unopened', (await page.$$('.wr-tile-ball')).length === 11);
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   check(R, 'home fits the phone', fits);
@@ -49,6 +52,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   check(R, 'the link names the player', /player=Nate\+Jordan/.test(page.url()), page.url());
   await page.waitForTimeout(1100);
   if (SHOTS) await page.screenshot({ path: 'wrapped-ball.png' });
+  check(R, 'no punctuation on the ball or the cards', (await marks('#wr-deck')).length === 0, await marks('#wr-deck'));
   await page.click('.wr-bigball');
   check(R, 'one tap', (await page.textContent('.wr-unwrap-hint')) === 'Again' && (await page.$$('.wr-pips .on')).length === 1);
   await page.click('.wr-bigball');
@@ -71,7 +75,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   check(R, 'the ball leads the lit line', (await ball()).gap < 4, await ball());
   const box = await (await page.$('#wr-deck')).boundingBox();
   await page.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.8);
-  check(R, 'a tap on the right goes on', await at(2) && (await text('winrate', '.wr-head')) === '58%. 3rd of 7.', await text('winrate', '.wr-head'));
+  check(R, 'a tap on the right goes on', await at(2) && (await text('winrate', '.wr-head')) === '58%\n3rd of 7', await text('winrate', '.wr-head'));
   await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.8);
   check(R, 'a tap on the left goes back', await at(1));
   for (let i = 2; i <= 10; i += 1) {
@@ -83,12 +87,12 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   }
   await page.waitForTimeout(500);
   check(R, 'on the last card the ball stays clear of the X', (await ball()).clear > 0, await ball());
-  check(R, 'the last card offers the league and the next player', /The whole league.*Next up: .*All players/.test(await text('end', '.wr-actions')), await text('end', '.wr-actions'));
+  check(R, 'the last card offers the league and the next player', /The whole league.*Next up is .*All players/.test(await text('end', '.wr-actions')), await text('end', '.wr-actions'));
 
   // ---- From story to story, and out ----
   await page.click('.wr-actions [data-who="__league__"]');
   check(R, 'the league story opens without a ball', await open() && (await keys()) === 'title,games,busiest,most-games,best-record,duo,rivalry,streak,close,end', await keys());
-  check(R, 'league facts', (await text('busiest', '.wr-head')) === 'Sep 6: 10 games.' && (await text('rivalry', '.wr-head')) === 'Nate vs Jody.' && (await text('close', '.wr-head')) === '20 games were that close.');
+  check(R, 'league facts', (await text('busiest', '.wr-head')) === '10 games on Sep 6' && (await text('rivalry', '.wr-head')) === 'Nate vs Jody' && (await text('close', '.wr-head')) === '20 games were that close');
   await page.goBack();
   check(R, 'the back button returns to the tiles', await closed() && !/view=|player=/.test(page.url()), page.url());
   check(R, 'the opened tile lost its ball', (await page.$$('.wr-tile-ball')).length === 10 && !(await page.$(`${tile('Nate Jordan')} .wr-tile-ball`)));
@@ -106,14 +110,14 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   await page.waitForSelector('.wr-bigball');
   for (let i = 0; i < 3; i += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(80); }
   check(R, 'the ball opens from the keyboard too', await open());
-  check(R, 'the night card counts every game', /^7 of 9 games\. 5–2, \+13\.$/.test(await text('games', '.wr-head')) && (await page.$$('.wr-card[data-key="games"] .wr-strip li')).length === 9, await text('games', '.wr-head'));
+  check(R, 'the night card counts every game', /^7 of 9 games\n5–2 and \+13$/.test(await text('games', '.wr-head')) && (await page.$$('.wr-card[data-key="games"] .wr-strip li')).length === 9, await text('games', '.wr-head'));
   if (SHOTS) { await page.keyboard.press('ArrowRight'); await at(1); await page.waitForTimeout(1200); await page.screenshot({ path: 'wrapped-night.png' }); }
   await page.keyboard.press('Escape');
   check(R, 'Escape closes it', await closed());
 
   // ---- Links, empty years, odd names ----
   await page.goto(B + 'wrapped.html?year=2026&player=Jamie+Cole');
-  check(R, 'a link opens that player’s ball', Boolean(await page.waitForSelector('.wr-bigball')) && /Jamie C, this one’s yours/.test(await page.textContent('.wr-unwrap-name')));
+  check(R, 'a link opens that player’s ball', Boolean(await page.waitForSelector('.wr-bigball')) && /Jamie C\nThis one’s yours/.test(await page.textContent('.wr-unwrap-name')));
   await page.goto(B + 'wrapped.html?year=2026&player=Nobody'); await page.waitForSelector('.wr-tile');
   check(R, 'an unknown name shows the tiles', await page.isHidden('#wr-story'));
   await page.goto(B + 'wrapped.html?year=2025');
@@ -141,7 +145,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
 
   // ---- Leaderboard links: the year in December and January, a night for three days ----
   for (const [when, year, night] of [['2026-12-14T12:00:00', '2026 Wrapped', null], ['2027-01-10T12:00:00', '2026 Wrapped', null], ['2027-03-01T12:00:00', null, null],
-    ['2026-11-06T12:00:00', null, 'Thursday, wrapped'], ['2026-11-08T12:00:00', null, 'Thursday, wrapped'], ['2026-11-09T12:00:00', null, null]]) {
+    ['2026-11-06T12:00:00', null, 'Thursday wrapped'], ['2026-11-08T12:00:00', null, 'Thursday wrapped'], ['2026-11-09T12:00:00', null, null]]) {
     const lp = await ctx.newPage(); lp.on('pageerror', (e) => errors.push('index: ' + e.message));
     await lp.clock.setFixedTime(new Date(when));
     await lp.goto(B + 'index.html'); await lp.waitForSelector('.podium-spot');
