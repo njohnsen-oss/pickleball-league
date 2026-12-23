@@ -99,7 +99,7 @@
   --pb-shadow-focus: 0 0 0 3px rgba(200,255,46,.55);
   --pb-glow-ball: rgba(184,255,0,.55);
   --pb-glow-ball-soft: rgba(184,255,0,.16);
-  --pb-glow-fault: rgba(255,77,94,.6);
+  --pb-glow-fault: rgba(255,77,94,.5);
   --pb-motion-fast: 120ms;
   --pb-motion-base: 200ms;
   --pb-motion-slow: 320ms;
@@ -274,7 +274,7 @@ img, svg { max-width: 100%; }
 .pb-btn--ghost { --_bg: transparent; --_fg: var(--pb-text); --_bd: var(--pb-border-strong); }
 .pb-btn--ghost:hover { --_bd: var(--pb-chrome); box-shadow: none; }
 .pb-btn--ghost:active { background: var(--pb-surface-3); }
-.pb-btn--danger { --_bg: transparent; --_fg: var(--pb-danger); --_bd: rgba(255,77,94,.6); }
+.pb-btn--danger { --_bg: transparent; --_fg: var(--pb-danger); --_bd: rgba(255,77,94,.5); }
 .pb-btn--danger:hover { box-shadow: 0 0 16px rgba(255,77,94,.3); }
 .pb-btn--danger:active { background: rgba(255,77,94,.12); }
 .pb-btn--block { width: 100%; }

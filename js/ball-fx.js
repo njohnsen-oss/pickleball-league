@@ -127,7 +127,7 @@ function fxRing(host, x, y, size, color, ms, delay = 0) {
   ring.className = 'fx-ring';
   Object.assign(ring.style, { left: (x - size / 2) + 'px', top: (y - size / 2) + 'px', width: size + 'px', height: size + 'px', borderColor: color });
   host.appendChild(ring);
-  fxAnimate(ring, [{ transform: 'scale(0.35)', opacity: 0.95 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: ms, delay, fill: 'both', easing: 'cubic-bezier(0.15, 0.7, 0.3, 1)' });
+  fxAnimate(ring, [{ transform: 'scale(0.35)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0.8, offset: 0.5 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: ms, delay, fill: 'both', easing: 'cubic-bezier(0.15, 0.7, 0.3, 1)' });
 }
 
 // ---------- a point is won ----------
@@ -153,7 +153,7 @@ function fxPointWon(card, scoreEl, color) {
       const isBall = i % 3 === 0;
       const bit = document.createElement('span');
       bit.className = isBall ? 'fx-bit fx-bit-ball' : 'fx-bit';
-      const w = isBall ? unit * 1.5 : unit * (1.5 + (i % 2) * 0.8), h = isBall ? w : unit * 0.32;
+      const w = isBall ? unit * 1.7 : unit * (1.7 + (i % 2) * 0.9), h = isBall ? w : unit * 0.36;
       Object.assign(bit.style, { width: w + 'px', height: h + 'px', left: (cx - w / 2) + 'px', top: (cy - h / 2) + 'px' });
       if (!isBall) bit.style.background = i % 3 === 1 ? tint : 'var(--pb-lime-hi)';
       host.appendChild(bit);
@@ -161,9 +161,10 @@ function fxPointWon(card, scoreEl, color) {
       const move = (d, drop) => `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d + drop).toFixed(1)}px) rotate(${isBall ? Math.round(a * 60) : Math.round((a * 180) / Math.PI)}deg)`;
       fxAnimate(bit, [
         { transform: move(reach * 0.12, 0) + ' scale(0.4)', opacity: 0 },
-        { transform: move(far * 0.6, 0) + ' scale(1)', opacity: 1, offset: 0.3 },
-        { transform: move(far, isBall ? reach * 0.12 : 0) + ` scale(${isBall ? 0.8 : 0.3})`, opacity: 0 },
-      ], { duration: FX_POINT_MS - (i % 3) * 60, fill: 'both', easing: 'cubic-bezier(0.15, 0.75, 0.35, 1)' });
+        { transform: move(far * 0.5, 0) + ' scale(1)', opacity: 1, offset: 0.22 },
+        { transform: move(far * 0.85, isBall ? reach * 0.03 : 0) + ' scale(1)', opacity: 1, offset: 0.62 },
+        { transform: move(far, isBall ? reach * 0.16 : 0) + ` scale(${isBall ? 0.8 : 0.3})`, opacity: 0 },
+      ], { duration: FX_POINT_MS - (i % 3) * 60, fill: 'both', easing: 'linear' });
     }
   });
 }

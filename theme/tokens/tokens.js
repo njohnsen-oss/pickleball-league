@@ -210,7 +210,7 @@ export const pb = {
   "glow": {
     "ball": "rgba(184,255,0,.55)",
     "ball-soft": "rgba(184,255,0,.16)",
-    "fault": "rgba(255,77,94,.6)"
+    "fault": "rgba(255,77,94,.5)"
   },
   "motion": {
     "fast": "120ms",
