@@ -118,7 +118,7 @@ function wrTileHtml(name, opened, me) {
   return `<li${name === me ? ' class="is-you"' : ''}><button type="button" class="wr-tile ${tone.flip ? 'wr-dark' : 'wr-neon'}" data-who="${wrEscape(name)}" style="--neon:${tone.neon}">`
     + `${wrIcon(nick.icon, 'wr-tile-icon')}<span class="wr-tile-name">${wrEscape(wr.stats.short[name])}</span><span class="wr-tile-nick">${name === me ? '<b class="wr-tile-you">You</b> ' : ''}${wrEscape(nick.title)}</span>`
     + `<span class="wr-tile-line">${p.wins}–${p.losses} in ${wrappedCount(p.games, 'game')}</span>`
-    + `${opened.includes(name) ? '' : '<img class="wr-tile-ball" src="theme/textures/ball-neon.svg" alt="" /><span class="visually-hidden">Not opened yet</span>'}</button></li>`;
+    + `${opened.includes(name) ? '' : '<img class="wr-tile-ball" src="theme/textures/ball-3d.webp" alt="" /><span class="visually-hidden">Not opened yet</span>'}</button></li>`;
 }
 
 function wrHero(span) {
@@ -349,7 +349,7 @@ function wrArmBall(card, name, tone) {
     + '<div class="wr-floor" aria-hidden="true"></div><div class="wr-shadow" aria-hidden="true"></div>'
     + '<div class="wr-tap"><p class="wr-unwrap-hint" aria-live="polite">Tap the ball</p></div>'
     + '<div class="wr-flood" aria-hidden="true"></div><div class="wr-flash" aria-hidden="true"></div>'
-    + '<button type="button" class="wr-bigball" aria-label="Tap the ball to open your Wrapped"><span><img src="theme/textures/ball-neon.svg" alt="" draggable="false" /></span></button>';
+    + '<button type="button" class="wr-bigball" aria-label="Tap the ball to open your Wrapped"><span><img src="theme/textures/ball-3d.webp" alt="" draggable="false" /></span></button>';
   card.appendChild(cover);
   const ball = cover.querySelector('.wr-bigball');
   const face = ball.querySelector('span');

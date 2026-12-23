@@ -306,7 +306,7 @@ th, td { border-bottom-color: var(--pb-border); }
   left: calc(50% - 75px);
   width: 20.6px;
   height: 20.6px;
-  background: url("../theme/textures/iso-ball.svg") center / contain no-repeat;
+  background: url("../theme/textures/ball-3d.webp") center / contain no-repeat;
   transform: translate(88.1px, 24.1px); /* resting on the near side */
   transform-origin: 50% 85%;
   pointer-events: none;
@@ -422,7 +422,7 @@ button.small { min-height: 36px; }
 .wrapped-teaser[hidden] { display: none; }
 .wrapped-teaser:hover { color: var(--pb-text); border-color: var(--pb-border-strong); }
 .wrapped-teaser:focus-visible { outline: none; box-shadow: var(--pb-shadow-focus); }
-.wrapped-teaser-ball { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: var(--pb-gradient-lime-ball); box-shadow: 0 0 10px rgba(200, 255, 46, 0.5); }
+.wrapped-teaser-ball { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: url("../theme/textures/ball-3d.webp") center / 134%; box-shadow: 0 0 10px rgba(200, 255, 46, 0.5); }
 .wrapped-teaser-text { display: grid; gap: 2px; }
 .wrapped-teaser-text strong { font-family: var(--pb-font-display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; }
 .wrapped-teaser-text span { white-space: pre-line; font-size: 0.88rem; color: var(--pb-text-2); }

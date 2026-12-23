@@ -36,7 +36,7 @@ const ballAt = (page, ms) => page.evaluate((t) => {
     });
     check(R, 'the court never moves', st.courtTransform === 'none' && st.courtAnim === 'pb-court-ball-shadow', st);
     check(R, 'the court is drawn without its own ball', /iso-court-only\.svg/.test(st.courtImg), st.courtImg);
-    check(R, 'the ball is its own picture and moves', /iso-ball\.svg/.test(st.ballImg) && st.ballAnim === 'pb-court-ball', st);
+    check(R, 'the ball is its own picture and moves', /ball-3d\.webp/.test(st.ballImg) && st.ballAnim === 'pb-court-ball', st);
     const start = await ballAt(page, 0);
     const overNet = await ballAt(page, 600);
     const farSide = await ballAt(page, 1200);

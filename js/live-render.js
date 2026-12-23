@@ -67,21 +67,21 @@ function courtSvg(state) {
 
 // ---------- the pickleball ----------
 //
-// One drawing for every ball in the app (icons, the court, the TV, the
-// animations): a neon outdoor-style ball with 26 holes spread evenly over a
-// sphere. Holes are projected from 3D, so ones near the edge foreshorten into
-// thin ellipses and the ball can genuinely spin or roll by changing rx/ry/rz.
-// Light comes from the upper left for the holes (dark inner wall at top-left,
-// bright lip at bottom-right) with a soft highlight on the upper right.
+// The small ball: on the court, in badges and buttons, and in the burst of
+// js/ball-fx.js. It's a vector drawing in the look of the big 3D ball (a
+// picture, css/ball-fx.css), because it's redrawn on every tap and a picture
+// could blink there. Fewer, bigger holes than the big ball so it still reads
+// as a pickleball at 12px. Holes are projected from 3D, so ones near the edge
+// foreshorten into thin ellipses. The light comes from the upper left.
 
 const PB_HOLES = (() => {
-  const n = 26, pts = [], golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < n; i += 1) {
-    const y = 1 - (2 * (i + 0.5)) / n;
-    const r = Math.sqrt(1 - y * y);
-    const t = golden * i;
-    pts.push([Math.cos(t) * r, y, Math.sin(t) * r]);
-  }
+  const pts = [];
+  [[52, 5, 0], [14, 8, 22.5], [-24, 7, 0], [-62, 4, 30]].forEach(([lat, n, off]) => {
+    for (let i = 0; i < n; i += 1) {
+      const t = (lat * Math.PI) / 180, a = ((off + (i * 360) / n) * Math.PI) / 180;
+      pts.push([Math.cos(t) * Math.cos(a), Math.sin(t), Math.cos(t) * Math.sin(a)]);
+    }
+  });
   return pts;
 })();
 
@@ -99,16 +99,16 @@ let pbUid = 0;
 //   size       width/height attribute (omit to size it with CSS)
 //   x, y       position when nesting inside another SVG (e.g. the court)
 //   rx, ry, rz extra rotation in radians, for spinning/rolling it in animations
-//   simple     slightly bigger holes so tiny icons still read as a pickleball
+//   simple     slightly bigger holes for the tiniest icons
 //   className  extra class on the <svg>
 // The holes sit in <g class="ball-holes"> under fixed shading, so CSS can spin
 // that group while the light stays put.
 function pickleballSvg(opts = {}) {
   const id = 'pb' + (pbUid += 1);
   const R = 48, C = 50;
-  const holeAng = opts.simple ? 0.2 : 0.165;
+  const holeAng = opts.simple ? 0.215 : 0.18;
   const pts = PB_HOLES;
-  const o = opts.base || [0.4, 1.1, 0.2];
+  const o = opts.base || [0.25, 0.5, 0.35];
   const rx = (opts.rx || 0) + o[0], ry = (opts.ry || 0) + o[1], rz = (opts.rz || 0) + o[2];
   let halos = '', lips = '', holes = '';
   const f = (v) => v.toFixed(2);
@@ -135,16 +135,17 @@ function pickleballSvg(opts = {}) {
     + (opts.x != null ? ` x="${opts.x}" y="${opts.y}"` : '');
   return `<svg xmlns="http://www.w3.org/2000/svg" class="ball-svg${opts.className ? ' ' + opts.className : ''}" viewBox="0 0 100 100"${size} aria-hidden="true">`
     + '<defs>'
-    // Chrome Arena neon lime (theme/textures/ball-neon.svg colors), lit from the upper left.
-    + `<radialGradient id="${id}b" cx="0.36" cy="0.3" r="0.78"><stop offset="0" stop-color="#F7FFB8"/><stop offset="0.3" stop-color="#D8FF3E"/><stop offset="0.76" stop-color="#8AD400"/><stop offset="1" stop-color="#4C8E00"/></radialGradient>`
-    + `<linearGradient id="${id}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2D5800"/><stop offset="0.6" stop-color="#4C8E00"/><stop offset="1" stop-color="#7CC400"/></linearGradient>`
-    + `<radialGradient id="${id}s" cx="0.36" cy="0.3" r="0.74"><stop offset="0.58" stop-color="#1D3A00" stop-opacity="0"/><stop offset="1" stop-color="#1D3A00" stop-opacity="0.42"/></radialGradient>`
-    + `<radialGradient id="${id}g" cx="0.34" cy="0.26" r="0.24"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>`
+    // The colors of theme/textures/ball-3d.webp.
+    + `<radialGradient id="${id}b" cx="0.34" cy="0.28" r="0.82"><stop offset="0" stop-color="#EEFF9A"/><stop offset="0.34" stop-color="#CDFF38"/><stop offset="0.7" stop-color="#9BE800"/><stop offset="1" stop-color="#4B9A00"/></radialGradient>`
+    + `<linearGradient id="${id}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F2600"/><stop offset="0.55" stop-color="#245A00"/><stop offset="1" stop-color="#4C9400"/></linearGradient>`
+    + `<radialGradient id="${id}s" cx="0.36" cy="0.3" r="0.74"><stop offset="0.62" stop-color="#1D3A00" stop-opacity="0"/><stop offset="1" stop-color="#1D3A00" stop-opacity="0.38"/></radialGradient>`
+    + `<radialGradient id="${id}g" cx="0.33" cy="0.27" r="0.22"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.6"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>`
     + '</defs>'
     + `<circle cx="${C}" cy="${C}" r="${R}" fill="url(#${id}b)"/>`
-    + `<g class="ball-holes"><path d="${halos}" fill="#2D5800" fill-opacity="0.45"/><path d="${lips}" fill="#F2FF9E" fill-opacity="0.75"/><path d="${holes}" fill="url(#${id}h)"/></g>`
     + `<circle cx="${C}" cy="${C}" r="${R}" fill="url(#${id}s)"/>`
     + `<circle cx="${C}" cy="${C}" r="${R}" fill="url(#${id}g)"/>`
+    + `<g class="ball-holes"><path d="${halos}" fill="#2D5800" fill-opacity="0.35"/><path d="${lips}" fill="#F2FF9E" fill-opacity="0.8"/><path d="${holes}" fill="url(#${id}h)"/></g>`
+    + `<path d="M84 34A38 38 0 0 1 34 84" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="5" stroke-linecap="round"/>`
     + '</svg>';
 }
 // The CSS ball icon (.live-ball-icon) reads this, so badges and buttons use
@@ -172,7 +173,8 @@ function cancelFaultAnimation(courtHost) {
 }
 
 // prev / next: replayLiveGame states before and after the fault.
-// opts: { shakeEl, speed (1 = TV timing), shake (px of the strongest shake step) }
+// opts: { shakeEl, speed (1 = TV timing), shake (px of the strongest shake step),
+//   onImpact (also called when the ball meets the net: fxFault in js/ball-fx.js) }
 function playFaultAnimation(courtHost, prev, next, opts = {}) {
   const svg = courtHost && courtHost.querySelector('.live-court-svg');
   if (!svg || !svg.animate || !prev || !next) return;
@@ -244,6 +246,7 @@ function playFaultAnimation(courtHost, prev, next, opts = {}) {
       { transform: `translate(${k(-1)}, 0)`, offset: 0.8 },
       { transform: 'translate(0, 0)' },
     ], { duration: 200, easing: 'ease-out' });
+    if (opts.onImpact) opts.onImpact();
   }, impact);
 
   // Hand over to the normal serving ball.

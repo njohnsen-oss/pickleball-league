@@ -97,6 +97,9 @@
   --pb-shadow-glow-lime: 0 0 0 1px rgba(200,255,46,.55), 0 0 18px rgba(200,255,46,.35);
   --pb-shadow-glow-chrome: 0 0 0 1px rgba(230,233,240,.5), 0 0 16px rgba(230,233,240,.18);
   --pb-shadow-focus: 0 0 0 3px rgba(200,255,46,.55);
+  --pb-glow-ball: rgba(184,255,0,.55);
+  --pb-glow-ball-soft: rgba(184,255,0,.16);
+  --pb-glow-fault: rgba(255,77,94,.5);
   --pb-motion-fast: 120ms;
   --pb-motion-base: 200ms;
   --pb-motion-slow: 320ms;
@@ -118,6 +121,8 @@
   --pb-tex-spotlight: url("../textures/spotlight-overlay.svg");
   --pb-tex-ball: url("../textures/ball-neon.svg");
   --pb-tex-ball-flat: url("../textures/ball-flat.svg");
+  --pb-tex-ball-3d: url("../textures/ball-3d.webp");
+  --pb-tex-ball-spin: url("../textures/ball-spin.webp");
   --pb-tex-iso-court: url("../textures/iso-court.svg");
 }
 

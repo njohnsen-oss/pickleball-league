@@ -104,7 +104,7 @@ body.wr-open { overflow: hidden; }
    line fills in behind it at the same speed. */
 .wr-ball {
   position: absolute; top: 50%; left: 0; width: 15px; height: 15px; margin: -7.5px 0 0 -9.5px; border-radius: 50%;
-  background: var(--pb-gradient-lime-ball); box-shadow: 0 0 0 2px rgba(10, 10, 12, .85), 0 0 12px rgba(200, 255, 46, .7);
+  background: url("../theme/textures/ball-3d.webp") center / 136%; box-shadow: 0 0 0 2px rgba(10, 10, 12, .85), 0 0 12px rgba(200, 255, 46, .7);
   transition: left .42s var(--pb-motion-ease);
 }
 .wr-ball.hop { animation: wr-hop .42s ease-out; }

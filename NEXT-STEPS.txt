@@ -81,6 +81,9 @@ B. NOAH'S HOUSE RULES
 13. Test data never uses real player names, and tests never call the live
     backend (tests/helpers/browser.js blocks it and fails the test).
 14. Ship the live backend only when Noah says so. TEST first, always.
+15. Ask Noah by name before replacing or removing anything he already has: an
+    animation, a screen, a timing. New looks go on what's there, new effects
+    go beside it (Noah, 2026-12-23).
 
 
 C. HOW TO WORK ON THIS REPO
@@ -135,6 +138,13 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                      live sync with the backend (push + follow, see below).
   js/live-view.js    TV: waiting screen, live board, final, standby, brackets.
   js/live-render.js, js/team-colors.js   shared drawing and team colors.
+  js/ball-fx.js, css/ball-fx.css   the 3D neon ball and the live effects
+                     (Phase 23): the paddle hit when a game starts (the TV
+                     had it already, the scorer got it), point, side out,
+                     fault. They only draw, are off with reduced motion, and
+                     an error in one can't stop scoring.
+                     Try each one with a made-up game: live-view.html?try=1
+                     and live-game.html?try=1 (js/try-effects.js).
   js/rankings.js, dupr-style.js, leaderboard.js, player.js   ratings views
                      (League rating, DUPR-style estimate with an optional
                      anchor to a real DUPR, Win %, point differential).
