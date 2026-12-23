@@ -521,7 +521,7 @@ function wrappedPartnerCard(s, p, minGames) {
     key: 'partners', kind: 'pairs', kicker: 'Your partners',
     head,
     rows: wrappedPairRows(s, rows, 5),
-    text: best && best !== most ? `You played most with ${s.short[most.name]}\n${wrappedCount(most.games, 'game')} together`
+    text: best && best !== most ? `Most often with ${s.short[most.name]} in ${wrappedCount(most.games, 'game')}`
       : all.length > 1 ? `${wrappedCount(all.length, 'different partner')} in all` : '',
   };
 }
