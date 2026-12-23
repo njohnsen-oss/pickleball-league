@@ -116,15 +116,15 @@ function wrTileHtml(name, opened, me) {
   const nick = wr.nicks[name];
   const tone = wr.tones[name] || WR_LEAGUE_TONE;
   return `<li${name === me ? ' class="is-you"' : ''}><button type="button" class="wr-tile ${tone.flip ? 'wr-dark' : 'wr-neon'}" data-who="${wrEscape(name)}" style="--neon:${tone.neon}">`
-    + `${wrIcon(nick.icon, 'wr-tile-icon')}<span class="wr-tile-name">${wrEscape(wr.stats.short[name])}</span><span class="wr-tile-nick">${name === me ? 'You: ' : ''}${wrEscape(name === me ? nick.title.charAt(0).toLowerCase() + nick.title.slice(1) : nick.title)}</span>`
-    + `<span class="wr-tile-line">${wrappedCount(p.games, 'game')}, ${p.wins}–${p.losses}</span>`
+    + `${wrIcon(nick.icon, 'wr-tile-icon')}<span class="wr-tile-name">${wrEscape(wr.stats.short[name])}</span><span class="wr-tile-nick">${name === me ? '<b class="wr-tile-you">You</b> ' : ''}${wrEscape(nick.title)}</span>`
+    + `<span class="wr-tile-line">${p.wins}–${p.losses} in ${wrappedCount(p.games, 'game')}</span>`
     + `${opened.includes(name) ? '' : '<img class="wr-tile-ball" src="theme/textures/ball-neon.svg" alt="" /><span class="visually-hidden">Not opened yet</span>'}</button></li>`;
 }
 
 function wrHero(span) {
   const night = span.kind === 'night';
   document.title = `${night ? span.title : span.title + ' Wrapped'} — Pickleball`;
-  wrEl('wr-hero').textContent = night ? `${span.start.toLocaleDateString('en-US', { weekday: 'long' })}${span.noun === 'night' ? ' night' : ''}, wrapped.` : 'Your year, wrapped.';
+  wrEl('wr-hero').textContent = night ? `${span.start.toLocaleDateString('en-US', { weekday: 'long' })}${span.noun === 'night' ? ' night' : ''} wrapped` : 'Your year wrapped';
 }
 
 function wrRenderHome() {
@@ -132,17 +132,17 @@ function wrRenderHome() {
   const night = wr.span.kind === 'night';
   const tiles = wrEl('wr-tiles');
   if (!s.games) {
-    wrEl('wr-lede').textContent = night ? `No games on ${s.span.title}. Pick another date above.` : `No games in ${wr.span.title} yet. Log a game and the recap fills in.`;
+    wrEl('wr-lede').textContent = night ? `No games on ${s.span.title}\nPick another date above` : `No games in ${wr.span.title} yet\nLog a game and the recap fills in`;
     tiles.innerHTML = '';
     return;
   }
-  wrEl('wr-lede').textContent = `${wrappedCount(s.games, 'game')} and ${wrappedCount(s.roster.length, 'player')}${night ? ` on ${wrappedShortDate(s.span.start)}` : ` in ${wr.span.title}`}. Tap your name.`;
+  wrEl('wr-lede').textContent = `${wrappedCount(s.games, 'game')} and ${wrappedCount(s.roster.length, 'player')}${night ? ` on ${wrappedShortDate(s.span.start)}` : ` in ${wr.span.title}`}\nTap your name`;
   const me = wrMe();
   const opened = wrOpened();
   const names = s.roster.slice().sort((x, y) => (y.name === me) - (x.name === me) || y.games - x.games || y.wins - x.wins || x.name.localeCompare(y.name)).map((p) => p.name);
   tiles.innerHTML = names.map((n) => wrTileHtml(n, opened, me)).join('')
     + `<li class="is-wide"><button type="button" class="wr-tile wr-tile-league" data-who="${WR_ALL}"><img src="theme/logos/crest-transparent.svg" alt="" /><span><span class="wr-tile-name">The whole ${night ? s.span.noun : 'league'}</span>`
-    + `<span class="wr-tile-line">${wrappedCount(s.games, 'game')}, ${wrappedCount(s.points, 'point')}</span></span></button></li>`;
+    + `<span class="wr-tile-line">${wrappedCount(s.games, 'game')} and ${wrappedCount(s.points, 'point')}</span></span></button></li>`;
 }
 
 function wrMessage(text) {
@@ -162,7 +162,7 @@ async function wrLoadSpan(span, who) {
   // the one game it features when a story opens.
   const ids = span.kind === 'night' ? wrappedRallyIds(stats) : [];
   if (ids.length) {
-    if (!ids.every((id) => readCache(...wrRallyKey(stats.rows.find((r) => r.id === id))))) wrMessage(`Adding up the ${stats.span.noun}…`);
+    if (!ids.every((id) => readCache(...wrRallyKey(stats.rows.find((r) => r.id === id))))) wrMessage(`Adding up the ${stats.span.noun}`);
     const rallies = await wrLoadRallies(stats, ids, 7000);
     if (turn !== wr.loading) return; // they picked something else meanwhile
     wrappedAddRallies(stats, rallies);
@@ -235,7 +235,7 @@ function wrActions(name) {
   const order = Array.from(wrEl('wr-tiles').querySelectorAll('[data-who]')).map((b) => b.dataset.who).filter((w) => w !== WR_ALL);
   const next = order.length > 1 ? order[(order.indexOf(name) + 1) % order.length] : null;
   return `<button type="button" class="wr-btn is-solid" data-who="${WR_ALL}">The whole ${s.span.kind === 'night' ? s.span.noun : 'league'}</button>`
-    + (next ? `<button type="button" class="wr-btn" data-who="${wrEscape(next)}">Next up: ${wrEscape(s.short[next])}</button>` : '')
+    + (next ? `<button type="button" class="wr-btn" data-who="${wrEscape(next)}">Next up is ${wrEscape(s.short[next])}</button>` : '')
     + '<button type="button" class="wr-btn" data-close="1">All players</button>';
 }
 
@@ -345,7 +345,7 @@ function wrArmBall(card, name, tone) {
   const cover = document.createElement('div');
   cover.className = 'wr-unwrap';
   cover.style.setProperty('--neon', tone.neon);
-  cover.innerHTML = `<p class="wr-unwrap-name">${wrEscape(wr.stats.short[name])}, this one’s yours</p>`
+  cover.innerHTML = `<p class="wr-unwrap-name">${wrEscape(wr.stats.short[name])}\nThis one’s yours</p>`
     + '<div class="wr-floor" aria-hidden="true"></div><div class="wr-shadow" aria-hidden="true"></div><div class="wr-flood" aria-hidden="true"></div><div class="wr-flash" aria-hidden="true"></div>'
     + '<button type="button" class="wr-bigball" aria-label="Tap the ball to open your Wrapped"><span><img src="theme/textures/ball-neon.svg" alt="" draggable="false" /></span></button>'
     + `<div class="wr-pips" aria-hidden="true">${reduced ? '' : '<i></i><i></i><i></i>'}</div><p class="wr-unwrap-hint" aria-live="polite">Tap the ball</p>`;
@@ -506,7 +506,7 @@ function wrLoad() {
     if (!start.span) wrGoTo(span, start.who, false);
     wrLoadSpan(span, start.who);
   }).catch((err) => {
-    if (!wr.games) wrMessage(`Couldn’t load the games. ${err.message}`);
+    if (!wr.games) wrMessage(`Couldn’t load the games\n${String(err.message).replace(/\.$/, '')}`);
   });
 }
 

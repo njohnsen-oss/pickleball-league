@@ -425,7 +425,7 @@ button.small { min-height: 36px; }
 .wrapped-teaser-ball { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: var(--pb-gradient-lime-ball); box-shadow: 0 0 10px rgba(200, 255, 46, 0.5); }
 .wrapped-teaser-text { display: grid; gap: 2px; }
 .wrapped-teaser-text strong { font-family: var(--pb-font-display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; }
-.wrapped-teaser-text span { font-size: 0.88rem; color: var(--pb-text-2); }
+.wrapped-teaser-text span { white-space: pre-line; font-size: 0.88rem; color: var(--pb-text-2); }
 
 /* ---- Phase 18: "Get the app" card (leaderboard) and section (Settings) ---- */
 .install-card { display: grid; gap: 8px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--pb-border); border-radius: var(--pb-radius-lg); background: var(--pb-gradient-surface); color: var(--pb-text); }

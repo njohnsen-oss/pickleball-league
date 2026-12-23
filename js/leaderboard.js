@@ -449,7 +449,7 @@ function showNightTeaser(games, now) {
   link.hidden = daysAgo > 3;
   if (link.hidden) return;
   const name = new Date(last + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
-  document.getElementById('wrapped-night-title').textContent = `${name}, wrapped`;
-  document.getElementById('wrapped-night-line').textContent = `${counts[last]} games. Tap your name and open the ball`;
+  document.getElementById('wrapped-night-title').textContent = `${name} wrapped`;
+  document.getElementById('wrapped-night-line').textContent = `${counts[last]} games\nTap your name and open the ball`;
   link.href = `wrapped.html?night=${last}`;
 }
