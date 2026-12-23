@@ -230,6 +230,8 @@ Code    supabase/functions/league/
           platform-memory.js  the same in memory (tests, practice copy)
         js/league.js (the league on screen), leagues.html, operator.html,
         js/demo-backend.mjs (the practice copy, ?api=demo).
+        On a branch preview, ?api=live opens one page with the real
+        league and saves nothing.
 Requests  `league` (short address) in the body or ?league= on reads; none
         means FreightWise, so the watch, Shortcut, older phones and the
         Slack post are unchanged. Private leagues' reads carry the sign-in

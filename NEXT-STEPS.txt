@@ -140,8 +140,15 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                      anchor to a real DUPR, Win %, point differential).
   js/matchmaker.js, matchmaking.js   check-in and balanced rounds.
   js/teams-model.js, teams.js        set teams (regular pairs) + team board.
-  js/wrapped-core.js, wrapped.js     year in review from getGames (Phase 13);
-                     the leaderboard links to it in Dec and Jan.
+  js/wrapped-core.js   Wrapped numbers for any span (a year or one league
+                     night) from getGames, plus rally logs of live-scored
+                     games. Pure data, no look (Phase 13, rebuilt Phase 21).
+  js/wrapped-cards.js  draws each card; css/wrapped.css has colors and motion.
+  js/wrapped.js        the page: player tiles, the ball (3 taps), the story.
+                     Links: ?year= or ?night=YYYY-MM-DD, &player= or
+                     &view=league. Nights go by the league's clock (Central).
+                     The leaderboard links to the year in Dec and Jan, and to
+                     a night for three days after it (3+ games on a date).
   js/bracket-engine.js, brackets.js, bracket-sync.js   single elimination
                      and round robin, can count toward ratings or not.
   css/style.css (base), css/night.css (dark/TV), css/arena.css (bridge to
