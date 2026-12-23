@@ -101,7 +101,6 @@
   });
   document.body.appendChild(panel);
   document.body.classList.add('trying');
-  if (!onTv) document.body.classList.add('staff-unlocked'); // shows the scorer's buttons on this page only
   if (fxReduced()) panel.querySelector('p').textContent = 'This device asks for reduced motion, so the effects are off. Turn that off to see them.';
   screens.wait();
   window.tryEffects = { EFFECTS, playAll }; // for the page test

@@ -178,6 +178,18 @@ async function reduced(browser, s) {
   await ctx.close();
 }
 
+async function lockedPhone(browser) {
+  const { ctx, page } = await open(browser, devices['iPhone 13'], 'manifest.json');
+  await page.evaluate(() => localStorage.removeItem('pickleballAdminPasscode'));
+  await page.goto(B + 'live-game.html?try=1');
+  await page.waitForSelector('.try-panel');
+  await page.waitForTimeout(300);
+  await press(page, 'start');
+  await page.waitForTimeout(1200);
+  check('the try-out works on a phone that isn’t unlocked', await page.isVisible('#live-team-a .live-tile-score'));
+  await ctx.close();
+}
+
 // The real scorer, with a fake backend: taps count at once whatever the effects do.
 async function realScorer(browser) {
   const { ctx, page } = await open(browser, devices['iPhone 13'], 'live-game.html');
@@ -210,7 +222,7 @@ async function realScorer(browser) {
 (async () => {
   const browser = await launch();
   await Promise.all(SCREENS.map((s) => effects(browser, s)));
-  await Promise.all([...SCREENS.map((s) => reduced(browser, s)), realScorer(browser)]);
+  await Promise.all([...SCREENS.map((s) => reduced(browser, s)), realScorer(browser), lockedPhone(browser)]);
   await Promise.all(SCREENS.map((s) => readable(browser, s)));
   for (const s of SCREENS) await shots(browser, s.options, s.name, s.file);
   await browser.close();

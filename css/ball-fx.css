@@ -106,6 +106,9 @@ body.trying .tv { height: calc(100dvh - 160px); min-height: 0; }
 body.trying .tab-bar, body.trying .data-source-note { display: none; }
 body.trying .tv-sync { visibility: hidden; }
 body.trying.live-page main { padding-bottom: 230px; }
+/* Shown whatever the phone is signed in as: it's a made-up game. */
+body.trying.live-page .staff-only-section.needs-live { display: block !important; }
+body.trying.live-page .staff-locked-only, body.trying.live-page [data-plan-gate] { display: none !important; }
 body.trying.live-page .live-actions, body.trying.live-page .live-bottom-row { display: none; }
 @media (min-width: 700px) { .try-buttons { grid-template-columns: repeat(6, 1fr); } }
 @media (orientation: portrait), (max-width: 760px) { body.trying .tv { height: auto; padding-bottom: 220px; } }
