@@ -124,7 +124,7 @@ function wrTileHtml(name, opened, me) {
 function wrHero(span) {
   const night = span.kind === 'night';
   document.title = `${night ? span.title : span.title + ' Wrapped'} — Pickleball`;
-  wrEl('wr-hero').textContent = night ? `${span.start.toLocaleDateString('en-US', { weekday: 'long' })} ${span.noun}, wrapped.` : 'Your year, wrapped.';
+  wrEl('wr-hero').textContent = night ? `${span.start.toLocaleDateString('en-US', { weekday: 'long' })}${span.noun === 'night' ? ' night' : ''}, wrapped.` : 'Your year, wrapped.';
 }
 
 function wrRenderHome() {
@@ -488,11 +488,12 @@ function wrLoad() {
     if (sig === wr.sig) return;
     const again = Boolean(wr.sig);
     wr.sig = sig;
-    wr.games = Array.isArray(games) ? games : [];
+    const info = typeof cachedLeagueInfo === 'function' ? cachedLeagueInfo() : null;
+    wr.games = wrappedWallClock(Array.isArray(games) ? games : [], info && info.timeZone);
     wr.tones = wrappedTones(wr.games);
     if (again && wr.who !== undefined) return; // new games show once the story is closed and reopened
     const start = wrParams();
-    const span = start.span || wrappedYearSpan(wrappedDefaultYear(wr.games, new Date()));
+    const span = start.span || wrappedYearSpan(wrappedDefaultYear(wr.games, new Date(wrappedWallClock([{ Date: new Date() }])[0].Date)));
     if (!start.span) wrGoTo(span, start.who, false);
     wrLoadSpan(span, start.who);
   }).catch((err) => {

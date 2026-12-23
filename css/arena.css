@@ -511,7 +511,7 @@ button[data-offline-disabled] { opacity: 0.45; }
 /* The rating a league shows (Free: league rating only; Lite and up pick). */
 body.rating-elo [data-view="dupr"], body.rating-elo .dupr-only { display: none !important; }
 body.rating-pickle [data-view="league"], body.rating-pickle .elo-only { display: none !important; }
-body.lacks-wrapped #wrapped-teaser { display: none !important; }
+body.lacks-wrapped .wrapped-teaser { display: none !important; }
 body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wrapped .wr-home { display: none !important; }
 .league-row .btn, .member-row .btn, .test-account .btn, .op-row .btn, .member-actions .btn { width: auto; flex: none; margin: 0; padding-inline: 18px; }
 

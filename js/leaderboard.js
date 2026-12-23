@@ -403,6 +403,7 @@ async function loadLeaderboard() {
     currentGames = games;
     currentGamesLoaded = true;
     render();
+    showNightTeaser(games, new Date());
   }).catch(() => {});
 
   const calibrationPromise = apiGetCached('getCalibrationRecommendations', null, (data) => {
@@ -434,3 +435,21 @@ function showWrappedTeaser(now) {
   link.hidden = false;
 }
 showWrappedTeaser(new Date());
+
+// For three days after a league night (3 games or more on one date), a link
+// to that night's recap. Dates go by the league's clock, like wrapped.html.
+function showNightTeaser(games, now) {
+  const link = document.getElementById('wrapped-night');
+  if (!link) return;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const counts = {};
+  (games || []).forEach((g) => { const d = new Date(g.Date); if (!isNaN(d) && now - d >= 0) { const k = day.format(d); counts[k] = (counts[k] || 0) + 1; } });
+  const last = Object.keys(counts).filter((k) => counts[k] >= 3).sort().pop();
+  const daysAgo = last ? Math.round((Date.parse(day.format(now)) - Date.parse(last)) / 86400000) : 99;
+  link.hidden = daysAgo > 3;
+  if (link.hidden) return;
+  const name = new Date(last + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+  document.getElementById('wrapped-night-title').textContent = `${name}, wrapped`;
+  document.getElementById('wrapped-night-line').textContent = `${counts[last]} games. Tap your name and open the ball`;
+  link.href = `wrapped.html?night=${last}`;
+}

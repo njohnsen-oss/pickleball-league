@@ -71,6 +71,22 @@ function wrappedShortNames(names) {
 
 // ---------- Spans: a year, or one league night ----------
 
+// Games carry one exact moment; a recap goes by the clock on the league's
+// wall, so everyone sees the same nights wherever their phone is. Returns
+// copies whose Date is that wall-clock time ("2026-12-15T18:01:00").
+const WRAPPED_TIME_ZONE = 'America/Chicago';
+
+function wrappedWallClock(games, timeZone) {
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: timeZone || WRAPPED_TIME_ZONE, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return (games || []).map((g) => {
+    const d = new Date(g.Date);
+    if (isNaN(d)) return g;
+    const p = {};
+    f.formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+    return { ...g, Date: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}` };
+  });
+}
+
 function wrappedYearSpan(year) {
   return { kind: 'year', key: String(year), title: String(year), noun: 'year', year, start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) };
 }
@@ -589,7 +605,7 @@ function wrappedPlayerYear(s, p, nick, opts) {
     }
   }
 
-  cards.push({ key: 'grid', kind: 'grid', kicker: `Your ${s.span.title} in numbers`, head: `${s.short[me]}, ${nick.title.charAt(0).toLowerCase()}${nick.title.slice(1)}.`,
+  cards.push({ key: 'grid', kind: 'grid', kicker: `Your ${s.span.title} in numbers`, head: `${s.short[me]}. ${nick.title}.`,
     cells: [['Games', String(p.games)], ['Record', wrappedRecord(p.wins, p.games)], ['Won', wrappedPct(p.wins, p.games) + '%'],
       ['Points', p.points.toLocaleString('en-US')], ['Plus/minus', wrappedSigned(p.margin)], ['Best run', String(p.best)],
       ['Days', String(Object.keys(p.days).length)], ['Partners', String(Object.keys(p.partners).length)], ['Close wins', String(p.close.wins)]] });
@@ -665,7 +681,7 @@ function wrappedPlayerNight(s, p, nick, opts) {
   }
 
   if (opts.rating !== false && p.hasDelta && Math.round(p.delta) !== 0) {
-    cards.push({ key: 'rating', kind: 'shift', kicker: 'Your rating', big: { n: Math.abs(Math.round(p.delta)), pre: p.delta > 0 ? '+' : '−' }, unit: `points this ${noun}`,
+    cards.push({ key: 'rating', kind: 'shift', kicker: 'Your rating', big: { n: Math.abs(Math.round(p.delta)), pre: p.delta > 0 ? '+' : '−' }, unit: `points that ${noun}`,
       value: p.delta, others: s.roster.filter((x) => x !== p && x.hasDelta).map((x) => x.delta), text: 'The faint dots are everyone else who played.' });
   }
 
@@ -676,7 +692,7 @@ function wrappedPlayerNight(s, p, nick, opts) {
   } else {
     cells.push(['Points', String(p.points)], ['Best run', String(p.best)], ['Partners', String(Object.keys(p.partners).length)]);
   }
-  cards.push({ key: 'grid', kind: 'grid', kicker: `Your ${noun} in numbers`, head: `${s.short[me]}, ${nick.title.charAt(0).toLowerCase()}${nick.title.slice(1)}.`, cells });
+  cards.push({ key: 'grid', kind: 'grid', kicker: `Your ${noun} in numbers`, head: `${s.short[me]}. ${nick.title}.`, cells });
   cards.push(wrappedEndCard(s, me));
   return cards;
 }
@@ -809,7 +825,7 @@ function wrappedStory(s, name, opts) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    wrappedYears, wrappedDefaultYear, wrappedNights, wrappedYearSpan, wrappedNightSpan, wrappedStats, wrappedAddRallies, wrappedRallyIds,
+    wrappedWallClock, wrappedYears, wrappedDefaultYear, wrappedNights, wrappedYearSpan, wrappedNightSpan, wrappedStats, wrappedAddRallies, wrappedRallyIds,
     wrappedSqueeze, wrappedTape, wrappedTarget, wrappedNicknames, wrappedStory, wrappedShortNames, wrappedSigned, wrappedOrdinal, wrappedPct, wrappedDayKey,
   };
 }
