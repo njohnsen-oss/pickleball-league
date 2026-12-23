@@ -186,6 +186,12 @@ function initSettingsPage() {
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
 
     await checkConnection(url);
+    // Phase 22: the rest of this page (Notifications, league name) still
+    // shows the old address. Open it again on the new one.
+    if (url !== APPS_SCRIPT_URL && apiStatus.classList.contains('success') && !returnTo) {
+      invalidateAllCache();
+      setTimeout(() => window.location.reload(), 1200);
+    }
   });
 
   fixSetupBtn.addEventListener('click', async () => {

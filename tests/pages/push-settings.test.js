@@ -3,7 +3,8 @@
 // until the league has its keys, the choices and Turn on button once it does,
 // and nothing inside the native apps. Phase 22: "on" is per league, the saved
 // choices come back, polls are a choice, Free leagues don't offer live games,
-// and an address made with other keys is swapped for a new one.
+// and an address made with other keys is swapped for a new one. Players find
+// it from a Leaderboard card and a button on Leagues.
 const { devices } = require('playwright');
 const { launch } = require('../helpers/browser');
 const { report } = require('../helpers/check');
@@ -91,7 +92,7 @@ async function sectionText(browser, device, setup) {
 
   // Phase 22: turning on, off and changing, with a made-up push service.
   const OTHER_KEY = 'B' + 'Q'.repeat(86);
-  async function phone({ made = null, saved = null, free = false } = {}) {
+  async function phone({ made = null, saved = null, free = false, start = '' } = {}) {
     const ctx = await browser.newContext({ ...devices['Pixel 7'] });
     await routeFakeBackend(ctx);
     await withKey(ctx);
@@ -139,7 +140,7 @@ async function sectionText(browser, device, setup) {
       push: window.__push,
     }));
     const said = (re) => page.waitForFunction((src) => new RegExp(src).test((document.getElementById('push-status') || {}).textContent || ''), re.source, { timeout: 8000 });
-    await open();
+    if (start) await page.goto(B + start); else await open();
     return { ctx, page, league, open, now, said };
   }
 
@@ -186,6 +187,58 @@ async function sectionText(browser, device, setup) {
   const freeSent = freeLeague.league.posts.filter((p) => p.action === 'pushSubscribe')[0];
   check(R, 'Free league: no live games choice', free.offered === 'polls,results' && freeSent.kinds.join() === 'polls,results', { free, freeSent });
   await freeLeague.ctx.close();
+
+  // The Leaderboard's "Get notified" card: for phones that can turn it on.
+  const card = (page) => page.evaluate(() => {
+    const el = document.getElementById('notify-card');
+    return { shown: !el.hidden && el.offsetParent !== null, text: el.textContent.replace(/\s+/g, ' ').trim() };
+  });
+  const board = await phone({ start: 'index.html' });
+  await board.page.waitForSelector('#notify-on', { timeout: 8000 });
+  const offer = await card(board.page);
+  if (process.env.SHOTS_DIR) await board.page.screenshot({ path: require('path').join(__dirname, '..', process.env.SHOTS_DIR, 'notify-card.png') }).catch(() => {});
+  await board.page.click('#notify-on');
+  await board.page.waitForFunction(() => /are on/.test(document.getElementById('notify-card').textContent), null, { timeout: 8000 });
+  const boardSent = board.league.posts.filter((p) => p.action === 'pushSubscribe')[0];
+  check(R, 'Leaderboard card turns every kind on', offer.shown && /polls, live games and new results/.test(offer.text) && boardSent.kinds.join() === 'polls,live,results', { offer, boardSent });
+  await board.ctx.close();
+
+  const later = await phone({ start: 'index.html' });
+  await later.page.waitForSelector('#notify-later', { timeout: 8000 });
+  await later.page.click('#notify-later');
+  const gone = await card(later.page);
+  await later.page.goto(B + 'index.html');
+  await later.page.waitForSelector('.podium-spot'); await later.page.waitForTimeout(800);
+  const still = await card(later.page);
+  check(R, 'Not now hides the card, also next time', !gone.shown && !still.shown, { gone, still });
+  await later.ctx.close();
+
+  const already = await phone({ made: FAKE_KEY, saved: ['polls'], start: 'index.html' });
+  await already.page.waitForSelector('.podium-spot'); await already.page.waitForTimeout(800);
+  check(R, 'no card when notifications are on', !(await card(already.page)).shown);
+  await already.ctx.close();
+
+  const noKeys = await browser.newContext({ ...devices['Pixel 7'] });
+  await routeFakeBackend(noKeys); await permission(noKeys, 'default');
+  const plainBoard = await noKeys.newPage();
+  await plainBoard.goto(B + 'index.html');
+  await plainBoard.waitForSelector('.podium-spot'); await plainBoard.waitForTimeout(800);
+  check(R, 'no card until the league has its keys', !(await card(plainBoard)).shown);
+
+  // Everyone, not only admins, gets to the Notifications section from Leagues.
+  await plainBoard.goto(B + 'leagues.html');
+  await plainBoard.waitForSelector('#notices-link', { timeout: 8000 });
+  await plainBoard.click('#notices-link');
+  await plainBoard.waitForFunction(() => { const b = document.getElementById('push-body'); return b && b.dataset.state; }, null, { timeout: 8000 });
+  check(R, 'Leagues has a Notifications button for everyone', /settings\.html/.test(plainBoard.url()), plainBoard.url());
+
+  // Data source > Save opens Settings again on the new address.
+  await noKeys.route('https://example.test/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(new URL(route.request().url()).searchParams.get('action') === 'getSetupStatus' ? { ok: true, playerCount: 4, gameCount: 9 } : { error: 'Unknown action: x' }) }));
+  await plainBoard.fill('#api-url', 'https://example.test/league');
+  await Promise.all([plainBoard.waitForEvent('load', { timeout: 10000 }), plainBoard.click('#save-api-btn')]);
+  const source = await plainBoard.evaluate(() => APPS_SCRIPT_URL).catch((e) => e.message);
+  check(R, 'saving a data source switches the page to it', source === 'https://example.test/league', source);
+  await noKeys.close();
 
   // The key page: one copy holds both keys as a matching pair, and the
   // private one never shows on screen.

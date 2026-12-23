@@ -187,7 +187,9 @@ commits. If that happens, Actions > Health has an "Enable workflow" button.
 ---------------------------------
 Phones turn on notifications in Settings > Notifications and pick "Who's
 playing?" polls, "A game is live" (not on Free leagues, which have no live
-scoring) and "New results". The league function sends them itself, with
+scoring) and "New results". Players get there from the "Get notified" card on
+the Leaderboard or the Notifications button on Leagues (the Settings gear is
+for admins only). The league function sends them itself, with
 the standard web push encryption (supabase/functions/league/push.js), to
 each phone's own push service (Apple, Google, Mozilla, Microsoft). Free: no
 push company, no Apple Developer account. iPhones need iOS 16.4 or later and

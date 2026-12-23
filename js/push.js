@@ -15,9 +15,17 @@
 // (iOS 16.4 or later), so in Safari itself this says to add it first.
 // Inside the native iPhone and Android apps the section stays hidden.
 //
-// Markup: <section id="push-section" hidden> with #push-body (settings.html).
+// Where players find it: only admins see the Settings gear, so the Leagues
+// page has a Notifications button for everyone, and the Leaderboard offers a
+// "Get notified" card on phones that can turn it on (hidden for 30 days after
+// "Not now", and while the "Get the app" card shows).
+//
+// Markup: <section id="push-section" hidden> with #push-body (settings.html),
+// <div id="notify-card" hidden> (index.html).
 
 const PUSH_ENDPOINT_KEY = 'pickleballPushEndpoint';
+const NOTIFY_LATER_KEY = 'pickleballNotifyLaterAt';
+const NOTIFY_LATER_MS = 30 * 24 * 60 * 60 * 1000;
 
 function pushSupported() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -128,10 +136,14 @@ async function pushState() {
 }
 let savedKinds = null;
 
+function pushInNativeApp() {
+  return document.documentElement.classList.contains('in-app') || /PickleballersApp/.test(navigator.userAgent);
+}
+
 async function refreshPushSection() {
   const section = document.getElementById('push-section');
   if (!section) return;
-  if (document.documentElement.classList.contains('in-app') || /PickleballersApp/.test(navigator.userAgent)) { section.hidden = true; return; }
+  if (pushInNativeApp()) { section.hidden = true; return; }
   section.hidden = false;
   const state = await pushState();
   renderPushBody(state);
@@ -139,30 +151,34 @@ async function refreshPushSection() {
   if (typeof renderOfflineState === 'function') renderOfflineState();
 }
 
+// Asks the phone, then signs it up with the league. Returns the new state.
+async function subscribePhone(kinds) {
+  // The permission prompt must come straight from this tap (iPhone rule).
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
+  const { publicKey } = await apiGet('pushKey');
+  if (!publicKey) return 'not-set-up';
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !pushKeyMatches(sub, publicKey)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKeyToBytes(publicKey) });
+  await apiPost('pushSubscribe', { subscription: sub.toJSON(), kinds, pollsChoice: true });
+  try { localStorage.setItem(PUSH_ENDPOINT_KEY, sub.endpoint); } catch (err) { /* private browsing */ }
+  return 'on';
+}
+
 async function turnPushOn() {
   const kinds = pushKinds();
   if (!kinds.length) { pushStatus('error', 'Pick at least one.'); return; }
   pushStatus('', 'Turning on…');
   try {
-    // The permission prompt must come straight from this tap (iPhone rule).
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      renderPushBody(permission === 'denied' ? 'blocked' : 'off');
-      if (permission !== 'denied') pushStatus('error', 'Notifications weren’t allowed. Tap Turn on notifications to try again.');
-      return;
-    }
-    const { publicKey } = await apiGet('pushKey');
-    if (!publicKey) { renderPushBody('not-set-up'); return; }
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if (sub && !pushKeyMatches(sub, publicKey)) {
-      await sub.unsubscribe();
-      sub = null;
-    }
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKeyToBytes(publicKey) });
-    await apiPost('pushSubscribe', { subscription: sub.toJSON(), kinds, pollsChoice: true });
-    try { localStorage.setItem(PUSH_ENDPOINT_KEY, sub.endpoint); } catch (err) { /* private browsing */ }
-    renderPushBody('on');
+    const state = await subscribePhone(kinds);
+    renderPushBody(state);
+    if (state === 'off') pushStatus('error', 'Notifications weren’t allowed. Tap Turn on notifications to try again.');
+    if (state !== 'on') return;
     setPushKinds(kinds);
     pushStatus('success', 'Notifications are on.');
   } catch (err) {
@@ -189,7 +205,10 @@ async function turnPushOff() {
   try {
     const sub = await currentPushSubscription();
     if (sub) await apiPost('pushUnsubscribe', { endpoint: sub.endpoint });
-    try { localStorage.removeItem(PUSH_ENDPOINT_KEY); } catch (err) { /* private browsing */ }
+    try {
+      localStorage.removeItem(PUSH_ENDPOINT_KEY);
+      localStorage.setItem(NOTIFY_LATER_KEY, String(Date.now())); // they said no: don't offer it on the Leaderboard
+    } catch (err) { /* private browsing */ }
     renderPushBody('off');
     pushStatus('success', 'Notifications are off for this league on this device.');
   } catch (err) {
@@ -201,11 +220,58 @@ function setPushKinds(kinds) {
   document.querySelectorAll('#push-body input[name="push-kind"]').forEach((el) => { el.checked = kinds.indexOf(el.value) !== -1; });
 }
 
+// ---------- The Leaderboard's "Get notified" card ----------
+
+function notifyLater() {
+  try { return Date.now() - (Number(localStorage.getItem(NOTIFY_LATER_KEY)) || 0) < NOTIFY_LATER_MS; } catch (err) { return false; }
+}
+
+async function refreshNotifyCard() {
+  const card = document.getElementById('notify-card');
+  if (!card || pushInNativeApp() || notifyLater()) return;
+  if ((await pushState()) !== 'off') return;
+  const live = typeof leagueHas !== 'function' || leagueHas('liveScoring');
+  card.innerHTML = '<strong class="install-title">Get notified</strong>'
+    + `<p class="install-intro">Get a notification on this device for “Who’s playing?” polls${live ? ', live games' : ''} and new results. You can change it any time under Leagues.</p>`
+    + '<div class="button-row"><button type="button" class="btn" id="notify-on" data-needs-connection>Turn on</button>'
+    + '<button type="button" class="btn secondary" id="notify-later">Not now</button></div>';
+  card.dataset.kinds = live ? 'polls,live,results' : 'polls,results';
+  card.hidden = false;
+  if (typeof renderOfflineState === 'function') renderOfflineState();
+}
+
+function notifyCardSays(text) {
+  const card = document.getElementById('notify-card');
+  card.innerHTML = `<strong class="install-title" role="status">${text}</strong>`;
+}
+
+async function notifyCardOn() {
+  const card = document.getElementById('notify-card');
+  const kinds = card.dataset.kinds.split(',');
+  document.getElementById('notify-on').disabled = true;
+  try {
+    const state = await subscribePhone(kinds);
+    if (state === 'on') notifyCardSays('Notifications are on.');
+    else if (state === 'blocked') notifyCardSays('Notifications are blocked for Pickleballers in this device’s settings.');
+    else document.getElementById('notify-on').disabled = false;
+  } catch (err) {
+    notifyCardSays('Couldn’t turn on notifications just now. Try again from Leagues, then Notifications.');
+  }
+}
+
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#push-on')) turnPushOn();
+  if (e.target.closest('#notify-on')) notifyCardOn();
+  else if (e.target.closest('#notify-later')) {
+    try { localStorage.setItem(NOTIFY_LATER_KEY, String(Date.now())); } catch (err) { /* private browsing */ }
+    document.getElementById('notify-card').hidden = true;
+  } else if (e.target.closest('#push-on')) turnPushOn();
   else if (e.target.closest('#push-save')) savePushKinds();
   else if (e.target.closest('#push-off')) turnPushOff();
 });
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshPushSection);
-else refreshPushSection();
+function startPush() {
+  refreshPushSection();
+  refreshNotifyCard();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startPush);
+else startPush();
