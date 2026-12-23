@@ -378,7 +378,9 @@ body.wr-open { overflow: hidden; }
   .is-in .wr-arc { animation: wr-arc 1.1s var(--pb-motion-ease) backwards; animation-delay: calc(.25s + 140ms * var(--k, 0)); }
 }
 @keyframes wr-rise { from { opacity: 0; transform: translateY(18px); } }
-@keyframes wr-slam { from { opacity: 0; transform: translateY(22px) scale(1.18); } }
+/* 1.1 at most: any bigger and the number starts wider than the card, which
+   lets a quick swipe drag the card sideways. */
+@keyframes wr-slam { from { opacity: 0; transform: translateY(28px) scale(1.1); } }
 @keyframes wr-mark { from { opacity: 0; transform: translate(18%, -8%) rotate(14deg) scale(.7); } }
 @keyframes wr-pop { from { opacity: 0; transform: scale(0); } }
 @keyframes wr-fade { from { opacity: 0; } }
