@@ -63,7 +63,7 @@
 
 /* ---- Effects ---- */
 .fx { pointer-events: none; }
-.tv-intro-stage { position: absolute; inset: 0; background: var(--pb-bg); }
+.tv-intro-stage { position: absolute; inset: 0; background: url("../theme/textures/arena-bg.svg") top center / cover no-repeat, var(--pb-bg); }
 .tv-intro-ball img { display: block; width: 100%; height: 100%; max-width: none; }
 .tv-intro-ball:not(.ghost)::before {
   content: ""; position: absolute; inset: -32%; border-radius: 50%;
