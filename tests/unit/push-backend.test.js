@@ -166,7 +166,7 @@ async function browserDecrypt(body, ua) {
   const setup = { format: 'Doubles', sideA: ['Avery Test', 'Blake Test'], sideB: ['Casey Test', 'Drew Test'], firstServingSide: 'A', target: 11, startedAt: clock };
   const live = { requestId: 'live-1', setup, events: [], saved: null };
   ok((await post({ action: 'pushLive', passcode: S, live, fresh: true })).ok, 'live game pushed');
-  ok(sent.length === 2 && sent[1].kind === 'live' && sent[1].body === 'Avery & Blake vs Casey & Drew. Tap to watch.' && sent[1].url === 'live-view.html', 'live notice');
+  ok(sent.length === 2 && sent[1].kind === 'live' && sent[1].body === 'Watch Avery & Blake take on Casey & Drew' && sent[1].url === 'live-view.html', 'live notice');
   const v = (await post({ action: 'pushLive', passcode: S, live: { ...live, events: [{ result: 'Point', at: clock }] }, fresh: true })).version;
   ok(v && sent.length === 2, 'a tap is not announced');
   await post({ action: 'pushLive', passcode: S, live, fresh: true });

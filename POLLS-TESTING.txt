@@ -48,6 +48,8 @@ Rules the server checks
  - Every plan gets polls (Noah's pick, Dec 22, 2026).
  - The notice goes to every phone that picked "Who's playing?" polls for
    that league in Settings (ticked by default, Phase 22).
+ - The notice reads like a sentence: "Can you play Sunday, Dec 27 from 2 to
+   4 PM?", with the note straight after it (Phase 22b).
 
 Code: supabase/functions/league/polls.js (rules and words), platform.js
 (getPolls, createPoll, answerPoll, cancelPoll), migration phase20_polls,

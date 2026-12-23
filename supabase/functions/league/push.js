@@ -202,13 +202,15 @@ export function inLeague(url, slug) {
 }
 
 // What a notice says. Names are shortened to first names, like the TV.
+// Phase 22b: each one reads like a sentence, with no line breaks, no periods
+// and no "Tap to…" (polls.js pollMessage does the same).
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0];
 const sideLabel = (names) => names.filter(Boolean).map(firstName).join(' & ');
 
 export function liveStartedMessage(setup) {
   const a = (setup.teams && setup.teams.A && setup.teams.A.name) || sideLabel(setup.sideA || []);
   const b = (setup.teams && setup.teams.B && setup.teams.B.name) || sideLabel(setup.sideB || []);
-  return { kind: 'live', title: 'A game is live', body: `${a} vs ${b}. Tap to watch.`, url: 'live-view.html', tag: 'live', ttl: 1800 };
+  return { kind: 'live', title: 'A game is live', body: `Watch ${a} take on ${b}`, url: 'live-view.html', tag: 'live', ttl: 1800 };
 }
 
 export function resultMessage(game) {

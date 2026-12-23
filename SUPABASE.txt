@@ -234,6 +234,12 @@ Format  Phase 18i: each notice also carries the Declarative Web Push fields
        (web_push 8030), so an iPhone (iOS 18.4 or later) shows it by itself.
        Never add "mutable" (Phase 22): the iPhone then hands the notice to the
        service worker without its words. Other phones read the plain fields.
+Words   Phase 22b: each notice reads like a sentence, with no line breaks,
+       no periods and no "Tap to".
+       Poll: "Can you play Sunday, Dec 27 from 2 to 4 PM?", then the owner's
+       note. Live: "Watch Avery & Blake take on Casey & Drew". Result:
+       "Avery beat Casey 11-4".
+       iPhones add "from Pickleballers" under the title by themselves.
 
 
 10. MANY LEAGUES, ROLES AND PLANS (PHASE 19)

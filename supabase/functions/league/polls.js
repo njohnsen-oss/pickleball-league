@@ -98,14 +98,29 @@ export function timeLabel(startTime, minutes) {
   return clock(start) + ' to ' + clock(start + minutes);
 }
 
+// The same, shorter for a phone notice: "2 to 4 PM",
+// "5:30 to 7 PM", "11 AM to 1 PM".
+export function shortTimeLabel(startTime, minutes) {
+  const [start, end] = timeLabel(startTime, minutes).replace(/:00/g, '').split(' to ');
+  const sameHalf = start.slice(-2) === end.slice(-2);
+  return (sameHalf ? start.slice(0, -3) : start) + ' to ' + end;
+}
+
+const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 // The push notice for a new poll. It opens the poll in that league.
+// Phase 22b (Noah's pick): it reads like a sentence, with no line breaks:
+// "Can you play Sunday, Dec 27 from 2 to 4 PM?", then the owner's note. An
+// iPhone always puts "from Pickleballers" between the title and this.
 export function pollMessage(poll, slug, nowMs) {
-  const when = dayLabel(poll.date) + ', ' + timeLabel(poll.startTime, poll.minutes);
+  const [y, m, d] = poll.date.split('-').map(Number);
+  const day = LONG_WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] + ', ' + MONTHS[m - 1] + ' ' + d;
+  const ask = 'Can you play ' + day + ' from ' + shortTimeLabel(poll.startTime, poll.minutes) + '?';
   const secsLeft = Math.floor((Date.parse(poll.closesAt) - nowMs) / 1000);
   return {
     kind: 'polls',
     title: 'Who’s playing?',
-    body: when + (poll.note ? '. ' + poll.note : '') + '. Tap to answer.',
+    body: ask + (poll.note ? ' ' + poll.note : ''),
     url: 'polls.html?league=' + encodeURIComponent(slug) + '#poll-' + poll.id,
     tag: 'poll-' + poll.id,
     // The notice is no use after play starts; push services keep it 4 weeks at most.

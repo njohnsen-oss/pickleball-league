@@ -29,16 +29,16 @@ const pushOf = (obj) => ({ data: { json: () => obj, text: () => JSON.stringify(o
     ['New result', 'Avery beat Casey 11–4', 'history.html', 'result-g9'], 'plain fields');
 
   sw = load();
-  await sw.fire('push', pushOf({ web_push: 8030, mutable: true, notification: { title: 'A game is live', body: 'Avery vs Casey. Tap to watch.', navigate: SCOPE + 'live-view.html', tag: 'live' } }));
+  await sw.fire('push', pushOf({ web_push: 8030, mutable: true, notification: { title: 'A game is live', body: 'Watch Avery take on Casey', navigate: SCOPE + 'live-view.html', tag: 'live' } }));
   assert.deepStrictEqual([sw.shown[0].title, sw.shown[0].options.body, sw.shown[0].options.data.url, sw.shown[0].options.tag],
-    ['A game is live', 'Avery vs Casey. Tap to watch.', SCOPE + 'live-view.html', 'live'], 'declarative fields alone');
+    ['A game is live', 'Watch Avery take on Casey', SCOPE + 'live-view.html', 'live'], 'declarative fields alone');
 
   // Phase 22: an iPhone that hands over the notice itself, with no data.
   for (const key of ['notification', 'proposedNotification']) {
     sw = load();
-    await sw.fire('push', { data: null, [key]: { title: 'Who’s playing?', body: 'Thu, Dec 24. Tap to answer.', navigate: SCOPE + 'polls.html?league=pro#poll-1', tag: 'poll-1' } });
+    await sw.fire('push', { data: null, [key]: { title: 'Who’s playing?', body: 'Can you play Thursday, Dec 24 from 5:30 to 7 PM?', navigate: SCOPE + 'polls.html?league=pro#poll-1', tag: 'poll-1' } });
     assert.deepStrictEqual([sw.shown[0].title, sw.shown[0].options.body, sw.shown[0].options.data.url],
-      ['Who’s playing?', 'Thu, Dec 24. Tap to answer.', SCOPE + 'polls.html?league=pro#poll-1'], 'notice on the event: ' + key);
+      ['Who’s playing?', 'Can you play Thursday, Dec 24 from 5:30 to 7 PM?', SCOPE + 'polls.html?league=pro#poll-1'], 'notice on the event: ' + key);
   }
 
   sw = load();
