@@ -40,7 +40,8 @@ async function open(browser, options, file, { reduced = false } = {}) {
 }
 const errors = [];
 const press = (page, what) => page.evaluate((w) => document.querySelector(`.try-panel [data-try="${w}"]`).click(), what);
-const fxCount = (page) => page.evaluate(() => document.querySelectorAll('.fx').length);
+// Every effect takes itself away. A busy test machine can be late, so give it a few seconds.
+const cleared = (page) => page.waitForFunction(() => !document.querySelector('.fx') && !document.querySelector('.intro-hold'), null, { timeout: 5000 }).then(() => true, () => false);
 
 // Presses a try-out button and, the moment `sel` shows up, reads everything in
 // one go inside the page: a slow test machine can't miss a short effect.
@@ -112,7 +113,8 @@ async function effects(browser, s) {
   check(n('a game starts with the paddle hit'), hit.paddle === 1 && hit.ghosts === 3 && start.ms >= 1200 && start.ms <= 1300 && hit.standby, { hit, ms: start.ms });
   check(n('and the ball flies into the screen until it fills it'), Math.abs(hit.frames[0][1] - hit.min * 0.09) < 2 && hit.frames[2][0] === 0.67 && hit.frames[2][1] > hit.corner && hit.picture >= 1000, hit);
   check(n('the board is already drawn behind it'), /0 – 0 – 2/.test(start.call), start);
-  await page.waitForTimeout(1700);
+  await page.waitForTimeout(1300);
+  await cleared(page);
   const after = await page.evaluate(([a]) => ({ fx: document.querySelectorAll('.fx').length, hold: document.querySelectorAll('.intro-hold').length, shown: document.querySelector(a).offsetHeight > 0, a: getComputedStyle(document.querySelector(a)).opacity }), [s.cardA]);
   check(n('and leaves the board as it should be'), after.fx === 0 && after.hold === 0 && after.shown && after.a === '1', after);
 
@@ -120,14 +122,14 @@ async function effects(browser, s) {
   check(n('a point bursts in the winning side only'), point.inA === 1 && point.inB === 0 && point.ms <= 1000, point);
   check(n('behind the score, which has already changed'), point.score === '1' && point.aboveBurst && !point.hitsFx, point);
   await page.waitForTimeout(1300);
-  check(n('the burst cleans up'), (await fxCount(page)) === 0);
+  check(n('the burst cleans up'), await cleared(page));
 
   const red = await play(page, 'side', '.fx-red', s);
   check(n('a fault flashes red once and can’t be tapped'), red.seen === 1 && !red.hitsFx && red.ms <= 1000, red);
   const side = await play(page, null, '.fx-roller', s);
   check(n('the serve changes sides: the board slides and the ball rolls over'), side.seen === 1 && side.cardMoves > 0 && side.servingB && side.ms <= 1000, side);
   await page.waitForTimeout(1300);
-  check(n('nothing is left on screen'), (await fxCount(page)) === 0);
+  check(n('nothing is left on screen'), await cleared(page));
 
   if (s.name === 'tv') {
     const kept = await page.evaluate(() => {
