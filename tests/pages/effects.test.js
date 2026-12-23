@@ -6,6 +6,7 @@
 //   - With reduced motion nothing plays and the score still changes.
 //   - On the real scorer an effect never delays a tap, never moves the Point
 //     and Fault buttons, and an effect that breaks can't break scoring.
+//   - Pictures of an effect frozen halfway show the ball and a clear score.
 //   - The try-out (?try=1) stores nothing and sends nothing.
 // Screenshots: SHOTS_DIR=<folder> (or SHOTS=1) saves each effect mid-flight.
 const fs = require('fs');
@@ -126,6 +127,45 @@ async function effects(browser, s) {
   await ctx.close();
 }
 
+// What's really drawn: counts pixels in a picture of part of the page. An
+// effect frozen halfway must leave the score as readable as before.
+async function drawn(page, sel) {
+  const box = await page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; }, sel);
+  const png = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let bright = 0, lime = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i] > 185 && d[i + 1] > 185) bright += 1; if (d[i + 1] > 140 && d[i + 1] > d[i] && d[i + 2] < d[i + 1] * 0.75) lime += 1; }
+    const all = d.length / 4;
+    return { bright: Math.round((bright / all) * 1000) / 1000, lime: Math.round((lime / all) * 1000) / 1000 };
+  }, png);
+}
+
+async function readable(browser, s) {
+  const { ctx, page } = await open(browser, s.options, s.file + '?try=1&hold=330');
+  await page.waitForSelector('.try-panel');
+  await page.waitForTimeout(500);
+  const visibleBall = (await page.locator('.tv-waiting .ball3d').count()) ? '.tv-waiting .ball3d' : '.live-lineup-vs .ball3d';
+  const waiting = await drawn(page, visibleBall);
+  check(`${s.name}: the waiting ball is drawn yellow-green`, waiting.lime > 0.5, waiting);
+  await press(page, 'start');
+  await page.waitForTimeout(700);
+  const flying = await drawn(page, '.fx-flyer .ball3d');
+  check(`${s.name}: so is the ball in flight`, flying.lime > 0.5, flying);
+  await page.evaluate(() => fxClear());
+  await page.waitForTimeout(400);
+  const rest = await drawn(page, s.score);
+  for (const what of ['point', 'fault']) {
+    await press(page, what);
+    await page.waitForTimeout(700);
+    const mid = await drawn(page, s.score);
+    check(`${s.name}: the score reads clearly halfway through a ${what}`, mid.bright > rest.bright * 0.4 && mid.bright > 0.04, { rest, mid });
+  }
+  await ctx.close();
+}
+
 async function reduced(browser, s) {
   const { ctx, page } = await open(browser, s.options, s.file + '?try=1', { reduced: true });
   await page.waitForSelector('.try-panel');
@@ -170,6 +210,7 @@ async function realScorer(browser) {
   const browser = await launch();
   await Promise.all(SCREENS.map((s) => effects(browser, s)));
   await Promise.all([...SCREENS.map((s) => reduced(browser, s)), realScorer(browser)]);
+  await Promise.all(SCREENS.map((s) => readable(browser, s)));
   for (const s of SCREENS) await shots(browser, s.options, s.name, s.file);
   await browser.close();
   report('effects', R, errors);
