@@ -202,8 +202,10 @@ self.addEventListener('push', (event) => {
   let msg = {};
   try { msg = event.data ? event.data.json() : {}; } catch (err) { msg = { body: event.data ? event.data.text() : '' }; }
   // Phase 18i: the same words also come as a Declarative Web Push notice
-  // (msg.notification), which an iPhone shows by itself if this file fails.
-  const n = (msg && typeof msg.notification === 'object' && msg.notification) || {};
+  // (msg.notification), which an iPhone (iOS 18.4+) shows by itself. If it
+  // does ask this file first, the notice is on the event and event.data is
+  // empty (Phase 22).
+  const n = (msg && typeof msg.notification === 'object' && msg.notification) || event.notification || event.proposedNotification || {};
   const title = msg.title || n.title || 'Pickleballers';
   const options = {
     body: msg.body || n.body || '',
@@ -224,8 +226,11 @@ self.addEventListener('notificationclick', (event) => {
   let target = new URL((event.notification.data && event.notification.data.url) || 'index.html', self.registration.scope).href;
   if (!target.startsWith(self.registration.scope)) target = new URL('index.html', self.registration.scope).href; // only ever open this app
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    const open = list.find((c) => c.url.split('?')[0] === target.split('?')[0]);
-    if (open) return open.focus();
-    return self.clients.openWindow(target);
+    const page = (u) => u.split('#')[0].split('?')[0];
+    const open = list.find((c) => page(c.url) === page(target));
+    if (!open) return self.clients.openWindow(target);
+    // Phase 22: that page may show another league, or not this poll yet.
+    const there = open.navigate ? open.navigate(target).catch(() => null) : Promise.resolve(null);
+    return there.then((c) => (c || open).focus());
   }));
 });

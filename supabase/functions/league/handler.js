@@ -826,10 +826,16 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   const notices = new WeakMap();
   const announced = [];
 
-  async function pushSubscribe(subscription, kinds) {
-    if (!getEnv('VAPID_PUBLIC_KEY')) C.fail('Notifications aren’t turned on for this league yet.');
+  // Null until the league's keys are saved: notifications aren't set up.
+  const pushPublicKey = () => (P.vapidFrom(getEnv) || { publicKey: null }).publicKey;
+
+  // pollsChoice (Phase 22): the page offers polls as a kind of their own. A
+  // phone still on the older page was told polls come to everyone, so it
+  // gets them.
+  async function pushSubscribe(subscription, kinds, pollsChoice) {
+    if (!pushPublicKey()) C.fail('Notifications aren’t turned on for this league yet.');
     const sub = P.checkSubscription(subscription);
-    const picked = P.cleanKinds(kinds);
+    const picked = P.cleanKinds(pollsChoice || !Array.isArray(kinds) || !kinds.length ? kinds : kinds.concat('polls'));
     return store.write(async (tx) => {
       const count = await tx.pushSubscriptionCount();
       if (count >= MAX_PUSH_SUBSCRIPTIONS && !(await tx.hasPushSubscription(sub.endpoint))) C.fail('Notifications are full for this league right now.');
@@ -842,6 +848,14 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const e = String(endpoint || '');
     if (!e) C.fail('Notifications: send the subscription to remove');
     return store.write(async (tx) => { await tx.removePushSubscription(e); return { ok: true }; });
+  }
+
+  // Phase 22: what this phone gets from this league (null: nothing). A phone
+  // has one push address for every league, so only the league can tell.
+  async function pushStatus(endpoint) {
+    const e = String(endpoint || '');
+    if (!e) C.fail('Notifications: send the subscription to look up');
+    return store.read(async (tx) => ({ kinds: await tx.pushKinds(e) }));
   }
 
   function noticeFor(action, body, result) {
@@ -900,7 +914,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
       case 'signInStatus': return { available: Boolean(auth), passwords: Boolean(auth && auth.signInPassword) }; // the site shows sign-in (and passwords) only when this says so
       case 'getCheckIns': return store.read(getCheckIns);
-      case 'pushKey': return { publicKey: getEnv('VAPID_PUBLIC_KEY') || null, kinds: P.PUSH_KINDS }; // null: notifications aren't set up
+      case 'pushKey': return { publicKey: pushPublicKey(), kinds: P.PUSH_KINDS, keys: await P.vapidCheck(getEnv) }; // null: notifications aren't set up
       default: return { error: 'Unknown action: ' + action };
     }
   }
@@ -909,7 +923,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const action = body.action;
     await gatePasscode(body.passcode, client);
     const court = courtOf(body.court);
-    if (action === 'pushSubscribe') return pushSubscribe(body.subscription, body.kinds);
+    if (action === 'pushSubscribe') return pushSubscribe(body.subscription, body.kinds, body.pollsChoice === true);
+    if (action === 'pushStatus') return pushStatus(body.endpoint);
     if (action === 'pushUnsubscribe') return pushUnsubscribe(body.endpoint);
     const account = await doAccountPost(action, body, client);
     if (account !== undefined) return account;

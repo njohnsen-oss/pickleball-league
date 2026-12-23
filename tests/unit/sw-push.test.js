@@ -5,7 +5,7 @@ const assert = require('assert'); const fs = require('fs'); const path = require
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'service-worker.js'), 'utf8');
 const SCOPE = 'https://njohnsen-oss.github.io/pickleball-league/';
 
-function load() {
+function load({ open = [] } = {}) {
   const handlers = {};
   const shown = [];
   const opened = [];
@@ -13,7 +13,7 @@ function load() {
     addEventListener: (type, fn) => { handlers[type] = fn; },
     registration: { scope: SCOPE, showNotification: async (title, options) => { shown.push({ title, options }); } },
     navigator: { setAppBadge: async () => {} },
-    clients: { matchAll: async () => [], openWindow: async (url) => { opened.push(url); } },
+    clients: { matchAll: async () => open, openWindow: async (url) => { opened.push(url); } },
     skipWaiting: () => {},
   };
   vm.runInNewContext(src, { self, caches: {}, fetch: () => {}, URL, Set, Promise, setTimeout, clearTimeout, console });
@@ -33,6 +33,14 @@ const pushOf = (obj) => ({ data: { json: () => obj, text: () => JSON.stringify(o
   assert.deepStrictEqual([sw.shown[0].title, sw.shown[0].options.body, sw.shown[0].options.data.url, sw.shown[0].options.tag],
     ['A game is live', 'Avery vs Casey. Tap to watch.', SCOPE + 'live-view.html', 'live'], 'declarative fields alone');
 
+  // Phase 22: an iPhone that hands over the notice itself, with no data.
+  for (const key of ['notification', 'proposedNotification']) {
+    sw = load();
+    await sw.fire('push', { data: null, [key]: { title: 'Who’s playing?', body: 'Thu, Dec 24. Tap to answer.', navigate: SCOPE + 'polls.html?league=pro#poll-1', tag: 'poll-1' } });
+    assert.deepStrictEqual([sw.shown[0].title, sw.shown[0].options.body, sw.shown[0].options.data.url],
+      ['Who’s playing?', 'Thu, Dec 24. Tap to answer.', SCOPE + 'polls.html?league=pro#poll-1'], 'notice on the event: ' + key);
+  }
+
   sw = load();
   await sw.fire('push', { data: { json: () => { throw new Error('not json'); }, text: () => 'hello' } });
   assert.strictEqual(sw.shown[0].title, 'Pickleballers', 'text payload still shows');
@@ -42,5 +50,17 @@ const pushOf = (obj) => ({ data: { json: () => obj, text: () => JSON.stringify(o
   assert.strictEqual(await tap('history.html'), SCOPE + 'history.html', 'relative page opens in the app');
   assert.strictEqual(await tap(SCOPE + 'live-view.html'), SCOPE + 'live-view.html', 'full address in the app opens');
   assert.strictEqual(await tap('https://evil.example/x'), SCOPE + 'index.html', 'another site never opens');
+
+  // Phase 22: the page is already open on another league: it goes to this one.
+  const moves = [];
+  const win = { url: SCOPE + 'polls.html#poll-0', navigate: async (u) => { moves.push('go ' + u); return win; }, focus: async () => { moves.push('focus'); } };
+  sw = load({ open: [{ url: SCOPE + 'index.html' }, win] });
+  await sw.fire('notificationclick', { notification: { close() {}, data: { url: 'polls.html?league=pro#poll-1' } } });
+  assert.deepStrictEqual([moves, sw.opened], [['go ' + SCOPE + 'polls.html?league=pro#poll-1', 'focus'], []], 'the open page moves to the poll');
+  const stuck = { url: SCOPE + 'history.html', navigate: async () => { throw new Error('not controlled'); }, focus: async () => { moves.push('focus stuck'); } };
+  sw = load({ open: [stuck] });
+  await sw.fire('notificationclick', { notification: { close() {}, data: { url: 'history.html?league=pro' } } });
+  assert.strictEqual(moves[2], 'focus stuck', 'a page that can’t be moved still comes forward');
+
   console.log('SW PUSH TESTS PASSED');
 })().catch((e) => { console.error(e); process.exit(1); });

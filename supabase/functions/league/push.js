@@ -5,10 +5,13 @@
 // using only WebCrypto, so the same code runs in the Edge Function (Deno)
 // and in the Node tests. No push company account or fee.
 //
-// Keys: Edge Function secrets VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (both
-// base64url: the 65-byte public point and the 32-byte private number) and
-// VAPID_SUBJECT (a mailto: or https: contact for the push services). Noah
-// makes and sets them; until then the site says notifications aren't on.
+// Keys: the Edge Function secret VAPID_KEYS, which holds both lines that
+// tools/push-keys.html copies, or VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY as
+// two secrets (base64url: the 65-byte public point and the 32-byte private
+// number). Noah makes and sets them; until then the site says notifications
+// aren't on.
+// VAPID_SUBJECT (optional) is a mailto: or https: contact for the push
+// services; without it they get the site's support page.
 
 const enc = new TextEncoder();
 
@@ -64,13 +67,47 @@ export function checkSubscription(sub) {
   return { endpoint, p256dh, auth };
 }
 
-export const PUSH_KINDS = ['live', 'results'];
+// 'polls' (Phase 22) is the "Who's playing?" polls.
+export const PUSH_KINDS = ['polls', 'live', 'results'];
 
 export function cleanKinds(kinds) {
   const list = Array.isArray(kinds) ? kinds.map(String) : [];
   const picked = PUSH_KINDS.filter((k) => list.indexOf(k) !== -1);
   if (!picked.length) throw new Error('Notifications: pick at least one kind');
   return picked;
+}
+
+// The league's keys, or null until a usable pair is saved.
+// Only text that is exactly a key gets through: the public one is handed to
+// every phone, so a secret with anything else in it (say, both keys pasted
+// into one box) must never be passed on.
+// Allowed for: spaces and line breaks a phone's paste can add or lose.
+export function vapidFrom(getEnv, siteUrl = SITE_URL) {
+  const read = (k) => String(getEnv(k) || '').replace(/\s+/g, '');
+  const both = /^VAPID_PUBLIC_KEY=([A-Za-z0-9_-]{87})VAPID_PRIVATE_KEY=([A-Za-z0-9_-]{43})$/.exec(read('VAPID_KEYS'));
+  const publicKey = both ? both[1] : read('VAPID_PUBLIC_KEY');
+  const privateKey = both ? both[2] : read('VAPID_PRIVATE_KEY');
+  // 65 bytes starting with 4 always begin with B in base64url.
+  if (!/^B[A-Za-z0-9_-]{86}$/.test(publicKey) || !/^[A-Za-z0-9_-]{43}$/.test(privateKey)) return null;
+  let subject = read('VAPID_SUBJECT');
+  if (/^[^:@/]+@[^:@/]+$/.test(subject)) subject = 'mailto:' + subject;
+  if (!/^(mailto:|https:)/i.test(subject)) subject = new URL('support.html', siteUrl).href; // Apple refuses anything else
+  return { publicKey, privateKey, subject };
+}
+
+// Do the two saved keys belong together? 'ok', 'missing' (nothing saved),
+// 'unusable' (something saved, not a pair of keys) or 'mismatch'. Says
+// nothing about the keys themselves, so it can be read by anyone.
+export async function vapidCheck(getEnv) {
+  const vapid = vapidFrom(getEnv);
+  if (!vapid) return ['VAPID_KEYS', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].some((k) => getEnv(k)) ? 'unusable' : 'missing';
+  try {
+    const token = /t=([^.]+\.[^.]+)\.([^,]+),/.exec(await vapidHeader('https://example.com/', vapid, 0));
+    const pub = await crypto.subtle.importKey('raw', fromB64url(vapid.publicKey), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, fromB64url(token[2]), enc.encode(token[1])) ? 'ok' : 'mismatch';
+  } catch (err) {
+    return 'mismatch';
+  }
 }
 
 // RFC 8291: encrypts `payload` for one subscription. Returns the request body.
@@ -114,10 +151,11 @@ export async function vapidHeader(endpoint, { publicKey, privateKey, subject }, 
 }
 
 // Phase 18i: what goes to the phone. web_push 8030 is Declarative Web Push
-// (iPhone and iPad from iOS 18.4): the phone can show the notice from these
-// words alone, even if the app's code failed to load. mutable lets our
-// service worker show it instead when it runs (it also puts the dot on the
-// icon). Phones without it read the plain fields, as before.
+// (iPhone and iPad from iOS 18.4): the phone shows the notice from these
+// words by itself, and a tap opens `navigate` in the app. Phones without it
+// read the plain fields (service-worker.js).
+// Phase 22: no `mutable`. With it, an iPhone hands the notice to the service
+// worker with no data at all, and the notice came out blank.
 export const SITE_URL = 'https://njohnsen-oss.github.io/pickleball-league/';
 
 export function pushPayload(message, siteUrl = SITE_URL) {
@@ -129,7 +167,6 @@ export function pushPayload(message, siteUrl = SITE_URL) {
   return {
     web_push: 8030,
     notification,
-    mutable: true,
     kind: message.kind, title: message.title, body: message.body, url: message.url, tag: message.tag,
   };
 }
@@ -147,7 +184,21 @@ export async function sendOne(sub, message, vapid, { fetchImpl = fetch, nowSec =
     },
     body,
   });
+  // Why a push service refused (a wrong key, a bad contact): the log gets the
+  // service and its reason, never the phone's address or the words sent.
+  if (res.status >= 400 && res.status !== 404 && res.status !== 410) {
+    const why = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+    console.error('push refused by ' + new URL(sub.endpoint).hostname + ': ' + res.status + ' ' + String(why).replace(/\s+/g, ' ').slice(0, 200));
+  }
   return res.status;
+}
+
+// Phase 22: a tapped notice opens its own league, whichever league the phone
+// was looking at (js/config.js reads ?league=).
+export function inLeague(url, slug) {
+  if (!slug || /[?&]league=/.test(url)) return url;
+  const [rest, hash] = String(url).split('#');
+  return rest + (rest.includes('?') ? '&' : '?') + 'league=' + encodeURIComponent(slug) + (hash ? '#' + hash : '');
 }
 
 // What a notice says. Names are shortened to first names, like the TV.
@@ -171,28 +222,31 @@ export function resultMessage(game) {
 
 // Sends one notice to every phone that picked its kind, and forgets phones
 // whose subscription the push service says is gone (404 or 410).
-export function createPushSender({ store, env, fetchImpl, nowSec }) {
+// `slug` is the league the notices belong to.
+export function createPushSender({ store, env, fetchImpl, nowSec, slug = '' }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
-  return async function send(message) {
-    const vapid = { publicKey: getEnv('VAPID_PUBLIC_KEY'), privateKey: getEnv('VAPID_PRIVATE_KEY'), subject: getEnv('VAPID_SUBJECT') };
-    if (!vapid.publicKey || !vapid.privateKey || !vapid.subject) return { sent: 0, skipped: 'not set up' };
+  return async function send(notice) {
     // The site the notice opens; SITE_URL changes it (a test site, a new domain).
     const siteUrl = getEnv('SITE_URL') || SITE_URL;
-    // Phase 20: a "Who's playing?" poll goes to every phone that turned on
-    // this league's notices, whatever kinds it picked.
-    const subs = await store.read((tx) => tx.pushSubscriptions(message.kind === 'poll' ? null : message.kind));
+    const vapid = vapidFrom(getEnv, siteUrl);
+    if (!vapid) return { sent: 0, skipped: 'not set up' };
+    const message = { ...notice, url: inLeague(notice.url || 'index.html', slug) };
+    const subs = await store.read((tx) => tx.pushSubscriptions(message.kind));
     let sent = 0;
+    let failed = 0;
     const gone = [];
     await Promise.all(subs.map(async (sub) => {
       try {
         const status = await sendOne(sub, message, vapid, { fetchImpl, nowSec: nowSec ? nowSec() : undefined, siteUrl });
         if (status === 404 || status === 410) gone.push(sub.endpoint);
         else if (status >= 200 && status < 300) sent += 1;
+        else failed += 1;
       } catch (err) {
+        failed += 1;
         console.error('push failed: ' + (err && err.message ? err.message : 'error'));
       }
     }));
     if (gone.length) await store.write(async (tx) => { for (const e of gone) await tx.removePushSubscription(e); });
-    return { sent, removed: gone.length };
+    return { sent, removed: gone.length, failed };
   };
 }

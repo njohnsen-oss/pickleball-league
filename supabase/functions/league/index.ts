@@ -30,7 +30,7 @@ const auth = createSupabaseAuth({
 const handlers = new Map();
 const pushSenders = new Map();
 function pushSenderFor(slug: string) {
-  if (!pushSenders.has(slug)) pushSenders.set(slug, createPushSender({ store: createPgStore(sql, slug), env: (k: string) => Deno.env.get(k) }));
+  if (!pushSenders.has(slug)) pushSenders.set(slug, createPushSender({ store: createPgStore(sql, slug), env: (k: string) => Deno.env.get(k), slug }));
   return pushSenders.get(slug);
 }
 function leagueHandler(slug: string) {

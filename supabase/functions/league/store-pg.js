@@ -423,7 +423,7 @@ export function createPgStore(sql, leagueSlug) {
         const L = await league();
         const rows = await q`
           select endpoint, p256dh, auth, kinds from league.push_subscriptions
-          where league_id = ${L} and (${kind}::text is null or ${kind}::text = any(kinds))`;
+          where league_id = ${L} and ${kind}::text = any(kinds)`;
         return rows.map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, kinds: r.kinds }));
       },
 
@@ -437,6 +437,12 @@ export function createPgStore(sql, leagueSlug) {
         const L = await league();
         const rows = await q`select 1 from league.push_subscriptions where league_id = ${L} and endpoint = ${endpoint}`;
         return rows.length > 0;
+      },
+
+      async pushKinds(endpoint) {
+        const L = await league();
+        const rows = await q`select kinds from league.push_subscriptions where league_id = ${L} and endpoint = ${endpoint}`;
+        return rows.length ? rows[0].kinds : null;
       },
 
       async savePushSubscription(sub) {

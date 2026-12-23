@@ -182,6 +182,10 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                   the crest on #0A0A0C; every page lists them in its head).
                   Phase 18d: notifications (js/push.js in Settings; backend
                   supabase/functions/league/push.js, SUPABASE.txt part 9).
+                  Phase 22: polls are a kind of their own, on/off is per
+                  league, tools/push-keys.html copies both keys at once, and
+                  players find it from the Leaderboard's "Get notified" card
+                  or the Notifications button on Leagues.
                   Phase 18e: manifest-tv.json, the TV board as its own app.
                   Phase 18g: share_target in manifest.json -> share.html
                   (js/share.js): league links open their page, "11-7"
