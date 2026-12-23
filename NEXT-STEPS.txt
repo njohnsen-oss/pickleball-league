@@ -135,6 +135,12 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                      live sync with the backend (push + follow, see below).
   js/live-view.js    TV: waiting screen, live board, final, standby, brackets.
   js/live-render.js, js/team-colors.js   shared drawing and team colors.
+  js/ball-fx.js, css/ball-fx.css   the 3D neon ball and the live effects
+                     (Phase 23): game start, point, side out, fault. They
+                     only draw: under a second, never over a score, off with
+                     reduced motion, and an error in one can't stop scoring.
+                     Try each one with a made-up game: live-view.html?try=1
+                     and live-game.html?try=1 (js/try-effects.js).
   js/rankings.js, dupr-style.js, leaderboard.js, player.js   ratings views
                      (League rating, DUPR-style estimate with an optional
                      anchor to a real DUPR, Win %, point differential).

@@ -181,14 +181,15 @@ function fxServeSwitch(board, fromPill, toPill) {
     if (!b.width || !t.width) return;
     const dir = t.left > f.left ? 1 : -1;
     const lean = Math.min(26, b.width * 0.018) * dir;
-    Array.from(board.children).filter((el) => !el.classList.contains('fx')).forEach((el, i, all) => {
+    // Not the "Side out" label, which has its own motion.
+    Array.from(board.children).filter((el) => !el.matches('.fx, .tv-flash')).forEach((el, i, all) => {
       const order = dir > 0 ? i : all.length - 1 - i;
       fxAnimate(el, [
         { transform: 'none', easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
         { transform: `translateX(${lean.toFixed(1)}px)`, offset: 0.36, easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
         { transform: `translateX(${(-lean * 0.28).toFixed(1)}px)`, offset: 0.72, easing: 'ease-out' },
         { transform: 'none' },
-      ], { duration: FX_SWITCH_MS - 60, delay: Math.min(60, order * 25), composite: 'replace' });
+      ], { duration: FX_SWITCH_MS - 60, delay: Math.min(60, order * 25) });
     });
     const size = Math.max(18, t.height * 1.15);
     const y = t.top + t.height / 2 - b.top - size / 2;

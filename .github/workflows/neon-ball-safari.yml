@@ -1,0 +1,38 @@
+# TEMPORARY (Phase 23): the effects test and its pictures in Safari's engine.
+# Removed before this branch is merged.
+name: Neon ball in Safari's engine
+on:
+  push:
+    branches: [phase-23-neon-ball]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: neon-ball-safari
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: node run-all.js effects
+        env:
+          TEST_BROWSER: webkit
+          SHOTS_DIR: webkit-shots
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: webkit-shots
+          path: tests/webkit-shots
+          if-no-files-found: ignore
+          retention-days: 7

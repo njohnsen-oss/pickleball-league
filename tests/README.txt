@@ -28,3 +28,6 @@ When a test fails, the log shows each check that missed, what it expected,
 and what it saw. Page tests get one automatic retry for slow machines.
 
 Screenshots: set SHOTS=1 when running a single page test to save PNGs in tests/.
+
+Safari's engine: npx playwright install webkit, then TEST_BROWSER=webkit
+node run-all.js effects. It's close to an iPhone, but not the same thing.

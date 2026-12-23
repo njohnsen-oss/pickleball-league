@@ -542,7 +542,7 @@ function startGame() {
 // The ball flies across and the scoreboard lands behind it, while Point and
 // Fault say "Get ready" anyway (js/ball-fx.js).
 function playScorerStart() {
-  fxGameStart([$('live-team-a'), document.querySelector('.live-call-row'), $('live-team-b'), document.querySelector('.live-court-wrap')]);
+  fxGameStart([$('live-team-a'), document.querySelector('.live-call-row'), $('live-call-caption'), $('live-team-b'), document.querySelector('.live-court-wrap')]);
 }
 
 function startHoldActive() {

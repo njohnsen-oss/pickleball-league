@@ -1,8 +1,10 @@
-// Launches Chromium for page tests. Every browser context gets a safety route:
+// Launches the browser for page tests (Chromium). Every browser context gets a safety route:
 // the test site, the fake backends and Google Fonts are allowed; anything else
 // is blocked, and a call that would have reached the real league backend is
 // recorded so the test fails (tests must never touch live data).
-const { chromium } = require('playwright');
+// TEST_BROWSER=webkit runs a page test in Safari's engine instead (needs
+// `npx playwright install webkit`).
+const engine = require('playwright')[process.env.TEST_BROWSER || 'chromium'];
 
 const ALLOWED = /^(https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/|https:\/\/(mock\.backend|example\.test|fonts\.googleapis\.com|fonts\.gstatic\.com)\/|data:|blob:|about:)/;
 const REAL_BACKEND = /script\.google\.com|script\.googleusercontent\.com|docs\.google\.com|sheets\.googleapis\.com|supabase\.co/;
@@ -20,7 +22,7 @@ async function guard(context) {
 }
 
 async function launch() {
-  const browser = await chromium.launch();
+  const browser = await engine.launch();
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(options);
