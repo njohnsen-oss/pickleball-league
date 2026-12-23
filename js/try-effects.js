@@ -88,6 +88,7 @@
   function freeze() {
     fxLive.timers.forEach(clearTimeout);
     document.getAnimations().forEach((a) => a.pause());
+    if (document.querySelector('.tv-intro')) fxLive.anims.forEach((a) => { a.currentTime = holdAt; }); // to the millisecond, however slow the machine
   }
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-try]');

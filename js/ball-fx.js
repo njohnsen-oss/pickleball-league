@@ -76,12 +76,18 @@ function fxNode(host, className, html, ms) {
 // opts.stage: a dark stage behind it until the neon covers (the scorer; the TV
 // keeps its standby screen up instead).
 const FX_START_MS = 1200;
+const FX_CLOSE_UP = 'theme/textures/ball-close.webp';
+
+// Unpacked ahead of time, so the first frame of a game start isn't late.
+const fxCloseUp = new Image();
+fxCloseUp.src = FX_CLOSE_UP;
+if (fxCloseUp.decode) fxCloseUp.decode().catch(() => {});
 
 function fxPaddleStart(opts = {}) {
   fxSafe(() => {
     fxClear();
     const W = window.innerWidth, H = window.innerHeight, T = FX_START_MS;
-    const ballHtml = '<img src="theme/textures/ball-close.webp" alt="" decoding="sync" />';
+    const ballHtml = `<img src="${FX_CLOSE_UP}" alt="" decoding="sync" />`;
     const layer = fxNode(document.body, 'tv-intro', (opts.stage ? '<div class="tv-intro-stage"></div>' : '')
       + '<div class="tv-intro-paddle">' + paddleSvg() + '</div>'
       + [3, 2, 1].map((n) => `<div class="tv-intro-ball ghost g${n}">${ballHtml}</div>`).join('')
@@ -108,10 +114,9 @@ function fxPaddleStart(opts = {}) {
     // Ball: waits at the contact point, then flies at the camera toward the
     // center. It's a picture, so it's laid out big and starts scaled down
     // (z times): the browser then draws it sharp when it's close, not from a
-    // small copy. On screen it still goes from b to 50 times b.
-    const z = Math.max(1, Math.min(12, 1200 / b)), big = b * z;
-    const at = (x, y, scale, turn) => `translate(${x - big / 2}px, ${y - big / 2}px) scale(${scale / z}) rotate(${turn}deg)`;
-    const ballFrames = [
+    // small copy. On screen it still goes from b to 50 times b. The ghosts are
+    // a blur, so a smaller copy does for them (less work for a TV stick).
+    const ballFrames = (at) => [
       { offset: 0, transform: at(hitX, hitY, 1, 0), opacity: 0 },
       { offset: 0.08, opacity: 1 },
       { offset: 0.21, transform: at(hitX, hitY, 1, 0), easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
@@ -120,10 +125,12 @@ function fxPaddleStart(opts = {}) {
       { offset: 1, opacity: 0 },
     ];
     layer.querySelectorAll('.tv-intro-ball').forEach((el) => {
-      el.style.width = el.style.height = big + 'px';
       const ghost = el.classList.contains('ghost') ? Number(el.className.match(/g(\d)/)[1]) : 0;
       const k = [1, 0.45, 0.25, 0.12][ghost]; // ghosts trail behind, fainter, as a motion blur
-      fxAnimate(el, ballFrames.map((fr) => (fr.opacity == null ? fr : { ...fr, opacity: fr.opacity * k })), { duration: T, delay: ghost * 28, fill: 'both' });
+      const z = Math.max(1, Math.min(12, 1200 / b) / (ghost ? 4 : 1)), big = b * z;
+      el.style.width = el.style.height = big + 'px';
+      const at = (x, y, scale, turn) => `translate(${x - big / 2}px, ${y - big / 2}px) scale(${scale / z}) rotate(${turn}deg)`;
+      fxAnimate(el, ballFrames(at).map((fr) => (fr.opacity == null ? fr : { ...fr, opacity: fr.opacity * k })), { duration: T, delay: ghost * 28, fill: 'both' });
     });
 
     fxAnimate(layer.querySelector('.tv-intro-flood'), [
