@@ -158,7 +158,7 @@ function wrappedStats(games, spanOrYear) {
   let points = 0;
 
   const P = (name) => players[name] || (players[name] = {
-    name, games: 0, wins: 0, margin: 0, points: 0, delta: 0, hasDelta: false, seconds: 0,
+    name, games: 0, wins: 0, margin: 0, points: 0, allowed: 0, delta: 0, hasDelta: false, seconds: 0,
     run: 0, runStart: null, best: 0, bestStart: null, bestEnd: null,
     close: { games: 0, wins: 0 }, singles: { games: 0, wins: 0 }, doubles: { games: 0, wins: 0 },
     days: {}, partners: {}, opps: {}, log: [], path: [],
@@ -195,6 +195,7 @@ function wrappedStats(games, spanOrYear) {
         if (won) p.wins += 1;
         p.margin += won ? margin : -margin;
         p.points += score[side];
+        p.allowed += score[side === 'A' ? 'B' : 'A'];
         p.seconds += row.seconds;
         const format = mine.length === 2 ? p.doubles : p.singles;
         format.games += 1; if (won) format.wins += 1;
@@ -346,8 +347,16 @@ function wrappedTightest(s, name, liveOnly) {
 
 function wrappedNicknames(s) {
   const live = (key) => (p) => (s.live && s.live.players[p.name] ? s.live.players[p.name][key] : 0);
+  const top = s.regulars.length > 1 ? s.regulars[0] : null;
+  const regular = (p) => p.games >= s.minGames;
+  // Won more of the last ten than of everything before them.
+  const lately = (p) => {
+    if (p.games < 20) return 0;
+    const last = p.log.slice(-10).filter((x) => x.won).length;
+    return Math.round((last / 10 - (p.wins - last) / (p.games - 10)) * 100);
+  };
   const titles = s.span.kind === 'year' ? [
-    { title: 'The one to beat', icon: 'crown', value: (p) => (s.regulars.length > 1 && s.regulars[0] === p ? 1 : 0), min: 1, only: true },
+    { title: 'The one to beat', icon: 'crown', value: (p) => (p === top ? 1 : 0), min: 1 },
     { title: 'Always on court', icon: 'clock', value: (p) => p.games, min: 5 },
     { title: 'The climber', icon: 'peak', value: (p) => (p.hasDelta ? p.delta : 0), min: 10 },
     { title: 'The hot streak', icon: 'flame', value: (p) => p.best, min: 4 },
@@ -355,6 +364,10 @@ function wrappedNicknames(s) {
     { title: 'Cool when it’s close', icon: 'ice', value: (p) => (p.close.games >= 3 && p.close.wins * 2 > p.close.games ? p.close.wins : 0), min: 2 },
     { title: 'Everyone’s partner', icon: 'pair', value: (p) => Object.keys(p.partners).length, min: 4 },
     { title: 'Goes it alone', icon: 'solo', value: (p) => p.singles.games, min: 3 },
+    { title: 'Giant killer', icon: 'target', value: (p) => (top && p !== top && p.opps[top.name] ? p.opps[top.name].wins : 0), min: 2 },
+    { title: 'Hard to score on', icon: 'shield', value: (p) => (regular(p) ? 21 - p.allowed / p.games : 0), min: 1, share: 0.97 },
+    { title: 'Finishing strong', icon: 'rise', value: lately, min: 10 },
+    { title: 'Goes the distance', icon: 'even', value: (p) => p.close.games, min: 4, share: 0.4 },
   ] : [
     { title: `Perfect ${s.span.noun}`, icon: 'crown', value: (p) => (p.wins === p.games && p.wins >= 2 ? p.wins : 0), min: 2 },
     { title: 'The closer', icon: 'flag', value: live('closed'), min: 2 },
@@ -369,14 +382,14 @@ function wrappedNicknames(s) {
     const ranked = s.roster.map((p) => ({ p, v: t.value(p) })).filter((x) => x.v >= t.min)
       .sort((x, y) => y.v - x.v || y.p.wins - x.p.wins || x.p.name.localeCompare(y.p.name));
     if (!ranked.length) return;
-    const pick = t.only ? ranked[0] : ranked.find((x) => !out[x.p.name] && x.v >= 0.6 * ranked[0].v);
-    if (pick && !out[pick.p.name]) out[pick.p.name] = { title: t.title, icon: t.icon };
+    const pick = ranked.find((x) => !out[x.p.name] && x.v >= (t.share || 0.6) * ranked[0].v);
+    if (pick) out[pick.p.name] = { title: t.title, icon: t.icon };
   });
   s.roster.forEach((p) => {
     if (out[p.name]) return;
     const pct = p.wins / p.games;
     if (s.span.kind === 'year' && p.games < s.minGames) out[p.name] = { title: 'Special guest', icon: 'star' };
-    else if (pct > 0.5) out[p.name] = { title: 'A tough out', icon: 'shield' };
+    else if (pct > 0.5) out[p.name] = { title: 'A tough out', icon: 'spark' };
     else if (pct === 0.5) out[p.name] = { title: 'Dead even', icon: 'even' };
     else out[p.name] = { title: 'Kept swinging', icon: 'paddle' };
   });

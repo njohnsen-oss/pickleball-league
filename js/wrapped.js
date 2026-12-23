@@ -314,11 +314,14 @@ function wrCountUp(el) {
   const pre = el.dataset.pre;
   const final = el.textContent;
   const start = performance.now();
+  let ended = false;
   (function step(t) {
+    if (ended) return;
     const p = Math.min(1, Math.max(0, (t - start) / 900));
     el.textContent = p < 1 ? pre + Math.round(n * (1 - Math.pow(1 - p, 3))).toLocaleString('en-US') : final;
     if (p < 1) requestAnimationFrame(step);
   }(start));
+  setTimeout(() => { ended = true; el.textContent = final; }, 1300); // whatever the phone was doing, end on the right number
 }
 
 // ---------- The ball: one tap squashes it, two spin it, three burst it ----------

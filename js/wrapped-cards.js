@@ -43,6 +43,9 @@ const WR_ICONS = {
   flag: '<path d="M5 22V3" fill="none"/><path d="M5 3.500h14.500l-3.3 4.7 3.3 4.800H5z"/>',
   star: '<path d="M12 2.500l2.9 6.3 6.9.8-5.1 4.7 1.4 6.800L12 17.700l-6.1 3.4 1.4-6.800L2.2 9.600l6.9-.8z"/>',
   shield: '<path d="M12 2.200l8 3v6.200c0 5-3.4 8.6-8 10.4-4.6-1.8-8-5.4-8-10.400V5.200z"/>',
+  target: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="12" r="1.2"/>',
+  rise: '<path d="M12 2.500l8 9h-4.500V21h-7v-9.500H4z"/>',
+  spark: '<path d="M12 2c.9 5.6 4.4 9.1 10 10-5.6.9-9.1 4.4-10 10-.9-5.6-4.4-9.1-10-10 5.6-.9 9.1-4.4 10-10z"/>',
   even: '<path d="M4 8.500h16M4 15.500h16" fill="none"/>',
   paddle: '<path d="M14.3 3.200a5.4 5.4 0 0 1 6.5 6.500c-.7 2.7-3 5.1-5.7 5.800l-2.2.2-4.6-4.6.2-2.200c.7-2.7 3.1-5 5.8-5.700z"/><path d="M10 14L4 20" fill="none"/>',
   ball: '<circle cx="12" cy="12" r="9.5"/><g class="wr-holes"><circle cx="12" cy="12" r="1.1"/><circle cx="8" cy="9.5" r="1.1"/><circle cx="16" cy="9.5" r="1.1"/><circle cx="8" cy="14.5" r="1.1"/><circle cx="16" cy="14.5" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="12" cy="17" r="1.1"/></g>',
@@ -64,7 +67,7 @@ function wrBalls(c) {
   const n = c.balls.length;
   const size = c.size === 'large' ? (n <= 8 ? 56 : n <= 15 ? 44 : 32) : n <= 12 ? 42 : n <= 30 ? 27 : n <= 60 ? 20 : n <= 120 ? 14 : n <= 220 ? 10 : 7;
   const step = Math.min(70, 1100 / n);
-  return `<div class="wr-balls" role="img" aria-label="${wrEscape(c.alt || '')}" style="--size:${size}px;--step:${step.toFixed(1)}ms">`
+  return `<div class="wr-balls${size >= 26 ? ' has-holes' : ''}" role="img" aria-label="${wrEscape(c.alt || '')}" style="--size:${size}px;--step:${step.toFixed(1)}ms">`
     + c.balls.map((b, k) => `<i class="${b}" style="--k:${k}"></i>`).join('') + '</div>';
 }
 
