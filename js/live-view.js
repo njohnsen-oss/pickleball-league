@@ -181,16 +181,9 @@ function fitWidth(el, room) {
   el.style.removeProperty('--fit');
   const range = document.createRange();
   range.selectNodeContents(el);
-  let fit = 1;
-  // Twice: Safari's letters don't shrink by quite as much as their size does,
-  // so on a 4:3 screen "9 – 10 – 1" still stuck out a little (Phase 28).
-  for (let i = 0; i < 2; i += 1) {
-    const scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1; // mid "bump" animation
-    const need = range.getBoundingClientRect().width / (scale || 1);
-    if (!(room > 0 && need > room)) return;
-    fit = Math.floor(fit * (room / need) * 1000) / 1000;
-    el.style.setProperty('--fit', String(fit));
-  }
+  const scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1; // mid "bump" animation
+  const need = range.getBoundingClientRect().width / (scale || 1);
+  if (room > 0 && need > room) el.style.setProperty('--fit', String(Math.floor((room / need) * 1000) / 1000));
 }
 
 function fitBoard() {
