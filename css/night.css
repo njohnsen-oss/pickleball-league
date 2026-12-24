@@ -366,6 +366,10 @@ th, td { border-bottom-color: var(--panel-raised); }
 }
 
 .stat-tile:first-child .value { color: var(--coral); }
+/* Four across needs 355 px, so on a small phone the last tile hung over the
+   card and the page slid sideways (Phase 28). */
+@media (max-width: 400px) { .stat-grid { gap: 6px; } .stat-tile { padding-left: 7px; padding-right: 7px; } }
+@media (max-width: 350px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .stat-tile .label {
   margin-top: 0;
@@ -742,7 +746,8 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .mm-stepper button { width: 48px; height: 44px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.3rem; font-weight: 700; }
 .mm-stepper b { min-width: 34px; text-align: center; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; }
 #mm-mode button { flex: 1 1 auto; font-size: 0.85rem; } /* each as wide as its words, so none is cut off (Phase 28) */
-@media (max-width: 350px) { #mm-mode button { padding-left: 3px; padding-right: 3px; font-size: 0.72rem; } }
+@media (max-width: 370px) { #mm-mode button { padding-left: 3px; padding-right: 3px; } }
+@media (max-width: 350px) { #mm-mode button { font-size: 0.72rem; } }
 #mm-mode-help { margin: 6px 0 0; }
 .mm-swap-hint { margin: 0 0 10px; color: var(--mist); font-size: 0.8rem; }
 .mm-swap-hint.active { color: var(--neon); font-weight: 700; }
