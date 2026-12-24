@@ -213,6 +213,9 @@ const G = (id, date, a, b, sa, sb, more = {}) => ({
   ok(res.ok && res.built.join() === 'month 2026-12' && told[1].title === 'December is wrapped', 'December comes out on the 1st, even when notices fail', res);
   ok((await get({ action: 'getRecap', kind: 'month', key: '2026-12' })).recap.games === 3, 'FreightWise is public: anyone can open it');
   pushDown = false;
+  for (const h of [20, 21, 22]) await log(founders, `2026-12-22T${h}:00:00Z`, h - 14);
+  res = await run('freightwise');
+  ok(res.built.join() === 'week 2026-12-21' && res.sent === 0 && (await get({ action: 'getRecaps' })).recaps.map((r) => r.kind + ' ' + r.key).join() === 'month 2026-12,week 2026-12-21', 'newest first: December ended after that week', res);
   // An archived league gets no new ones.
   for (const h of [20, 21, 22]) await log(pro, `2027-01-05T${h}:00:00Z`, h - 14);
   await post({ action: 'archiveLeague', ...pro });

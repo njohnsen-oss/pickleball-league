@@ -203,6 +203,15 @@ async function wrLoadSpan(span, who) {
   else wrCloseStory();
 }
 
+// Each saved recap is up to 70 KB. This keeps a few, so opening a year of them
+// can't fill the storage the phone also needs for a game being scored.
+function wrKeepFewRecaps(span) {
+  try {
+    const saved = Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX) && k.includes(':getRecap:') && !k.includes(`"${span.key}"`));
+    if (saved.length > 3) saved.forEach((k) => localStorage.removeItem(k));
+  } catch (e) { /* private browsing */ }
+}
+
 // A week or a month, built by the league's server: who played and every card.
 // Shown at once when this phone has opened it before, then checked for changes.
 async function wrLoadRecap(span, who, turn) {
@@ -230,6 +239,7 @@ async function wrLoadRecap(span, who, turn) {
     wrRenderHome();
     if (who && !again) wrOpenStory(who);
   };
+  wrKeepFewRecaps(span);
   try {
     await apiGetCached('getRecap', { kind: span.kind, key: span.key }, show);
   } catch (err) {
