@@ -327,5 +327,16 @@ const S = 'scorer-test-only';
     ok(PL.planAfterTrial({ compPlan: 'club', trialEndsAt: '2027-01-01T00:00:00Z' }, clock) === null, 'a trial under a Club plan ends without a change');
   }
 
+  // ---- 8. The pages send the sign-in with every action that needs one ----
+  {
+    const fs = require('fs');
+    const api = fs.readFileSync(path.join(__dirname, '../../js/api.js'), 'utf8');
+    const listed = /const SESSION_ACTIONS = \[([\s\S]*?)\];/.exec(api)[1];
+    const platform = fs.readFileSync(path.join(ROOT, 'platform.js'), 'utf8');
+    const needs = [...platform.matchAll(/case '(\w+)': return [^\n]*userOf\(body\.session, true\)/g)].map((m) => m[1]);
+    const missing = needs.filter((x) => listed.indexOf("'" + x + "'") === -1);
+    ok(needs.length >= 15 && missing.length === 0, 'js/api.js sends the sign-in for: ' + (missing.join(', ') || needs.length + ' actions'));
+  }
+
   console.log(`PASS league limits: ${checks} checks`);
 })().catch((e) => { console.error(e); process.exit(1); });

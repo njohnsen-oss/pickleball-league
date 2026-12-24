@@ -52,7 +52,9 @@ const MEMBER_CREDENTIAL = '__member__';
 const SESSION_ACTIONS = ['leagueInfo', 'myAccount', 'createLeague', 'joinLeague', 'leaveLeague', 'getMembers', 'setMemberRole', 'removeMember',
   'setLeagueSettings', 'opOverview', 'opSetAccountPlan', 'opSetLeaguePlan', 'opSetRole',
   // Phase 20: "Who's playing?" polls (your answer, and whether you can start one).
-  'getPolls', 'createPoll', 'answerPoll', 'cancelPoll'];
+  'getPolls', 'createPoll', 'answerPoll', 'cancelPoll',
+  // Phase 24: picking what stays open, and handing a league over.
+  'keepLeagues', 'handoverOptions', 'offerLeague', 'takeBackOffer', 'answerOffer'];
 const NO_SESSION_ACTIONS = ['refreshSignIn', 'sendSignInCode', 'verifySignInCode', 'passwordSignIn', 'testSignIn', 'testAccounts', 'getPlans', 'previewInvite'];
 
 function leagueOfRequest() {
