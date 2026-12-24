@@ -25,7 +25,7 @@
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  background: rgba(10, 10, 12, 0.94);
+  background: var(--pb-bg);
   border-bottom: 1px solid var(--pb-border);
 }
 .rules-jump::-webkit-scrollbar { display: none; }
