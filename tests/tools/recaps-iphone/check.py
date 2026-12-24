@@ -58,6 +58,17 @@ class Screen:
         line = self.h - 1 - py if self.flip else py
         o = self.off + line * self.row + px * self.bpp
         return [self.b[o + 2], self.b[o + 1], self.b[o]]
+def calibrate():
+    '''Where the page's own coordinates land in the picture: two marks are drawn and found again.'''
+    js('for (const y of [150, 450]) { const m=document.createElement("div"); m.className="probe-mark"; m.style.cssText=`position:fixed;z-index:99999;left:0;top:${y}px;width:12px;height:20px;background:#0f0`; document.body.appendChild(m); }')
+    time.sleep(.6); scr = Screen(); dpr = js('return devicePixelRatio')
+    green = [y for y in range(scr.h) if near(scr.at(5 , y / dpr, dpr), [0, 255, 0]) < 90]
+    js('document.querySelectorAll(".probe-mark").forEach(m=>m.remove())')
+    if len(green) < 20: print('       no marks found', scr.w, scr.h, len(green)); return (1, 0)
+    first, second = green[0], next(b for a, b in zip(green, green[1:]) if b - a > 5)
+    k = (second - first) / 300 / dpr; off = first / dpr - 150 * k
+    print(f'       picture {scr.w}x{scr.h}, page {js("return [innerWidth, innerHeight]")} at {dpr}x: scale {k:.4f}, moved down {off:.1f}px', flush=True)
+    return (k, off)
 near = lambda a, b: sum((p - q) ** 2 for p, q in zip(a, b)) ** .5
 
 MEASURE = r'''
@@ -100,6 +111,7 @@ def story(who, label):
         check(f'{label}: the whole ball is on the screen', r[2] >= 0 and r[3] <= r[4], r)
         for n in range(3): tap_at(round(r[0]), round(r[1])); time.sleep(.9)
     check(f'{label}: the story opens', wait('return !document.getElementById("wr-story").hidden && !document.getElementById("wr-story").classList.contains("is-locked")', 8))
+    k, off = calibrate()
     n = js('return wr.cards.length'); keys, bad, painted, wrong = [], [], 0, []
     size = js('return [innerWidth, innerHeight]')
     for i in range(n):
@@ -113,8 +125,8 @@ def story(who, label):
                 js(f'wrGo({i})'); wait(f'return wr.index==={i}', 4); bad.append([i, 'needed help', 'tap' if i % 2 else 'swipe'])
         wait('const c=document.querySelectorAll(".wr-card")[wr.index]; return Math.abs(c.getBoundingClientRect().left)<1 && c.classList.contains("is-in")', 4); time.sleep(2.3)
         m = js(MEASURE); keys.append(m['key'])
-        for k in ('out', 'over', 'cut', 'faint', 'marks'):
-            if m[k]: bad.append([m['key'], k, m[k][:4]])
+        for what in ('out', 'over', 'cut', 'faint', 'marks'):
+            if m[what]: bad.append([m['key'], what, m[what][:4]])
         if m['wide'] > 1 or m['tall'] > 1: bad.append([m['key'], 'needs scrolling', m['wide'], m['tall']])
         if m['key'] != 'title' and m['under'] > 0: bad.append([m['key'], 'under the bar', m['under']])
         if m['off'] > 0: bad.append([m['key'], 'off the bottom', m['off']])
@@ -123,7 +135,7 @@ def story(who, label):
         if m['points']:
             scr = Screen()
             for p in m['points']:
-                c = scr.at(p['x'], p['y'], m['dpr']); painted += 1
+                c = scr.at(p['x'], p['y'] * k + off, m['dpr']); painted += 1
                 want, other = (m['fg'], m['bg']) if p['want'] == 'fg' else (m['bg'], m['fg'])
                 if near(c, want) >= near(c, other): wrong.append([m['key'], p['what'], round(p['x']), round(p['y']), c])
     print(f'       {label}: {n} cards: ' + ' '.join(keys), flush=True)
