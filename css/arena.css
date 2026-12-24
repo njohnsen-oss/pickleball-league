@@ -545,6 +545,7 @@ body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wra
 .league-fold > summary::after { content: '+'; padding: 0 4px; color: var(--neon, #D9E03C); font-size: 1.3rem; }
 .league-fold[open] > summary::after { content: '\2013'; }
 .league-fold label { display: block; margin-top: 18px; }
+#op-search { width: 100%; box-sizing: border-box; }
 .league-fold input[type="text"] { width: 100%; box-sizing: border-box; }
 /* The plan switcher's reason and last day */
 .op-row > .op-comp { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
