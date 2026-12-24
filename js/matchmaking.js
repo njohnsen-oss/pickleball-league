@@ -1,9 +1,10 @@
 /* Matchmaking page: who's here → balanced rounds → start each game live.
    The rules live in js/matchmaker.js; this file is the screen. The night's
-   plan is kept on this phone only (localStorage), so nothing new is stored in
-   the Sheet; a new day starts a fresh night. */
+   plan is kept on this phone only (localStorage, one per server and league),
+   so nothing new is stored in the Sheet; a new day starts a fresh night. */
 
-const MM_STORAGE_KEY = 'pickleballMatchmaking';
+const MM_STORAGE_KEY = leagueStorageName('pickleballMatchmaking');
+const OLD_MM_STORAGE_KEY = 'pickleballMatchmaking'; // before Phase 26: one for every league (mmTakeInOldNight)
 const MM_RECENT_DAYS = 21;
 const mm$ = (id) => document.getElementById(id);
 
@@ -22,9 +23,9 @@ function mmDefaultNight() {
   return { day: mmToday(), present: [], courts: 1, format: 'Doubles', mode: 'balanced', target: 11, rounds: [] };
 }
 
-function mmLoad() {
+function mmLoad(key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(MM_STORAGE_KEY) || 'null');
+    const saved = JSON.parse(localStorage.getItem(key || MM_STORAGE_KEY) || 'null');
     if (!saved) return mmDefaultNight();
     // A new day keeps who came and the settings, but starts the rounds over.
     if (saved.day !== mmToday()) return { ...mmDefaultNight(), present: saved.present || [], courts: saved.courts || 1, format: saved.format || 'Doubles', mode: saved.mode || 'balanced', target: saved.target || 11 };
@@ -35,6 +36,23 @@ function mmLoad() {
 }
 
 let night = mmLoad();
+
+// A night planned before Phase 26 doesn't say which league it's for. It's
+// this one's if the phone has only been here, or if everyone in it is.
+function mmTakeInOldNight(players, fromCache) {
+  try {
+    if (localStorage.getItem(MM_STORAGE_KEY) || !localStorage.getItem(OLD_MM_STORAGE_KEY)) return;
+    const old = mmLoad(OLD_MM_STORAGE_KEY);
+    if (!onlyLeagueOnThisPhone()) {
+      if (fromCache) return; // could be the other server's list: wait for the fresh one
+      const names = old.present.concat(...old.rounds.map((r) => r.sitOut.concat(...r.games.map((g) => g.a.concat(g.b)))));
+      if (!names.every((n) => players.some((p) => p.Name === n))) return;
+    }
+    night = old;
+    mmSave();
+    localStorage.removeItem(OLD_MM_STORAGE_KEY);
+  } catch (e) { /* unreadable: start a fresh night */ }
+}
 
 function mmSave() {
   try { localStorage.setItem(MM_STORAGE_KEY, JSON.stringify(night)); } catch (e) { /* private mode: the plan just won't survive a reload */ }
@@ -220,7 +238,8 @@ mm$('mm-new-night').addEventListener('click', () => {
 async function loadMatchmaking() {
   const loading = mm$('loading');
   try {
-    await apiGetCached('getLeaderboard', null, (players) => {
+    await apiGetCached('getLeaderboard', null, (players, fromCache) => {
+      mmTakeInOldNight(players, fromCache);
       mmRoster = players.filter((p) => !p.Archived);
       mmRatings = {};
       mmRoster.forEach((p) => { mmRatings[p.Name] = Number(p.Elo) || 1000; });

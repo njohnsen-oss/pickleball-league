@@ -1,6 +1,7 @@
 // Live Game page: rally-by-rally scoring on a phone.
 //
-// The in-progress game lives in localStorage (LIVE_STORAGE_KEY), not the
+// The in-progress game lives in localStorage (LIVE_STORAGE_KEY, one per
+// server and league, so it never follows the phone to another one), not the
 // Sheet, so a phone that locks or reloads mid-game resumes exactly where it
 // was and per-rally taps never wait on Apps Script. Nothing is sent until the
 // game ends; Save makes one logGame call with an extra `rallies` array. The
@@ -22,7 +23,8 @@
 // only on this screen: never stored, sent to the TV or saved to the league.
 const LIVE_TRY = new URLSearchParams(window.location.search).get('try') === '1';
 
-const LIVE_STORAGE_KEY = 'pickleballLiveGame';
+const LIVE_STORAGE_KEY = leagueStorageName('pickleballLiveGame');
+const OLD_LIVE_STORAGE_KEY = 'pickleballLiveGame'; // before Phase 26: one for every league (takeInOldGame)
 const TAP_GUARD_MS = 350; // taps closer together than this are a double-tap
 
 let roster = [];
@@ -73,14 +75,73 @@ function storeGame() {
   }
 }
 
-function loadStoredGame() {
+function loadStoredGame(key) {
   if (LIVE_TRY) return null;
   try {
-    const raw = localStorage.getItem(LIVE_STORAGE_KEY);
+    const raw = localStorage.getItem(key || LIVE_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && parsed.setup && Array.isArray(parsed.events)) return parsed;
   } catch (err) { /* ignore a corrupt entry */ }
   return null;
+}
+
+// A game left open from before Phase 26 doesn't say which league it's from,
+// and must not turn up on another league's TV. It comes back only where all
+// its players are (nobody else could save it), and if this phone has been in
+// another league or on another server too, only once the scorer says it's from
+// here. Until then it stays where it is, unsent, for its own league.
+// players: this league's list, fromCache as this phone last saw it, or null
+// when there's no connection to ask.
+function takeInOldGame(players, fromCache) {
+  const old = game ? null : loadStoredGame(OLD_LIVE_STORAGE_KEY);
+  if (!old || (old.notFrom || []).indexOf(LIVE_STORAGE_KEY) !== -1) return;
+  const onlyHere = onlyLeagueOnThisPhone();
+  if (fromCache && !onlyHere) return; // could be the other server's list: wait for the fresh one
+  const names = old.setup.sideA.concat(old.setup.sideB);
+  if (players && !names.every((n) => players.some((p) => p.Name === n))) return;
+  if (onlyHere) bringBackOldGame(old);
+  else if (old.saved && !old.saved.bracketError) forgetOldGame(); // it's in its league already
+  else askAboutOldGame(old);
+}
+
+function forgetOldGame() {
+  try { localStorage.removeItem(OLD_LIVE_STORAGE_KEY); } catch (err) { /* private mode */ }
+}
+
+function bringBackOldGame(old) {
+  delete old.notFrom;
+  game = old;
+  storeGame();
+  forgetOldGame();
+  if (livePrefill) {
+    colorSheetQueue = [];
+    if (colorSheetSide) closeColorSheet(false);
+    toastFinishFirst();
+  }
+  render();
+  broadcastGame();
+  scheduleFollow(300);
+}
+
+let askingAboutOldGame = false;
+async function askAboutOldGame(old) {
+  if (askingAboutOldGame) return;
+  askingAboutOldGame = true;
+  let league = 'this league';
+  try { league = (await apiGet('getLeagueName')).name || league; } catch (err) { /* offline: ask without the name */ }
+  if (!game) {
+    const { scores } = replayLiveGame(old.setup, old.events);
+    const when = new Date(Number(old.setup.startedAt) || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const server = APPS_SCRIPT_URL === DEFAULT_API_URL ? 'the live league' : IS_DEMO ? 'the practice copy' : 'not the live league';
+    const here = window.confirm(`This phone has a game that isn’t saved yet: ${sideNames(old.setup, 'A')} vs ${sideNames(old.setup, 'B')}, ${scores.A}–${scores.B}, started ${when}.\n\n`
+      + `Was it started in ${league} (${server})?\n\nOK brings it back here. Cancel leaves it for the league it came from.`);
+    if (here) bringBackOldGame(old);
+    else {
+      old.notFrom = (old.notFrom || []).concat(LIVE_STORAGE_KEY);
+      try { localStorage.setItem(OLD_LIVE_STORAGE_KEY, JSON.stringify(old)); } catch (err) { /* private mode: asks again next time */ }
+    }
+  }
+  askingAboutOldGame = false;
 }
 
 // ---------- setup screen ----------
@@ -432,13 +493,15 @@ function sortByRecency(players, games) {
 
 async function loadRoster() {
   try {
-    await apiGetCached('getLogGameData', null, ({ players, games }) => {
+    await apiGetCached('getLogGameData', null, ({ players, games }, fromCache) => {
       roster = sortByRecency(players.filter((p) => !p.Archived), games);
       const names = new Set(roster.map((p) => p.Name));
       Object.keys(draft.slots).forEach((id) => { if (draft.slots[id] && !names.has(draft.slots[id])) draft.slots[id] = ''; });
+      takeInOldGame(players, fromCache);
       if (!game) renderSetup();
     });
   } catch (err) {
+    takeInOldGame(null);
     showStatus('live-setup-status', 'error', 'Could not load players: ' + err.message);
   }
 }
@@ -1295,6 +1358,10 @@ function readLivePrefill() {
   return pre;
 }
 
+function toastFinishFirst() {
+  setTimeout(() => showToast('Finish or discard this game first, then start the Matchmaking game', null), 400);
+}
+
 const livePrefill = readLivePrefill();
 game = loadStoredGame();
 if (livePrefill && !game) {
@@ -1312,9 +1379,9 @@ if (livePrefill && !game) {
   colorSheetQueue = ['B'];
   openColorSheet('A');
 } else if (livePrefill && game) {
-  setTimeout(() => showToast('Finish or discard this game first, then start the Matchmaking game', null), 400);
+  toastFinishFirst();
 }
-loadRoster();
 if (game) broadcastGame(); // a resumed game: bring the TV up to date
 scheduleFollow(game ? 300 : 2000);
+loadRoster();
 if (LIVE_TRY) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'js/try-effects.js' }));

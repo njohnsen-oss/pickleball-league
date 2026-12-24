@@ -85,7 +85,7 @@ async function backend(route) {
   await phone.click('#live-start');
   await tv.waitForFunction(() => document.getElementById('tv').dataset.screen === 'live', null, { timeout: 15000 });
   await tv.waitForTimeout(3500);
-  out.stored = await phone.evaluate(() => JSON.parse(localStorage.getItem('pickleballLiveGame')).setup.teams);
+  out.stored = await phone.evaluate(() => JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY)).setup.teams);
   out.tvTeamA = await tv.$eval('#tv-team-a .tv-team-name', (el) => el.textContent).catch(() => null);
   out.tvTeamB = await tv.$('#tv-team-b .tv-team-name').then((el) => Boolean(el));
   if (process.env.SHOTS) await tv.screenshot({ path: 'p4-tv-live.png' });
