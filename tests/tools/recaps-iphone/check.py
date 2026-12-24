@@ -20,19 +20,20 @@ caps = {'capabilities': {'alwaysMatch': {'browserName': 'Safari', 'platformName'
 s = None
 for attempt in range(5):
     try: s = call('POST', '/session', caps); break
-    except Exception as e: print('session try', attempt, e, flush=True); time.sleep(15)
+    except Exception as e:
+        print('session try', attempt, str(e)[:200], flush=True); subprocess.run(['xcrun', 'simctl', 'openurl', UDID, B + 'icons/apple-touch-icon.png']); time.sleep(12)
 if not s: sys.exit('no Safari session')
 S = '/session/' + s['sessionId']
 print(NAME, json.dumps({k: s['capabilities'].get(k) for k in ('browserVersion', 'safari:platformVersion', 'safari:deviceName', 'safari:deviceType')}), flush=True)
 go = lambda u: call('POST', S + '/url', {'url': u})
 js = lambda code, *a: call('POST', S + '/execute/sync', {'script': code, 'args': list(a)})
 def find(css): return list(call('POST', S + '/element', {'using': 'css selector', 'value': css}).values())[0]
-def tap(css): call('POST', S + f'/element/{find(css)}/click', {})
-def finger(moves):
-    acts = [{'type': 'pointerMove', 'duration': 0, 'x': moves[0][0], 'y': moves[0][1]}, {'type': 'pointerDown', 'button': 0}]
-    acts += [{'type': 'pointerMove', 'duration': 60, 'x': x, 'y': y} for x, y in moves[1:]]
-    acts += [{'type': 'pointerUp', 'button': 0}]
-    call('POST', S + '/actions', {'actions': [{'type': 'pointer', 'id': 'f', 'parameters': {'pointerType': 'touch'}, 'actions': acts}]})
+# Apple's driver doesn't deliver real touches on this simulator (the Rules page
+# check found the same), so a tap is a click sent by the page itself, at the
+# same place, and a swipe is Safari's own smooth scroll from card to card.
+def tap(css): js('document.querySelector(arguments[0]).click()', css)
+def tap_at(x, y): js('const [x,y]=arguments, el=document.elementFromPoint(x,y), o={clientX:x,clientY:y,bubbles:true,cancelable:true,view:window}; el.dispatchEvent(new PointerEvent("pointerdown",o)); el.dispatchEvent(new PointerEvent("pointerup",o)); el.dispatchEvent(new MouseEvent("click",o)); return el.className', x, y)
+def swipe(): js('const d=document.getElementById("wr-deck"); d.scrollBy({left:d.clientWidth,behavior:"smooth"})')
 def wait(code, secs=25):
     end = time.time() + secs
     while time.time() < end:
@@ -97,15 +98,15 @@ def story(who, label):
         time.sleep(2.2)
         r = js('const r=document.querySelector(".wr-bigball").getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2, r.top, r.bottom, innerHeight]')
         check(f'{label}: the whole ball is on the screen', r[2] >= 0 and r[3] <= r[4], r)
-        for n in range(3): finger([(round(r[0]), round(r[1]))]); time.sleep(.9)
+        for n in range(3): tap_at(round(r[0]), round(r[1])); time.sleep(.9)
     check(f'{label}: the story opens', wait('return !document.getElementById("wr-story").hidden && !document.getElementById("wr-story").classList.contains("is-locked")', 8))
     n = js('return wr.cards.length'); keys, bad, painted, wrong = [], [], 0, []
     size = js('return [innerWidth, innerHeight]')
     for i in range(n):
         if i:
             y = round(size[1] * .55)
-            if i % 2: finger([(round(size[0] * .8), y)])                                   # a tap on the right side
-            else: finger([(round(size[0] * .85), y), (round(size[0] * .5), y), (round(size[0] * .15), y)])  # a swipe
+            if i % 2: tap_at(round(size[0] * .8), y)  # a tap on the right side
+            else: swipe()
             if not wait(f'return wr.index==={i}', 4):
                 at = js('return wr.index')
                 if at != i - 1: bad.append([i, 'landed on', at])
