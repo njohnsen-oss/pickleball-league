@@ -156,6 +156,20 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
     await p.ctx.close();
   }
 
+  // ---- On a computer the picked chip is in view too ----
+  const desk = await phone('Desktop Chrome', MONDAY, state);
+  for (const q of ['week=2026-12-21', 'month=2026-11']) {
+    await desk.page.goto(B + 'wrapped.html?' + q);
+    await tiles(desk.page);
+    const seen = await desk.page.waitForFunction(() => {
+      const row = document.getElementById('wr-when').getBoundingClientRect();
+      const chip = document.querySelector('.wr-chip[aria-pressed="true"]').getBoundingClientRect();
+      return chip.left >= row.left && chip.right <= row.right;
+    }, null, { timeout: 4000 }).then(() => true, () => false);
+    check(R, `a computer shows the picked chip: ${q}`, seen);
+  }
+  await desk.ctx.close();
+
   // ---- Leagues on other plans ----
   const other = await phone('iPhone 13', MONDAY, state);
   const op = other.page;
