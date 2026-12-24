@@ -62,7 +62,7 @@ async function backend(route) {
   for (const [n, p] of [['phone', phone], ['tv', tv]]) { p.on('pageerror', (e) => errors.push(n + ': ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(n + ': ' + m.text()); }); }
 
   await phone.goto('http://localhost:8765/manifest.json'); // same site, no app code: point it at the fake backend first
-  await phone.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode', 'mock-only'); });
+  await phone.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'); });
   await phone.goto('http://localhost:8765/live-game.html');
   await phone.waitForSelector('#live-player-grid .player-chip');
   // TV opens the share link fresh (no localStorage) — exactly what a TV would do.

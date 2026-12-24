@@ -10,9 +10,18 @@
 //   .staff-only / .staff-only-section     admin or scorekeeper
 //   .locked-only / .staff-locked-only     shown until unlocked (as admin / as either)
 
-const ADMIN_PASSCODE_STORAGE_KEY = 'pickleballAdminPasscode';
-const ADMIN_ROLE_STORAGE_KEY = 'pickleballAdminRole';
+// A passcode belongs to one server (Phase 28): a link that points this phone
+// at another one never sends the live league's passcode there.
+const ADMIN_PASSCODE_STORAGE_KEY = 'pickleballAdminPasscode' + OTHER_SERVER;
+const ADMIN_ROLE_STORAGE_KEY = 'pickleballAdminRole' + OTHER_SERVER;
 const ADMIN_MODE_EVENT = 'adminmodechange';
+
+// Did the league turn this passcode down? "Too many wrong passcode tries" says
+// something else: it looks at no passcode until the wait is over, so the one
+// on this phone may well be right, and it stays (Phase 28).
+function passcodeRefused(message) {
+  return /passcode/i.test(message) && !/too many/i.test(message);
+}
 
 // Phase 19: a signed-in member's role in the league on screen (owner or
 // admin -> 'admin', scorer -> 'scorer') unlocks the same pages a passcode

@@ -95,7 +95,7 @@ function fakeAuth() {
   // Admin's phone: make an invite for Avery.
   const adminCtx = await browser.newContext({ ...devices['iPhone 13'] });
   await routeBackend(adminCtx);
-  await adminCtx.addInitScript((pc) => { localStorage.setItem('pickleballAdminPasscode', pc); localStorage.setItem('pickleballAdminRole', 'admin'); }, A);
+  await adminCtx.addInitScript((pc) => { localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', pc); localStorage.setItem('pickleballAdminRole:https://mock.backend/exec', 'admin'); }, A);
   const admin = await adminCtx.newPage();
   admin.on('pageerror', (e) => errors.push('admin: ' + e.message));
   admin.on('dialog', (d) => d.accept());

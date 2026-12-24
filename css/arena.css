@@ -492,14 +492,16 @@ button[data-offline-disabled] { opacity: 0.45; }
 .usage-list, .feature-list { margin: 8px 0; padding-left: 0; list-style: none; }
 .usage-list li, .feature-list li { padding: 3px 0; }
 .feature-list li.off { opacity: 0.7; }
-.league-list, .member-list, .test-account-list, .op-list { display: grid; gap: 8px; }
+.league-list, .member-list, .test-account-list, .op-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .league-row, .member-row, .test-account, .op-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--pb-border, var(--line)); border-radius: 12px; }
 .league-row.current { border-color: var(--neon, #D9E03C); }
 .league-row > div, .member-row > div:first-child, .test-account > div, .op-row > div:first-child { min-width: 0; flex: 1 1 180px; }
 .member-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .member-actions select, .member-row select { min-height: 40px; }
-.op-league { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--pb-border, var(--line)); border-radius: 14px; }
+.op-league { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; border: 1px solid var(--pb-border, var(--line)); border-radius: 14px; }
+.op-row select { max-width: 100%; }
 .leagues-page h3 { margin: 18px 0 6px; font-size: 1rem; }
+.leagues-page .button-row { flex-wrap: wrap; }
 .leagues-page select { display: block; width: 100%; min-height: 46px; margin-top: 6px; box-sizing: border-box; }
 .leagues-page .member-actions select, .leagues-page .member-row select { width: auto; display: inline-block; margin-top: 0; }
 .check-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }

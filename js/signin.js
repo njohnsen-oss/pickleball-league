@@ -308,14 +308,15 @@ $('save-login-btn').addEventListener('click', async (e) => {
 });
 
 $('claim-btn').addEventListener('click', async (e) => {
-  e.currentTarget.disabled = true;
+  const btn = e.currentTarget; // e.currentTarget is gone after the first wait
+  btn.disabled = true;
   try {
     const me = await claimIfPending();
     if (me) renderAccount(me);
   } catch (err) {
     showStatus(err.message, 'error');
   } finally {
-    e.currentTarget.disabled = false;
+    btn.disabled = false;
   }
 });
 

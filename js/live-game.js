@@ -863,7 +863,7 @@ async function saveGame() {
     if (bk) await saveToBracket(passcode, state);
     else finishSave();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     if (game.saved && !game.saved.bracketOnly) finishSave(); // the league has it; only the bracket step failed
     else if (/Could not reach/.test(err.message)) {
       // No signal (Phase 18c): the game stays here and saves itself once the
@@ -982,7 +982,7 @@ function adoptServerLive(current) {
       setup: srv.setup,
       events: (srv.events || []).slice(),
       requestId: srv.requestId,
-      saved: srv.saved ? { ...srv.saved } : null,
+      saved: srv.saved ? { ...srv.saved, onTv: true } : null,
       syncVersion: current.version,
       pendingOps: [],
     };
@@ -1000,7 +1000,7 @@ function adoptServerLive(current) {
   out.changed = JSON.stringify(events) !== JSON.stringify(game.events) || Boolean(srv.saved) !== Boolean(game.saved);
   game.events = events;
   if (srv.saved && !game.saved) {
-    game.saved = { ...srv.saved };
+    game.saved = { ...srv.saved, onTv: true };
     out.savedByWatch = srv.saved.by === 'watch';
   }
   game.syncVersion = current.version;
@@ -1032,6 +1032,13 @@ function liveSnapshot() {
     events: game.events,
     saved: game.saved ? { gameId: game.saved.gameId, bracketOnly: Boolean(game.saved.bracketOnly) } : null,
   };
+}
+
+// A resumed game: bring the TV up to date. Not with a saved game the TV
+// already had: sending that again would put its winner screen back up
+// (Phase 28).
+function catchTvUp() {
+  if (game && !(game.saved && game.saved.onTv)) broadcastGame();
 }
 
 function setBroadcastStatus(status) {
@@ -1067,6 +1074,7 @@ async function broadcastGame() {
     } else if (game && game.requestId === sentFor && res && res.version) {
       game.syncVersion = res.version;
       if (Array.isArray(game.pendingOps)) game.pendingOps.splice(0, sentOps);
+      if (game.saved && body.live && body.live.saved) game.saved.onTv = true;
       storeGame();
     }
     broadcast.ms = Math.round(performance.now() - started);
@@ -1083,7 +1091,7 @@ async function broadcastGame() {
     broadcast.error = /Unknown action/i.test(err.message) ? 'The backend doesn’t have the live display yet (deploy the new Code.gs).' : err.message;
     setBroadcastStatus('error');
     // Retry the latest state with backoff, unless a newer change is already queued.
-    if (!broadcast.pending && !/passcode|Unknown action/i.test(err.message)) {
+    if (!broadcast.pending && !passcodeRefused(err.message) && !/Unknown action/i.test(err.message)) {
       broadcast.retryTimer = setTimeout(broadcastGame, Math.min(30000, 2000 * 2 ** (broadcast.failures - 1)));
     }
   } finally {
@@ -1144,7 +1152,7 @@ function renderBroadcastStatus() {
   // A refused TV link used to show only as a red dot. Say why where the scorer can see it.
   const alert = $('live-tv-alert');
   if (alert) {
-    const refused = broadcast.status === 'error' && /passcode/i.test(broadcast.error);
+    const refused = broadcast.status === 'error' && passcodeRefused(broadcast.error);
     alert.hidden = !refused;
     if (refused) {
       alert.textContent = /not configured/i.test(broadcast.error)
@@ -1338,7 +1346,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !game) return;
   if (!game.saved && !replayLiveGame(game.setup, game.events).over) requestWakeLock();
-  if (broadcast.status === 'error' || broadcast.status === 'idle') broadcastGame(); // catch the TV up after the phone slept
+  if (broadcast.status === 'error' || broadcast.status === 'idle') catchTvUp(); // after the phone slept
   scheduleFollow(0); // and pick up anything a watch did meanwhile
 });
 
@@ -1381,7 +1389,7 @@ if (livePrefill && !game) {
 } else if (livePrefill && game) {
   toastFinishFirst();
 }
-if (game) broadcastGame(); // a resumed game: bring the TV up to date
+catchTvUp();
 scheduleFollow(game ? 300 : 2000);
 loadRoster();
 if (LIVE_TRY) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'js/try-effects.js' }));

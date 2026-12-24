@@ -8,6 +8,11 @@ let editingGameId = null;
 const openRallyLogs = new Set();
 const rallyLogCache = {};
 
+// A name is whatever someone typed when they joined: shown as text, never as code.
+function escH(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function fmtClock(sec) {
   const n = Math.max(0, Math.floor(Number(sec) || 0));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -16,16 +21,16 @@ function fmtClock(sec) {
 function rallyLogHtml(g) {
   if (!(Number(g.RallyCount) > 0)) return '';
   const open = openRallyLogs.has(g.GameId);
-  const label = `Rally log · ${g.RallyCount} rallies${g.DurationSec !== '' && g.DurationSec != null ? ' · ' + fmtClock(g.DurationSec) : ''}`;
+  const label = `Rally log · ${g.RallyCount} ${Number(g.RallyCount) === 1 ? 'rally' : 'rallies'}${g.DurationSec !== '' && g.DurationSec != null ? ' · ' + fmtClock(g.DurationSec) : ''}`;
   let body = '';
   if (open) {
     const rallies = rallyLogCache[g.GameId];
     body = !rallies
       ? '<div class="rally-log">Loading…</div>'
       : rallies.error
-      ? `<div class="rally-log">Could not load the rally log: ${rallies.error}</div>`
+      ? `<div class="rally-log">Could not load the rally log: ${escH(rallies.error)}</div>`
       : `<div class="rally-log"><ol>${rallies.map((r) => `<li><span>#${r.Seq}</span><span>${fmtClock(r.ElapsedSec)}</span>`
-        + `<span class="${r.Result === 'Point' ? 'rally-point' : 'rally-fault'}">${r.Result} · ${String(r.Server).split(' ')[0]}${r.ServerNumber ? ' (' + r.ServerNumber + ')' : ''}</span>`
+        + `<span class="${r.Result === 'Point' ? 'rally-point' : 'rally-fault'}">${r.Result} · ${escH(String(r.Server).split(' ')[0])}${r.ServerNumber ? ' (' + r.ServerNumber + ')' : ''}</span>`
         + `<span>${r.ScoreA}-${r.ScoreB}</span></li>`).join('')}</ol></div>`;
   }
   return `<button type="button" class="rally-log-toggle" data-action="rallies" data-gameid="${g.GameId}">${open ? '▾' : '▸'} ${label}</button>${body}`;
@@ -39,7 +44,7 @@ function fmtDelta(d) {
 
 function playerLinks(names) {
   return names
-    .map((n) => `<a class="player-link" href="player.html?name=${encodeURIComponent(n)}">${n}</a>`)
+    .map((n) => `<a class="player-link" href="player.html?name=${encodeURIComponent(n)}">${escH(n)}</a>`)
     .join(' / ');
 }
 
@@ -85,20 +90,38 @@ function gameCard(g) {
     </div>`;
 }
 
+// The day a game shows on this phone, as the date box writes it (2026-12-21).
+// The league keeps the moment itself, which in the evening is already the
+// next day in UTC, so the box can't take its first ten letters.
+function dayOf(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// What to send for the day in the box: the game's own moment when the day
+// wasn't changed, or that same time of day on the day that was picked.
+function movedTo(iso, day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day === dayOf(iso)) return iso;
+  const d = new Date(iso);
+  const [y, m, dd] = day.split('-').map(Number);
+  d.setFullYear(y, m - 1, dd);
+  return d.toISOString();
+}
+
 // Renders in place of a game-card when editing. Player pickers include
 // archived players too, since an old game may involve someone no longer
-// active. Only date (not time-of-day) is editable — acceptable loss of
-// precision for fixing a wrong score/player/date after the fact.
+// active. Only the day is editable; the time of day stays as it was.
 function editForm(g) {
   const sideANames = [g.SideA_Player1, g.SideA_Player2].filter(Boolean);
   const sideBNames = [g.SideB_Player1, g.SideB_Player2].filter(Boolean);
   const isDoubles = g.Format === 'Doubles';
-  const dateVal = new Date(g.Date).toISOString().slice(0, 10);
+  const dateVal = dayOf(g.Date);
 
   const sortedPlayers = [...allPlayers].sort((a, b) => a.Name.localeCompare(b.Name));
   const options = (selected) =>
     sortedPlayers
-      .map((p) => `<option value="${p.Name}" ${p.Name === selected ? 'selected' : ''}>${p.Name}</option>`)
+      .map((p) => `<option value="${escH(p.Name)}" ${p.Name === selected ? 'selected' : ''}>${escH(p.Name)}</option>`)
       .join('');
 
   return `
@@ -238,7 +261,7 @@ async function handleDelete(gameId) {
     invalidateAllCache();
     await loadHistory();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     window.alert('Error: ' + err.message);
   }
 }
@@ -263,7 +286,8 @@ async function handleSave(gameId) {
   }
   const scoreA = card.querySelector('.edit-scoreA').value;
   const scoreB = card.querySelector('.edit-scoreB').value;
-  const date = card.querySelector('.edit-date').value;
+  const game = allGames.find((g) => g.GameId === gameId);
+  const date = movedTo(game ? game.Date : '', card.querySelector('.edit-date').value);
 
   if (sideAPlayers.some((n) => !n) || sideBPlayers.some((n) => !n) || scoreA === '' || scoreB === '') {
     showError('Fill in all players and both scores.');
@@ -287,7 +311,7 @@ async function handleSave(gameId) {
     editingGameId = null;
     await loadHistory();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showError('Error: ' + err.message);
   }
 }

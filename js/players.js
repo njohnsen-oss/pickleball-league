@@ -1,10 +1,15 @@
 // Phase 17: player ids that have a signed-in account, loaded for the admin.
 let linkedPlayerIds = new Set();
 
+// A name is whatever someone typed when they joined: shown as text, never as code.
+function escName(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderRow(p, archived) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><a class="player-link" href="player.html?name=${encodeURIComponent(p.Name)}">${p.Name}</a></td>
+    <td><a class="player-link" href="player.html?name=${encodeURIComponent(p.Name)}">${escName(p.Name)}</a></td>
     <td>${Math.round(p.Elo)}</td>
     <td class="admin-only"><div class="player-admin-actions"></div></td>
   `;
@@ -118,7 +123,7 @@ async function createInvite(p, btn) {
     const res = await apiPost('createInvite', { passcode, playerId: p.PlayerId });
     showInvite(res.player.Name, inviteLinkFor(res.code), res.expiresAt, res.alreadyLinked);
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not make an invite for ' + p.Name + ': ' + err.message;
   } finally {
@@ -139,7 +144,7 @@ async function unlinkPlayer(p, btn) {
     statusEl.textContent = p.Name + '’s account is unlinked.';
     await loadPlayersList();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not unlink ' + p.Name + ': ' + err.message;
   } finally {
@@ -200,7 +205,7 @@ async function setArchived(playerId, name, archived, btn) {
     statusEl.textContent = `${name} ${archived ? 'archived' : 'unarchived'}.`;
     await loadPlayersList();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     btn.disabled = false;
     btn.textContent = originalText;
     statusEl.className = 'status error';
@@ -235,7 +240,7 @@ document.getElementById('add-btn').addEventListener('click', async () => {
     document.getElementById('name').value = '';
     await loadPlayersList();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Error: ' + err.message;
   }

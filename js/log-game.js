@@ -309,6 +309,24 @@ function newRequestId() {
   return 'game-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 }
 
+// One id per game (Phase 28). When an answer gets lost on a weak connection
+// the game may already be saved, so tapping Save again sends the same id and
+// the league answers with the game it has, not a second one. A new line-up or
+// score, or a finished save, starts a new id.
+let unsavedGame = null;
+function requestIdFor(game) {
+  const same = JSON.stringify(game);
+  if (!unsavedGame || unsavedGame.same !== same) unsavedGame = { same, id: newRequestId() };
+  return unsavedGame.id;
+}
+
+// After a save or an undo the lists refresh quietly: that game is done, so a
+// refresh that can't get through isn't an error to show.
+function refreshLists() {
+  invalidateAllCache();
+  return loadPlayers().catch(() => { /* the next visit loads them */ });
+}
+
 function clearScoresAndFocus() {
   ['scoreA', 'scoreB'].forEach((id) => {
     const input = document.getElementById(id);
@@ -365,14 +383,13 @@ document.getElementById('undo-game-btn').addEventListener('click', async () => {
   try {
     if (cred.session) await apiPost('undoMyGame', { session: cred.session, gameId: lastSavedGameId });
     else await apiPost('deleteGame', { passcode: cred.passcode, gameId: lastSavedGameId });
-    invalidateAllCache();
     lastSavedGameId = null;
     document.getElementById('post-game-panel').style.display = 'none';
     statusEl.className = 'status success';
     statusEl.textContent = 'Last game undone.';
-    await loadPlayers();
+    await refreshLists();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not undo: ' + err.message;
   } finally {
@@ -424,7 +441,7 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
   try {
     const result = await apiPost('logGame', {
       ...cred,
-      requestId: newRequestId(),
+      requestId: requestIdFor([currentFormat, sideAPlayers, sideBPlayers, Number(scoreA), Number(scoreB)]),
       date: new Date().toISOString(),
       format: currentFormat,
       sideAPlayers,
@@ -432,6 +449,7 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
       scoreA,
       scoreB,
     });
+    unsavedGame = null;
     const deltaA = result.game.EloDeltaA;
     const deltaB = result.game.EloDeltaB;
     const fmt = (d) => `<span class="${d >= 0 ? 'delta-pos' : 'delta-neg'}">${d >= 0 ? '+' : ''}${d}</span>`;
@@ -443,10 +461,9 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
     document.getElementById('scoreB').value = '';
     syncPresetHighlight(document.getElementById('scoreA'));
     syncPresetHighlight(document.getElementById('scoreB'));
-    invalidateAllCache();
-    await loadPlayers();
+    await refreshLists();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     if (isSignInError(err)) clearSignIn();
     statusEl.className = 'status error';
     statusEl.textContent = 'Error: ' + err.message;
@@ -456,5 +473,10 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
 });
 
 readPrefill();
-loadPlayers();
+loadPlayers().catch((err) => {
+  if (players.length) return; // the last list this phone had is up, that will do
+  const statusEl = document.getElementById('status');
+  statusEl.className = 'status error';
+  statusEl.textContent = 'Could not load players: ' + err.message;
+});
 loadSetTeams();

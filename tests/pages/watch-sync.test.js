@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const phoneCtx = await browser.newContext({ ...devices['iPhone 13'] });
   const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   for (const c of [phoneCtx, tvCtx]) await c.route(LIVE + '**', handler);
-  await phoneCtx.addInitScript(() => { if (!sessionStorage.getItem('i')) { sessionStorage.setItem('i', 1); localStorage.setItem('pickleballAdminPasscode', 'mock-only'); } });
+  await phoneCtx.addInitScript(() => { if (!sessionStorage.getItem('i')) { sessionStorage.setItem('i', 1); localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'); } });
   const phone = await phoneCtx.newPage(); const tv = await tvCtx.newPage();
   const errors = []; for (const p of [phone, tv]) p.on('pageerror', (e) => errors.push(e.message));
   const out = {};

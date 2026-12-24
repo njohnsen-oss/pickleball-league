@@ -10,7 +10,7 @@ const { routeFakeBackend } = require('../helpers/fake-backend');
   async function page(unlocked) {
     const ctx = await browser.newContext({ ...devices['iPhone 13'] });
     await routeFakeBackend(ctx);
-    if (unlocked) await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+    if (unlocked) await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/fonts/.test(m.text())) errors.push(m.text()); });
     p.on('dialog', (d) => d.accept());

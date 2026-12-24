@@ -45,7 +45,7 @@ function serve() {
     await routeFakeBackend(ctx);
     await ctx.addInitScript((scorer) => {
       localStorage.setItem('pickleballInstallDismissedAt', String(Date.now())); // no "Get the app" card in a picture of the app
-      if (scorer) localStorage.setItem('pickleballAdminPasscode', 'scorer-only'); // the fake backend's scorekeeper passcode
+      if (scorer) localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'scorer-only'); // the fake backend's scorekeeper passcode
     }, Boolean(s.scorer));
     const page = await ctx.newPage();
     await page.goto(B + s.page);

@@ -188,7 +188,7 @@ async function createBracketNow() {
     invalidateAllCache();
     window.location.href = 'brackets.html?id=' + encodeURIComponent(res.id);
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showStatusB('bk-create-status', 'error', 'Not created: ' + err.message);
     btn.disabled = false;
   }
@@ -284,8 +284,8 @@ function openSheet(matchId) {
 
 function closeSheet() {
   $b('bk-sheet').classList.remove('open');
-  setTimeout(() => { $b('bk-sheet').hidden = true; }, 200);
   bk.sheet = null;
+  setTimeout(() => { if (!bk.sheet) $b('bk-sheet').hidden = true; }, 200); // unless another match opened meanwhile
 }
 
 function renderSheet() {
@@ -339,7 +339,7 @@ async function saveEnteredScore() {
     closeSheet();
     renderBracket();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showStatusB('bk-sheet-status', 'error', 'Not saved: ' + err.message + ' Try again; it won’t count twice.');
   } finally {
     btn.disabled = false;
@@ -363,7 +363,7 @@ async function undoLastGame() {
     renderBracket();
     showStatusB('bk-sheet-status', 'success', 'Game undone.');
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showStatusB('bk-sheet-status', 'error', 'Not undone: ' + err.message);
   } finally {
     btn.disabled = false;
@@ -379,7 +379,7 @@ async function removeThisBracket() {
     invalidateAllCache();
     window.location.href = 'brackets.html';
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showStatusB('bk-view-status', 'error', 'Not removed: ' + err.message);
   }
 }

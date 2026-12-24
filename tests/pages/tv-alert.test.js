@@ -8,7 +8,7 @@ async function startGame(browser, pushError) {
   if (pushError) process.env.PUSH_ERROR = pushError; else delete process.env.PUSH_ERROR; // read by the fake backend per request
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
   await routeFakeBackend(ctx);
-  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
   const page = await ctx.newPage();
   await page.goto('http://localhost:8765/live-game.html'); await page.waitForSelector('#live-player-grid .player-chip');
   for (const n of ['Nate Jordan', 'Sam Price', 'Jody Jarvis', 'Max Arden']) { await page.click(`.player-chip[data-player="${n}"]`); await page.waitForTimeout(250); if (await page.isVisible('#live-color-done')) { await page.click('#live-color-done'); await page.waitForTimeout(250); } }

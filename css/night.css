@@ -659,6 +659,15 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .tv-sync.error i { background: var(--pb-danger); }
 .live-lineup-head { white-space: nowrap; font-size: 0.8rem; }
 .live-swap-court { white-space: nowrap; }
+/* Phones: the Courts button and the color chip's label ran past their card
+   (Phase 28). A little less space first; on the smallest phones the button
+   takes a line of its own. */
+@media (max-width: 430px) {
+  .live-lineup { gap: 6px; }
+  .live-lineup-team { padding-left: 8px; padding-right: 8px; }
+  .live-lineup-head { flex-wrap: wrap; gap: 4px; letter-spacing: 0.02em; }
+  .live-swap-court { padding-left: 5px; padding-right: 5px; }
+}
 
 /* DUPR-style estimate */
 .how-ratings { border-color: transparent; border-radius: 16px; }
@@ -696,6 +705,7 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 }
 .live-color-chip .live-dot { width: 12px; height: 12px; margin-right: 0; }
 .live-color-chip-edit { margin-left: auto; color: var(--mist); font-weight: 600; }
+@media (max-width: 350px) { .live-color-chip { gap: 5px; padding: 0 6px; font-size: 0.7rem; } }
 .live-color-msg { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--danger-bg); color: var(--danger); font-size: 0.8rem; font-weight: 600; }
 
 /* "Win by 2" once both teams reach one point short of the target */
@@ -717,7 +727,8 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .mm-stepper { display: inline-flex; align-items: center; width: fit-content; border-radius: 12px; background: var(--panel); }
 .mm-stepper button { width: 48px; height: 44px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.3rem; font-weight: 700; }
 .mm-stepper b { min-width: 34px; text-align: center; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; }
-#mm-mode button { font-size: 0.85rem; }
+#mm-mode button { flex: 1 1 auto; font-size: 0.85rem; } /* each as wide as its words, so none is cut off (Phase 28) */
+@media (max-width: 350px) { #mm-mode button { padding-left: 4px; padding-right: 4px; font-size: 0.78rem; } }
 #mm-mode-help { margin: 6px 0 0; }
 .mm-swap-hint { margin: 0 0 10px; color: var(--mist); font-size: 0.8rem; }
 .mm-swap-hint.active { color: var(--neon); font-weight: 700; }
@@ -1129,6 +1140,15 @@ body.staff-unlocked:not(.admin-unlocked) nav.tab-bar a.admin-nav-item { display:
 .data-source-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 640px; margin: 10px auto 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--pb-lime) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--pb-lime) 8%, transparent); color: var(--neon); font-size: 0.82rem; font-weight: 600; box-sizing: border-box; }
 .data-source-note button { flex: none; margin: 0; white-space: nowrap; }
 @media (max-width: 680px) { .data-source-note { margin-left: 20px; margin-right: 20px; } }
+/* Following along on a phone: the strip sits under the top row instead of
+   stretching the page to twice the phone's width (Phase 28). */
+@media (max-width: 760px) {
+  .tv-top:has(.data-source-note) { flex-wrap: wrap; }
+  .tv-top:has(.data-source-note) .tv-brand { display: contents; }
+  .tv-top:has(.data-source-note) #league-banner { flex: 1 1 0; }
+  .tv-top .data-source-note { order: 1; flex: 1 1 100%; box-sizing: border-box; margin: 0; }
+  .tv-top .data-source-note span { white-space: normal; letter-spacing: 0; text-transform: none; }
+}
 .team-sheet .live-share-card { max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .team-pick-players .player-grid { max-height: 32dvh; }
 

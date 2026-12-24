@@ -613,6 +613,7 @@ async function renderMembers() {
       sel.addEventListener('change', async () => {
         try {
           await apiPost('setMemberRole', { userId: m.userId, role: sel.value });
+          m.role = sel.value; // what to go back to if the next change doesn't save
           showStatus(who + ' is now ' + ROLE_NAMES[sel.value].toLowerCase() + '.', 'success');
         } catch (err) {
           sel.value = m.role;

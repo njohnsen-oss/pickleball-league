@@ -11,7 +11,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   const browser = await launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
   await routeFakeBackend(ctx);
-  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   const R = [];

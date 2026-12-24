@@ -34,7 +34,7 @@ async function open(browser, options, file, { reduced = false } = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(file + ': ' + e.message));
   await page.goto(B + 'manifest.json'); // same site, no app code: point it at the fake backend first
-  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode', 'mock-only'); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'); });
   await page.goto(B + file);
   return { ctx, page, calls };
 }
@@ -205,7 +205,7 @@ async function reduced(browser, s) {
 
 async function lockedPhone(browser) {
   const { ctx, page } = await open(browser, devices['iPhone 13'], 'manifest.json');
-  await page.evaluate(() => localStorage.removeItem('pickleballAdminPasscode'));
+  await page.evaluate(() => localStorage.removeItem('pickleballAdminPasscode:https://mock.backend/exec'));
   await page.goto(B + 'live-game.html?try=1');
   await page.waitForSelector('.try-panel');
   await page.waitForTimeout(300);

@@ -24,7 +24,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
     for (const { w, h } of widths) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
       await routeFakeBackend(ctx);
-      if (mode === 'admin') await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+      if (mode === 'admin') await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(B + 'index.html');
