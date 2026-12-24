@@ -75,15 +75,29 @@ function deviceZone() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago'; } catch (err) { return 'America/Chicago'; }
 }
 
-function fillZones(sel, chosen) {
+// The seven US zones, the one in use, and "More time zones", which swaps in
+// the full list (some 400 of them) and opens it.
+const MORE_ZONES = 'more';
+function fillZones(sel, chosen, everywhere) {
   let all = [];
-  try { all = Intl.supportedValuesOf('timeZone'); } catch (err) { all = []; } // older phones get the short list
+  try { all = Intl.supportedValuesOf('timeZone'); } catch (err) { all = []; } // older phones keep the short list
   const option = (z) => '<option value="' + esc(z) + '">' + esc(zoneName(z)) + '</option>';
   const common = COMMON_ZONES.map(([z]) => z);
   const mine = common.indexOf(chosen) === -1 ? [chosen] : [];
-  sel.innerHTML = '<optgroup label="Common">' + mine.concat(common).map(option).join('') + '</optgroup>'
-    + (all.length ? '<optgroup label="Everywhere">' + all.filter((z) => common.indexOf(z) === -1 && z !== chosen).map(option).join('') + '</optgroup>' : '');
+  sel.innerHTML = mine.concat(common).map(option).join('')
+    + (everywhere ? all.filter((z) => common.indexOf(z) === -1 && z !== chosen).map(option).join('')
+      : all.length ? '<option value="' + MORE_ZONES + '">More time zones…</option>' : '');
   sel.value = chosen;
+  sel.dataset.chosen = chosen;
+}
+
+// Wraps a time zone list's change: "More time zones" isn't a pick.
+function onZonePicked(sel, picked) {
+  sel.addEventListener('change', () => {
+    if (sel.value !== MORE_ZONES) { sel.dataset.chosen = sel.value; if (picked) picked(); return; }
+    fillZones(sel, sel.dataset.chosen, true);
+    try { sel.showPicker(); } catch (err) { sel.focus(); } // not every browser can open it
+  });
 }
 
 // The link that opens a league's leaderboard.
@@ -434,7 +448,7 @@ async function renderThisLeague() {
   if (!manage) return;
   renderInvite();
   fillZones($('league-time-zone'), info.timeZone || 'America/Chicago');
-  $('league-address').textContent = leagueLink(info.slug).replace(/^https?:\/\//, '').replace(/[?&]api=[^&]*/, '');
+  $('league-address').textContent = leagueLink(info.slug).replace(/^https?:\/\//, '').replace('/index.html', '/').replace(/[?&]api=[^&]*/, '');
   renderClose();
   if ($('activity').open) renderActivity(true);
   $('league-public').checked = Boolean(info.isPublic);
@@ -627,7 +641,7 @@ function wireManage() {
   $('copy-invite-btn').addEventListener('click', () => copyText(inviteLink(info.inviteCode), 'Invite link copied.'));
   $('save-invite-btn').addEventListener('click', saveInvitePicture);
   $('copy-address-btn').addEventListener('click', () => copyText(leagueLink(info.slug), info.isPublic ? 'Link copied. Anyone with it can see the leaderboard.' : 'Link copied. It opens for people in the league.'));
-  const setting = (id, patch, done) => $(id).addEventListener('change', async () => {
+  const change = (patch, done) => async () => {
     try {
       await apiPost('setLeagueSettings', patch());
       await renderThisLeague();
@@ -636,10 +650,11 @@ function wireManage() {
       showError(err);
       renderThisLeague();
     }
-  });
+  };
+  const setting = (id, patch, done) => $(id).addEventListener('change', change(patch, done));
   setting('invite-on', () => ({ inviteOn: $('invite-on').checked }), () => (info.inviteOn ? 'The invite works again, with the same code.' : 'The invite is off. Nobody new can join with it.'));
   setting('tv-invite', () => ({ tvInvite: $('tv-invite').checked }), () => (info.tvInvite ? 'The TV screen shows the invite within a minute.' : 'The TV screen drops the invite within a minute.'));
-  setting('league-time-zone', () => ({ timeZone: $('league-time-zone').value }), () => 'Saved. The league goes by ' + zoneName(info.timeZone) + ' time.');
+  onZonePicked($('league-time-zone'), change(() => ({ timeZone: $('league-time-zone').value }), () => 'Saved. The league goes by ' + zoneName(info.timeZone) + ' time.'));
   $('activity').addEventListener('toggle', () => { if ($('activity').open) renderActivity(true); });
   $('activity-more-btn').addEventListener('click', () => renderActivity(false));
   $('archive-btn').addEventListener('click', async () => {
@@ -734,6 +749,7 @@ function askAboutAddress() {
 
 function wireStartJoin() {
   fillZones($('new-league-zone'), deviceZone());
+  onZonePicked($('new-league-zone'));
   $('new-league-name').addEventListener('input', () => { if (!addressTyped) askAboutAddress(); });
   $('new-league-slug').addEventListener('input', () => { addressTyped = Boolean($('new-league-slug').value.trim()); askAboutAddress(); });
   $('create-league-btn').addEventListener('click', async () => {
