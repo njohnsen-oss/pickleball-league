@@ -132,7 +132,8 @@ function wrFillWhen() {
   }).join('');
   box.hidden = chips.length < 2;
   const on = box.querySelector('[aria-pressed="true"]');
-  if (on) box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
+  // (Both offsets are from the page's edge: on a computer the row starts further in.)
+  if (on) box.scrollLeft = Math.max(0, on.offsetLeft - box.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
 }
 
 function wrTileHtml(name, opened, me) {
