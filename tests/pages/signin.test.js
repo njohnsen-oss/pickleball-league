@@ -205,7 +205,7 @@ function fakeAuth() {
   await browser.close();
 
   verify('signin', out, {
-    inviteLink: (v) => /^http:\/\/localhost:8765\/signin\.html\?claim=[A-Z2-9]{10}&api=https%3A%2F%2Fmock\.backend%2Fexec$/.test(v),
+    inviteLink: (v) => /^http:\/\/localhost:8765\/signin\.html\?claim=[A-Z2-9]{10}&league=freightwise&api=https%3A%2F%2Fmock\.backend%2Fexec$/.test(v),
     inviteTitle: 'Invite for Avery Test',
     claimNote: true,
     claimLeftUrl: true,
