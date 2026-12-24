@@ -64,7 +64,7 @@ async function sectionText(browser, device, setup) {
   check(R, 'no league keys: says not turned on', notSetUp.state === 'not-set-up' && /aren’t turned on/.test(notSetUp.text), notSetUp);
 
   const android = await sectionText(browser, 'Pixel 7', withKey);
-  check(R, 'Android with keys: choices and Turn on', android.state === 'off' && android.choices.join() === 'polls*,live*,results*' && android.button === 'Turn on notifications', android);
+  check(R, 'Android with keys: choices and Turn on', android.state === 'off' && android.choices.join() === 'polls*,live*,results*,recaps*' && android.button === 'Turn on notifications', android);
 
   const blocked = await sectionText(browser, 'Pixel 7', async (ctx) => { await withKey(ctx); await permission(ctx, 'denied'); });
   check(R, 'notifications blocked on the device: says where to allow them', blocked.state === 'blocked' && /blocked/.test(blocked.text), blocked);
