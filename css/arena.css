@@ -192,7 +192,7 @@ th, td { border-bottom-color: var(--pb-border); }
 }
 
 /* ---- 7. Cards: graphite surfaces; hero cards get the chrome edge ---- */
-.player-card, .podium-spot, .card, .admin-panel {
+.player-card, .podium-spot, .card {
   background: var(--pb-gradient-surface);
   border: 1px solid var(--pb-border);
   box-shadow: var(--pb-shadow-1);
@@ -451,7 +451,6 @@ html.in-app .leagues-notices { display: none; } /* the native apps have their ow
 .installed-only { display: none; }
 html.installed-app .installed-only { display: block; }
 button[data-offline-disabled] { opacity: 0.45; }
-.live-passcode-note { margin: 12px 0 0; }
 
 /* ---- Phase 18d: notifications in Settings ---- */
 .push-choices { display: grid; gap: 10px; margin: 10px 0 12px; }

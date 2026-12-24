@@ -1,8 +1,8 @@
-SUPABASE: THE LEAGUE'S NEW BACKEND (PHASE 10)
-=============================================
-The league is moving off the Google Sheet and Apps Script onto Supabase.
-The new backend answers exactly the same requests as Code.gs, so the site,
-the watch app and the Shortcut only change the URL they call.
+SUPABASE: THE LEAGUE'S BACKEND
+==============================
+The league moved here from the Google Sheet and Apps Script on 2026-12-15
+(Phase 10). The function answers the same requests as the old Code.gs, so the
+site, the watch app and the Shortcut only changed the URL they call.
 No passcodes, keys or secrets go in this file or anywhere in this repo.
 
 
@@ -76,30 +76,15 @@ watch and Shortcut send no Supabase sign-in, and the passcodes guard writes.
 Database changes: a new file in supabase/migrations/, applied to TEST first.
 
 
-5. CUTOVER (Noah's merge is the switch)
----------------------------------------
-Ready on 2026-12-15: the live project has the tables, the function, the
-league as of the night before (14 players, 131 games, all 23 answers equal
-to Code.gs) and nightly snapshots. The cutover PR changes the site's and
-the watch's built-in URL; phones that saved the old URL move over too.
-1. Noah backs up the Sheet (Drive > Make a copy, "Pickleball Database
-   backup YYYY-MM-DD").
-2. Noah sets ADMIN_PASSCODE and SCORER_PASSCODE in the live project
-   (Dashboard > pickleballers > Edge Functions > Secrets), same values as
-   the Apps Script ones so every unlocked phone keeps working.
-3. Claude refreshes the live copy from the Sheet (picks up games logged
-   since) and compares again. No games should be logged from here to step 4.
-4. Noah merges the Phase 10 PR, then the cutover PR. The site publishes in
-   ~8 minutes; phones pick it up on their next load.
-5. Noah points the Apple Watch Shortcut at the live URL above.
-6. Retire the old backend: deploy the new Code.gs (RUNBOOK part 4), then
-   add the Script Property LEAGUE_MOVED_TO = the live URL. From then on it
-   refuses every write with "The league has moved"; reads keep working.
-7. The weekly power rankings post reads the league from the live URL
-   (getLeaderboard, getGames; no key needed) instead of the Sheet.
-Undo before step 6: revert the cutover PR (RUNBOOK part 3). Games saved on
-Supabase in between get copied back to the Sheet by script before reverting.
-Undo after step 6: also delete LEAGUE_MOVED_TO.
+5. THE MOVE FROM THE GOOGLE SHEET (DONE)
+----------------------------------------
+The site switched on 2026-12-15 (pull requests 1 and 2). Phones that had saved
+the old URL are moved over by js/config.js, so its line with the old address
+stays. The weekly power rankings post can read the league from the live URL
+(getLeaderboard, getGames; no key needed).
+To make sure nothing can write to the old Sheet by mistake, its Apps Script
+project can carry the Script Property LEAGUE_MOVED_TO = the live URL: it then
+refuses every write with "The league has moved" and reads keep working.
 
 
 6. BACKUPS AND RESTORE
@@ -177,8 +162,8 @@ in with an email code, then set a new one. Wrong passwords count toward the
 same 5-in-10-minutes limit as wrong codes, and an unknown username gets the
 same message as a wrong password. Migration phase17c_usernames.
 
-9. DAILY HEALTH CHECK (KEEPS THE FREE PROJECTS AWAKE)
------------------------------------------------------
+8b. DAILY HEALTH CHECK (KEEPS THE FREE PROJECTS AWAKE)
+------------------------------------------------------
 A free Supabase project pauses after 7 days with no requests, which a quiet
 holiday week could hit. Actions > Health runs every morning at 7:47 am
 Central. It asks the live and TEST backends for the setup status and the

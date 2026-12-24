@@ -6,6 +6,7 @@
 - `theme/` holds the pack: css, fonts, textures, tokens (json + js) and SVG logos. It's read-only: change tokens there only by the pack's rule 8.
   - Left out on purpose: `preview/` (sample page with made-up names), `tokens/tailwind.preset.js` (no Tailwind here) and the large PNG logos (the app uses the SVGs).
   - THEME.md and README.md are left out too, because this repo ignores *.md (same reason this file is .txt). The spec is the Drive doc PICKLEBALLERS_THEME.md.
+  - The app shows only `logos/crest-transparent.svg`. The other logos are the brand originals, kept for store pages and link cards.
 - Every page loads `theme/css/pickleballers-theme.css` **before** `css/style.css`, and `css/arena.css` **after** `css/night.css`.
 - `css/arena.css` is the bridge. It points the app's color roles (`--night`, `--panel`, `--coral`, `--neon`, …) at `--pb-*` tokens and restyles the app's existing classes. No element IDs or JS-read classes were renamed.
 - App icons, favicons and the manifest icons come from the Pickleballers-Logo-Kit (`icons/`).
@@ -33,4 +34,4 @@
 - Theme tokens added: `--pb-glow-ball`, `--pb-glow-ball-soft`, `--pb-glow-fault`, `--pb-tex-ball-3d`, `--pb-tex-ball-spin` (css, json and js copies).
 - `css/ball-fx.css` + `js/ball-fx.js`: the turning ball (`.ball3d`), the scorer's small bouncing ball (`.ball-wait`) and the effects. The TV's rally over the net and its paddle hit are the ones from before, with the new ball. The new ball is on the TV, the scorer, Wrapped and the empty bracket and team pages.
 - The tiny ball on the court and in badges stays a vector drawing (`pickleballSvg()`), in the new look: it's redrawn on every tap, and a picture could blink there.
-- `ball-neon.svg` and `iso-ball.svg` are no longer used by the app. They're still in `theme/`. The crest and app icons keep their own ball.
+- `ball-neon.svg` is no longer used by the app; it stays because the theme's own stylesheet names it. `iso-ball.svg` was removed in Phase 29. The crest and app icons keep their own ball.

@@ -60,7 +60,6 @@ const STATIC_ASSETS = [
   './theme/textures/spotlight-overlay.svg',
   './theme/textures/iso-court.svg',
   './theme/textures/iso-court-only.svg',
-  './theme/textures/iso-ball.svg',
   './theme/logos/crest-transparent.svg',
   './theme/textures/ball-neon.svg',
   './theme/textures/ball-3d.webp',
