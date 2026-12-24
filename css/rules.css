@@ -40,6 +40,7 @@
 .rules-section li::marker { color: var(--pb-text-3); }
 .rules-section ol li::marker { color: var(--pb-lime); font-family: var(--pb-font-display); }
 .rules-section small { display: block; margin-top: 2px; font-size: 0.88rem; color: var(--pb-text-3); }
+.rules-score { white-space: nowrap; } /* a score never splits over two lines */
 .rules-note { font-size: 0.92rem; }
 .rules-source { padding-top: 20px; }
 

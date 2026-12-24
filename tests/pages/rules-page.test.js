@@ -23,6 +23,7 @@ function layoutProblems() {
     const a = row.querySelector('dt').getBoundingClientRect(), b = row.querySelector('dd').getBoundingClientRect();
     if (a.right > b.left + 0.5) out.push('answer touches its question: ' + row.textContent);
   });
+  document.querySelectorAll('.rules-score').forEach((el) => { if (el.getClientRects().length !== 1) out.push(`${el.textContent} splits over two lines`); });
   document.querySelectorAll('.rules-court').forEach((svg, n) => {
     const box = svg.getBoundingClientRect();
     const parts = [...svg.querySelectorAll('.rules-label, .rules-dot')].map((el) => [el.textContent || 'player', el.getBoundingClientRect()]);
