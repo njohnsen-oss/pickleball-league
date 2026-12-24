@@ -589,3 +589,8 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .poll-banner strong { display: block; }
 .poll-banner span { color: var(--pb-text-2, var(--text-muted)); font-size: 0.9rem; }
 .poll-banner .poll-banner-go { flex: none; color: var(--pb-lime, var(--neon, #D9E03C)); font-weight: 700; }
+
+/* ---- Phase 27: links to the Rules page (Leaderboard, Live) ---- */
+.rules-link { margin: 18px 0 0; }
+.live-rules-link { margin-top: 8px; text-align: center; }
+.live-rules-link a { display: inline-block; padding: 12px 16px; }

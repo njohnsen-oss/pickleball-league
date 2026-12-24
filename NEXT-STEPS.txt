@@ -167,6 +167,13 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                      a new line. The tests check every card for it.
                      The leaderboard links to the year in Dec and Jan, and to
                      a night for three days after it (3+ games on a date).
+  rules.html, js/rules.js, css/rules.css   the Rules page (Phase 27): rules of
+                     play from USA Pickleball's 2027 rulebook in our own
+                     words, plus how the app scores and rates games. All the
+                     text is in the HTML. tests/unit/rules-page.test.js ties
+                     what it says about the app to the code: change one,
+                     change both. Check it against each new rulebook (they
+                     start every January 1).
   js/bracket-engine.js, brackets.js, bracket-sync.js   single elimination
                      and round robin, can count toward ratings or not.
   css/style.css (base), css/night.css (dark/TV), css/arena.css (bridge to
