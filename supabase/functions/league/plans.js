@@ -84,9 +84,15 @@ export function accountPlanSource(account, nowMs) {
   return comp && rankOf(comp) >= rankOf(plan) ? 'comp' : 'trial';
 }
 
-// league: { compPlan }, owner: the owner's account record (or null).
+// The plan the operator gave a league, while it lasts (Phase 25: it can have
+// an end date), or null.
+export function leagueComp(league, nowMs) {
+  return league && league.compPlan && active(league.compUntil, nowMs) ? league.compPlan : null;
+}
+
+// league: { compPlan, compUntil }, owner: the owner's account record (or null).
 export function leaguePlan(league, ownerAccount, nowMs) {
-  return best(league && league.compPlan, accountPlan(ownerAccount, nowMs));
+  return best(leagueComp(league, nowMs), accountPlan(ownerAccount, nowMs));
 }
 
 // What a member's role does in a league on this plan. Owners always act as
@@ -102,8 +108,8 @@ export function under(limit, count) {
   return limit === null || limit === undefined || count < limit;
 }
 
-// The first day of the month in a time zone, as YYYY-MM-01, for counting
-// brackets per calendar month.
+// The month in a time zone, as YYYY-MM, for counting brackets per calendar
+// month.
 export function monthKey(nowMs, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date(nowMs));
   return parts.slice(0, 7);
@@ -209,4 +215,31 @@ export function choices(rows, limits, kind) {
 export function planAfterTrial(account, nowMs) {
   if (accountPlanSource(account, nowMs) !== 'trial') return null;
   return accountPlan({ ...account, trialEndsAt: null }, nowMs);
+}
+
+// ---------------------------------------------------------------------
+// Phase 25: the 14-day Pro trial says when it's about to end, in the app
+// and in a notice: 3 days before, and 1 day before.
+// ---------------------------------------------------------------------
+
+export const TRIAL_REMINDER_DAYS = [3, 1];
+const DAY = 24 * 60 * 60 * 1000;
+
+// The trial that's about to end (3 days or less), or null: { endsAt, plan },
+// where `plan` is what the account has after it.
+export function trialEnding(account, nowMs) {
+  const plan = planAfterTrial(account, nowMs);
+  if (!plan) return null;
+  const left = Date.parse(account.trialEndsAt) - nowMs;
+  return left <= TRIAL_REMINDER_DAYS[0] * DAY ? { endsAt: account.trialEndsAt, plan } : null;
+}
+
+// Which notice is due and hasn't been sent: 3, 1 or null.
+// account.trialReminded is the last one sent.
+export function trialReminderDue(account, nowMs) {
+  const ending = trialEnding(account, nowMs);
+  if (!ending) return null;
+  const left = Date.parse(ending.endsAt) - nowMs;
+  const step = left <= TRIAL_REMINDER_DAYS[1] * DAY ? TRIAL_REMINDER_DAYS[1] : TRIAL_REMINDER_DAYS[0];
+  return account.trialReminded && account.trialReminded <= step ? null : step;
 }

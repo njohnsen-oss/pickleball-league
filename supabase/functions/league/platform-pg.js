@@ -22,6 +22,8 @@ function leagueOut(r) {
     id: r.id, slug: r.slug, name: r.name, ownerUserId: r.owner_user_id || null, compPlan: r.comp_plan || null,
     ratingSystem: r.rating_system || 'elo', isPublic: r.is_public === true, inviteCode: r.invite_code || null,
     timeZone: r.time_zone || 'America/Chicago', status: r.status || 'active',
+    compUntil: iso(r.comp_until), compReason: r.comp_reason || null, archivedAt: iso(r.archived_at), deletedAt: iso(r.deleted_at),
+    inviteOn: r.invite_on !== false, tvInvite: r.tv_invite === true,
   };
 }
 
@@ -31,6 +33,7 @@ function accountOut(r) {
     userId: r.user_id, compPlan: r.comp_plan || null, compUntil: iso(r.comp_until), compReason: r.comp_reason || null,
     trialStartedAt: iso(r.trial_started_at), trialEndsAt: iso(r.trial_ends_at),
     isOperator: r.is_operator === true, isTest: r.is_test === true, label: r.label || '',
+    trialReminded: r.trial_reminded || null,
     settledPlan: r.settled_plan || null, runPickedAt: iso(r.run_picked_at), playPickedAt: iso(r.play_picked_at),
   };
 }
@@ -49,20 +52,33 @@ export function createPgPlatformStore(sql) {
   }
 
   return {
+    // A deleted league (Phase 25) is gone from everything here except
+    // deletedLeagues() and slugTaken().
     async leagueBySlug(slug) {
-      const rows = await sql`select * from league.leagues where slug = ${slug}`;
+      const rows = await sql`select * from league.leagues where slug = ${slug} and deleted_at is null`;
       return leagueOut(rows[0]);
     },
     async leagueByInvite(code) {
-      const rows = await sql`select * from league.leagues where invite_code = ${code}`;
+      const rows = await sql`select * from league.leagues where invite_code = ${code} and deleted_at is null`;
       return leagueOut(rows[0]);
     },
     async leagueById(id) {
-      const rows = await sql`select * from league.leagues where id = ${id}`;
+      const rows = await sql`select * from league.leagues where id = ${id} and deleted_at is null`;
       return leagueOut(rows[0]);
     },
     async allLeagues() {
-      const rows = await sql`select * from league.leagues order by created_at`;
+      const rows = await sql`select * from league.leagues where deleted_at is null order by created_at`;
+      return rows.map(leagueOut);
+    },
+    async slugTaken(slug) {
+      const rows = await sql`select 1 from league.leagues where slug = ${slug}`;
+      return rows.length > 0;
+    },
+    // Leagues that can still be brought back: one owner's, or everyone's.
+    async deletedLeagues(userId) {
+      const rows = userId
+        ? await sql`select * from league.leagues where deleted_at is not null and owner_user_id = ${userId} order by deleted_at desc`
+        : await sql`select * from league.leagues where deleted_at is not null order by deleted_at desc`;
       return rows.map(leagueOut);
     },
 
@@ -84,9 +100,21 @@ export function createPgPlatformStore(sql) {
       if ('ratingSystem' in patch) await sql`update league.leagues set rating_system = ${patch.ratingSystem} where id = ${id}`;
       if ('inviteCode' in patch) await sql`update league.leagues set invite_code = ${patch.inviteCode} where id = ${id}`;
       // A comped league is never read-only (Phase 24; the table checks it too).
-      if ('compPlan' in patch) await sql`update league.leagues set comp_plan = ${patch.compPlan}, comp_reason = ${patch.compPlan ? 'Set by the operator' : null}, status = case when ${patch.compPlan}::text is null then status else 'active' end where id = ${id}`;
+      if ('compPlan' in patch) await sql`update league.leagues set comp_plan = ${patch.compPlan}, comp_reason = ${patch.compPlan ? patch.compReason || 'Set by the operator' : null}, comp_until = ${patch.compPlan ? patch.compUntil || null : null}, status = case when ${patch.compPlan}::text is null then status else 'active' end where id = ${id}`;
       if ('name' in patch) await sql`update league.leagues set name = ${patch.name} where id = ${id}`;
       if ('status' in patch) await sql`update league.leagues set status = ${patch.status} where id = ${id}`;
+      // Phase 25
+      if ('timeZone' in patch) await sql`update league.leagues set time_zone = ${patch.timeZone} where id = ${id}`;
+      if ('inviteOn' in patch) await sql`update league.leagues set invite_on = ${patch.inviteOn} where id = ${id}`;
+      if ('tvInvite' in patch) await sql`update league.leagues set tv_invite = ${patch.tvInvite} where id = ${id}`;
+      if ('archivedAt' in patch || 'deletedAt' in patch) {
+        // One statement, so a league never shows half closed.
+        await sql`
+          update league.leagues set
+            archived_at = case when ${'archivedAt' in patch} then ${patch.archivedAt || null}::timestamptz else archived_at end,
+            deleted_at = case when ${'deletedAt' in patch} then ${patch.deletedAt || null}::timestamptz else deleted_at end
+          where id = ${id}`;
+      }
     },
 
     async account(userId) {
@@ -95,7 +123,7 @@ export function createPgPlatformStore(sql) {
     },
     async saveAccount(userId, patch) {
       await sql`insert into league.accounts (user_id) values (${userId}) on conflict (user_id) do nothing`;
-      const map = { compPlan: 'comp_plan', compUntil: 'comp_until', compReason: 'comp_reason', trialStartedAt: 'trial_started_at', trialEndsAt: 'trial_ends_at', label: 'label', settledPlan: 'settled_plan', runPickedAt: 'run_picked_at', playPickedAt: 'play_picked_at' };
+      const map = { compPlan: 'comp_plan', compUntil: 'comp_until', compReason: 'comp_reason', trialStartedAt: 'trial_started_at', trialEndsAt: 'trial_ends_at', trialReminded: 'trial_reminded', label: 'label', settledPlan: 'settled_plan', runPickedAt: 'run_picked_at', playPickedAt: 'play_picked_at' };
       for (const k of Object.keys(map)) {
         if (k in patch) await sql`update league.accounts set ${sql(map[k])} = ${patch[k]}, updated_at = now() where user_id = ${userId}`;
       }
@@ -126,7 +154,7 @@ export function createPgPlatformStore(sql) {
       const rows = await sql`
         select l.*, m.role, m.view_only
         from league.memberships m join league.leagues l on l.id = m.league_id
-        where m.user_id = ${userId} order by m.joined_at`;
+        where m.user_id = ${userId} and l.deleted_at is null order by m.joined_at`;
       return rows.map((r) => ({ ...leagueOut(r), role: r.role, viewOnly: r.view_only === true }));
     },
     async addMembership(leagueId, userId, role) {
@@ -152,9 +180,10 @@ export function createPgPlatformStore(sql) {
     },
 
     // ---- Phase 24: what stays open past a plan's limits (plans.js shareOut) ----
+    // An archived or deleted league (Phase 25) needs no spot, so it isn't here.
     async standing(userId) {
       const rows = await sql`
-        select l.id, l.slug, l.name, l.comp_plan, l.status, l.kept_at as keep_run, l.created_at,
+        select l.id, l.slug, l.name, l.comp_plan is not null and (l.comp_until is null or l.comp_until > now()) as comped, l.status, l.kept_at as keep_run, l.created_at,
           m.role, m.view_only, m.kept_at as keep_play, m.joined_at,
           (select max(g.created_at) from league.games g where g.league_id = l.id) as last_game,
           (select max(g.created_at) from league.games g join league.players p
@@ -162,9 +191,9 @@ export function createPgPlatformStore(sql) {
              and p.id in (g.side_a_player1, g.side_a_player2, g.side_b_player1, g.side_b_player2)
            where g.league_id = l.id) as my_last_game
         from league.memberships m join league.leagues l on l.id = m.league_id
-        where m.user_id = ${userId} order by m.joined_at, l.slug`;
+        where m.user_id = ${userId} and l.archived_at is null and l.deleted_at is null order by m.joined_at, l.slug`;
       return rows.map((r) => ({
-        leagueId: r.id, slug: r.slug, name: r.name, role: r.role, comped: Boolean(r.comp_plan), open: r.status !== 'read_only',
+        leagueId: r.id, slug: r.slug, name: r.name, role: r.role, comped: r.comped === true, open: r.status !== 'read_only',
         viewOnly: r.view_only === true, keepRun: Boolean(r.keep_run), keepPlay: Boolean(r.keep_play),
         lastGameAt: iso(r.last_game), myLastGameAt: iso(r.my_last_game), createdAt: iso(r.created_at), joinedAt: iso(r.joined_at),
       }));
@@ -190,6 +219,15 @@ export function createPgPlatformStore(sql) {
         await sql`update league.memberships set kept_at = case when league_id = any(${leagueIds}::uuid[]) then now() end where user_id = ${userId}`;
       }
     },
+    // Members of this league who are in another open one too (Phase 25).
+    async peopleElsewhere(leagueId) {
+      const rows = await sql`
+        select m.user_id from league.memberships m
+        where m.league_id = ${leagueId} and exists (
+          select 1 from league.memberships o join league.leagues l on l.id = o.league_id
+          where o.user_id = m.user_id and o.league_id <> m.league_id and l.archived_at is null and l.deleted_at is null)`;
+      return rows.map((r) => r.user_id);
+    },
     // Members of these leagues who can only look in some league of theirs.
     async viewOnlyPeople(leagueIds) {
       const rows = await sql`
@@ -204,7 +242,8 @@ export function createPgPlatformStore(sql) {
     async memberAccounts(leagueId) {
       const rows = await sql`
         select m.user_id as uid, m.role, m.joined_at, a.*,
-          (select count(*)::int from league.memberships o where o.user_id = m.user_id and o.role = 'owner') as owned
+          (select count(*)::int from league.memberships o join league.leagues ol on ol.id = o.league_id
+           where o.user_id = m.user_id and o.role = 'owner' and ol.archived_at is null and ol.deleted_at is null) as owned
         from league.memberships m left join league.accounts a on a.user_id = m.user_id
         where m.league_id = ${leagueId} order by m.joined_at`;
       return rows.map((r) => ({ userId: r.uid, role: r.role, joinedAt: iso(r.joined_at), owned: r.owned, account: r.user_id ? accountOut(r) : null }));
@@ -284,6 +323,58 @@ export function createPgPlatformStore(sql) {
     async flag(key) {
       const rows = await sql`select value from league.app_flags where key = ${key}`;
       return rows.length ? rows[0].value === true : false;
+    },
+
+    // ---- Phase 25: the activity log ----
+    async addActivity(leagueId, row) {
+      await sql`insert into league.activity (league_id, user_id, actor, kind, text) values (${leagueId}, ${row.userId}, ${row.actor}, ${row.kind}, ${row.text})`;
+    },
+    // Newest first; `before` is the id of the last line already shown.
+    async activity(leagueId, before, limit) {
+      const from = /^\d{1,18}$/.test(String(before || '')) ? String(before) : null;
+      const rows = await sql`
+        select id, at, actor, kind, text from league.activity
+        where league_id = ${leagueId} and (${from}::bigint is null or id < ${from}::bigint)
+        order by id desc limit ${limit}`;
+      return rows.map((r) => ({ id: String(r.id), at: iso(r.at), actor: r.actor, kind: r.kind, text: r.text }));
+    },
+
+    // ---- Phase 25: notices for one person, and the hourly job ----
+    // Every phone where they were signed in with "your leagues" notices on;
+    // a phone that follows several leagues is there once.
+    async personPhones(userId) {
+      const rows = await sql`
+        select distinct on (endpoint) endpoint, p256dh, auth, kinds from league.push_subscriptions
+        where user_id = ${userId} and 'mine' = any(kinds) order by endpoint, updated_at desc`;
+      return rows.map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, kinds: r.kinds }));
+    },
+    async forgetPhones(endpoints) {
+      await sql`delete from league.push_subscriptions where endpoint = any(${endpoints})`;
+    },
+    async trialsEnding(nowIso, soonIso) {
+      const rows = await sql`select * from league.accounts where trial_ends_at > ${nowIso} and trial_ends_at <= ${soonIso}`;
+      return rows.map(accountOut);
+    },
+    // True for the one run that gets to send this step (3 or 1 days).
+    async markTrialReminded(userId, step) {
+      const rows = await sql`
+        update league.accounts set trial_reminded = ${step}
+        where user_id = ${userId} and (trial_reminded is null or trial_reminded > ${step}) returning user_id`;
+      return rows.length > 0;
+    },
+    // Each token works once, within 10 minutes of the database making it.
+    async useJobToken(token) {
+      if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+      const rows = await sql`
+        update league.job_tokens set used_at = now()
+        where token = ${token} and used_at is null and created_at > now() - interval '10 minutes' returning job`;
+      return rows.length ? rows[0].job : null;
+    },
+    // Where the database finds this function (index.ts calls it at start).
+    async rememberAddress(url) {
+      await sql`
+        insert into league.app_text (key, value) values ('function_url', ${url})
+        on conflict (key) do update set value = excluded.value where league.app_text.value <> excluded.value`;
     },
 
     // ---- Phase 20: "Who's playing?" polls ----

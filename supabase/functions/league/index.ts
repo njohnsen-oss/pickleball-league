@@ -12,7 +12,7 @@ import postgres from 'npm:postgres@3.4.5';
 import { createHandler } from './handler.js';
 import { createPgStore } from './store-pg.js';
 import { createSupabaseAuth } from './auth-supabase.js';
-import { createPushSender } from './push.js';
+import { createPersonSender, createPushSender } from './push.js';
 import { createPlatform } from './platform.js';
 import { createPgPlatformStore } from './platform-pg.js';
 
@@ -46,8 +46,9 @@ function leagueHandler(slug: string) {
   }
   return handlers.get(slug);
 }
+const platformStore = createPgPlatformStore(sql);
 const handle = createPlatform({
-  store: createPgPlatformStore(sql),
+  store: platformStore,
   leagueHandler,
   auth,
   defaultSlug: DEFAULT_SLUG,
@@ -55,7 +56,17 @@ const handle = createPlatform({
   // Phase 20: a new "Who's playing?" poll waits for its notices, so the
   // owner sees how many phones were reached.
   notifyLeague: (slug: string, message: unknown) => pushSenderFor(slug)(message),
+  // Phase 25: news for one person (a trial ending, a league offered to them).
+  notifyPerson: createPersonSender({ phones: platformStore, env: (k: string) => Deno.env.get(k) }),
 });
+// Phase 25: the database's hourly job calls this function, so it needs to
+// know where it is. Saved once; TEST and live each have their own.
+const ownUrl = Deno.env.get('SUPABASE_URL');
+if (ownUrl) {
+  const saving = platformStore.rememberAddress(ownUrl + '/functions/v1/league').catch((err: unknown) => console.error(err instanceof Error ? err.message : 'address not saved'));
+  // @ts-ignore EdgeRuntime is the Supabase Edge runtime's global
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(saving);
+}
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
