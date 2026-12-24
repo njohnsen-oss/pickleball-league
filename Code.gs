@@ -206,7 +206,7 @@ function getLeagueName() {
 
 // The DUPR estimate on the Leaderboard lines up to one player's real DUPR
 // (js/dupr-style.js). Stored as a Script Property next to the league name so
-// every phone sees the same anchor. Shape: {"player":"Noah Johnsen","rating":3.75}.
+// every phone sees the same anchor. Shape: {"player":"Nate Jordan","rating":3.75}.
 function readDuprAnchor(props) {
   var raw = (props || PropertiesService.getScriptProperties()).getProperty('DUPR_ANCHOR');
   if (!raw) return null;

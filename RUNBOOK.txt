@@ -1,30 +1,27 @@
 RUNBOOK: FreightWise Pickleballers
 ==================================
+2026-12-24
 How to ship, undo, and fix things. Written for a phone.
 No passcodes, keys or secrets go in this file or anywhere in this repo.
-
-Phase 10: the league's backend is moving from Apps Script + the Google
-Sheet to Supabase. SUPABASE.txt covers the new backend (where it lives,
-passcodes, deploys, backups, the cutover). The Apps Script parts below
-apply to the old backend until it's retired.
+SUPABASE.txt has the details of the backend and the database.
 
 
 1. WHAT LIVES WHERE
 -------------------
 Site        https://njohnsen-oss.github.io/pickleball-league/
 Site code   This GitHub repo (njohnsen-oss/pickleball-league), branch main.
-Backend     Code.gs in this repo is the master copy. The running copy is the
-            Apps Script project attached to the "Pickleball Database" sheet
-            (Extensions > Apps Script). The two must match.
-Data        "Pickleball Database" Google Sheet in Drive.
-            Tabs: Players, Games, Rallies, Teams, Brackets.
-Live game   The game being scored right now is held in Apps Script's cache
-            (one game at a time, gone after 6 hours). It is saved to the
-            sheet only when someone taps Save.
-TEST        A copy of the sheet with its own Apps Script project and web app
-            URL. Use it to try backend changes before the real league.
-Apps        apple/ (iPhone + watch) and android/. Not in any store yet:
-            apple/APP-STORE.txt and android/PLAY-STORE.txt.
+Backend     Supabase Edge Function "league" (supabase/functions/league/).
+Data        Supabase database, project "pickleballers".
+Live game   In the same database while it's being scored. It joins the
+            league's games only when someone taps Save.
+TEST        A second Supabase project, "pickleballers-test", with test leagues
+            and test accounts. Every backend change goes there first.
+Old backend The Google Sheet and Code.gs ran the league until 2026-12-15. The
+            app doesn't use them any more. Code.gs stays in the repo because
+            the tests check the new backend against it; it's never deployed.
+Apps        apple/ (iPhone + watch), android/ and play-web/. Not in any store
+            yet: apple/APP-STORE.txt, android/PLAY-STORE.txt and
+            play-web/README.txt.
 Tests       tests/ (see tests/README.txt).
 Plan        NEXT-STEPS.txt: what's left, and the handoff for a new Claude
             session (Claude Code also reads CLAUDE.md automatically).
@@ -71,76 +68,43 @@ Fast (2 minutes, from a phone):
    Ask Claude to revert it in the repo before pushing anything else.
 
 
-4. SHIP A BACKEND (Code.gs) CHANGE
-----------------------------------
-Always TEST first, then live.
-1. Open the TEST Apps Script project. Replace Code.gs with the new one. Save.
-2. Deploy > Manage deployments > pencil icon on the existing deployment.
-3. Version > "New version". (Easy to miss: if it still shows the old
-   number, nothing changes.) > Deploy.
-4. Never click "New deployment": that makes a new URL the site doesn't know.
-5. Open the site with ?api=<TEST web app URL>. A strip at the top says
-   "not the live league". Try the change there.
-6. Tap "Use the live league" on that strip when done.
-7. Repeat steps 1 to 4 in the live Apps Script project.
-8. Check: Manage deployments shows the new version number on the same
-   deployment ID as before.
-
-
-From GitHub instead (after the one-time setup in 4b):
-1. Actions > Code.gs > Run workflow.
-2. Deploy to: test. Run. It runs the backend tests, then deploys TEST.
-3. Try it on TEST (step 5 above). Then run it again with Deploy to: live.
-   Live always redeploys TEST first, so the two never drift apart.
-4. Green check = deployed, same URL, and the web app answered afterwards.
-
-
-4b. ONE-TIME SETUP: DEPLOY Code.gs FROM GITHUB
-----------------------------------------------
-You do this yourself (or with an AI assistant on your own computer). The
-sign-in file is a key to your Apps Script: it never goes in chat, a commit,
-or a screenshot. Full step-by-step: SETUP-CODE-GS-DEPLOY.txt. Short version:
-1. Turn on the Apps Script API: https://script.google.com/home/usersettings
-2. On a computer with Node.js:  npx @google/clasp@latest login
-   Sign in with the Google account that owns the league sheet.
-3. With GitHub CLI signed in (gh auth login), pipe the key file straight in:
-   gh secret set CLASPRC_JSON --repo njohnsen-oss/pickleball-league < ~/.clasprc.json
-   (Windows command is in the guide.)
-4. Run Actions > Code.gs with Deploy to: test to check it works.
-If it ever says "sign-in refused": repeat steps 2 and 3.
-To cut GitHub off: delete the CLASPRC_JSON secret, and remove "clasp" at
-https://myaccount.google.com/connections
+4. SHIP A BACKEND CHANGE
+------------------------
+Always TEST first, then live, and before the site change that needs it.
+SUPABASE.txt part 4 has the commands; Claude runs them after Noah's yes.
+1. Take a snapshot of the database (part 7) if tables change.
+2. TEST: apply the database change, then deploy the function.
+3. Open the site with the TEST link (SUPABASE.txt part 3) and try it. A strip
+   at the top says "not the live league"; "Use the live league" on that strip
+   switches back.
+4. Live: the same steps on the live project.
+5. Merge the pull request, so the pages come after the server.
 
 
 5. UNDO A BACKEND CHANGE
 ------------------------
-1. Live Apps Script project > Deploy > Manage deployments > pencil icon.
-2. Version > pick the previous number > Deploy.
-3. Takes effect within about a minute. No data is touched.
-4. Put the old Code.gs back in the repo too, so the two match.
-From GitHub: Actions > Code.gs > Run workflow > Deploy to: live, and type
-the version number to go back to in the rollback box. (TEST and live
-have different version numbers; the run log shows both.)
+Ask Claude to deploy the league function from the last good commit on main.
+It takes effect at once, and no data is touched. New tables and columns can
+stay: older versions of the function don't read them.
 
 
 6. PASSCODES
 ------------
-Two passcodes: ADMIN_PASSCODE (everything) and SCORER_PASSCODE (score and
-save games only). Only you set them; nobody else types or stores them.
-1. Apps Script project > Project Settings (gear) > Script Properties.
-2. Edit the value > Save script properties. No redeploy needed.
+Two passcodes, for FreightWise only: ADMIN_PASSCODE (everything) and
+SCORER_PASSCODE (score and save games only). Only Noah sets them; nobody else
+types or stores them. Signed-in owners, admins and scorers don't need one.
+1. Supabase > the project > Edge Functions > Secrets.
+2. Edit the value and save. It takes effect at once, no deploy needed.
 3. Every phone must lock and unlock again with the new one.
-4. TEST has its own Script Properties; set them separately.
+4. TEST has its own; set them separately.
 Never put a passcode in this repo, a commit, a chat, or a screenshot.
 
 
 7. BACKUPS
 ----------
-Before anything that changes data in bulk (imports, fixes, clean-ups):
-1. Drive > right-click "Pickleball Database" > Make a copy.
-2. Name it "Pickleball Database backup YYYY-MM-DD".
-To restore: copy the rows from the backup's tab into the live sheet's tab.
-Don't swap the files: the Apps Script is attached to the original sheet.
+The database copies every league each night at 3:15 AM Central and keeps 30
+days of copies. Before anything that changes data in bulk (imports, fixes,
+clean-ups), take one by hand. SUPABASE.txt part 6 has that, and how to restore.
 
 
 8. TEST vs LIVE

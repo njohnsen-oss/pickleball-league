@@ -267,7 +267,7 @@ function initialsFor(name) {
   return escapeAttr(letters.toUpperCase());
 }
 
-// "Lauren Herr" -> "Lauren H." so names fit the narrow podium spots.
+// "Leah Hale" -> "Leah H." so names fit the narrow podium spots.
 function shortNameFor(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   const short = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : (parts[0] || '');

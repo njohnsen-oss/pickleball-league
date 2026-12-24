@@ -10,16 +10,16 @@ Where it is: polls.html. Links: a strip on the Leaderboard (open poll, or
 "Ask" for owners and admins), a button on Leagues, and the notice itself.
 
 TEST link (TEST database, made-up accounts; the live league is untouched):
-https://raw.githack.com/njohnsen-oss/pickleball-league/phase-20-whos-playing/leagues.html?api=https://dyctyyfhuxmrihgarfrm.supabase.co/functions/v1/league
-(raw.githack may show a "Open the page" screen once; tap it.)
+https://njohnsen-oss.github.io/pickleball-league/leagues.html?api=https%3A%2F%2Fdyctyyfhuxmrihgarfrm.supabase.co%2Ffunctions%2Fv1%2Fleague
 
 Practice copy (runs in your phone's browser, nothing saved anywhere):
-https://raw.githack.com/njohnsen-oss/pickleball-league/phase-20-whos-playing/leagues.html
+https://njohnsen-oss.github.io/pickleball-league/leagues.html?api=demo
 
 Steps (about 5 minutes)
  1. Open the TEST link. Under "Sign in as a test account", pick Pat Player.
- 2. Go to the Leaderboard. A "Who's playing Thu, Dec 24?" strip shows.
-    Tap it.
+ 2. Go to the Leaderboard. If a poll is open, a "Who's playing" strip with
+    its day shows. Tap it. (The sample polls were for Dec 24, 2026: with none
+    open, do steps 4 and 5 first.)
  3. Tap "I'll be there". The count goes from 1 to 2 and your name shows
     under In. Tap "Can't make it" to change it.
  4. Back on Leagues, switch to Pro Admin (or Pro Owner).

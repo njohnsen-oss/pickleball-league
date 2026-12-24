@@ -118,7 +118,7 @@ function suggestTeams(pairs, teams, activeNames) {
     .sort((x, y) => y.games - x.games || (y.wins - y.losses) - (x.wins - x.losses));
 }
 
-/* Short names that stay unique: "Jared C." only when two players share "Jared". */
+/* Short names that stay unique: "Jamie C." only when two players share "Jamie". */
 function shortNamer(allNames) {
   const firsts = {};
   (allNames || []).forEach((n) => { const f = String(n).trim().split(/\s+/)[0]; firsts[f] = (firsts[f] || 0) + 1; });

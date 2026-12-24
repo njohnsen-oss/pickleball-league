@@ -4,23 +4,6 @@ function fmtDelta(d) {
   return `<span class="${cls}">${n >= 0 ? '+' : ''}${n}</span>`;
 }
 
-// Must match STARTING_ELO in apps-script/Code.gs — everyone's rating history
-// starts here, and recomputeAllStats() replays every game forward from it.
-const CLIENT_STARTING_ELO = 1000;
-
-// Turns a player's game log (most-recent-first, as getPlayerStats returns it)
-// into a chronological (oldest-first) series of {date, elo, gameId} points by
-// replaying EloDelta forward from CLIENT_STARTING_ELO — no backend change
-// needed, since every game already carries its own delta.
-function computeEloHistory(gamesMostRecentFirst) {
-  const chronological = [...gamesMostRecentFirst].reverse();
-  let running = CLIENT_STARTING_ELO;
-  return chronological.map((g) => {
-    running += Number(g.EloDelta);
-    return { date: new Date(g.Date), elo: running, gameId: g.GameId };
-  });
-}
-
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function svgEl(tag, attrs) {

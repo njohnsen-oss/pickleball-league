@@ -1,13 +1,12 @@
 PICKLEBALLERS AS AN APP (PWA): REAL-PHONE CHECKS AND ROLLOUT (PHASE 18F)
 =======================================================================
-What's built (Phase 18, pull requests 13 to 18): the site installs on a
+What's built (Phase 18, live since Dec 20, 2026): the site installs on a
 phone's home screen, works offline, updates itself safely, sends free
 notifications, and the TV board installs as its own app. GitHub's tests
 cover each piece in a headless Chrome; these are the checks only a real
 phone can do. About 20 minutes with an iPhone and an Android phone.
 
 Before you start
-  - Merge 13, 14, 15, 16, 17 and 18 in that order (each waits for its tests).
   - For notifications, the TEST project needs its VAPID_KEYS secret
     (SUPABASE.txt part 9). Try notifications on TEST first:
     open the site with the TEST link (SUPABASE.txt part 3).

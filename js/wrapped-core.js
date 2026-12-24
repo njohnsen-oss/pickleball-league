@@ -53,7 +53,7 @@ function wrappedDateRange(a, b) {
   return wrappedDayKey(a) === wrappedDayKey(b) ? wrappedShortDate(a) : `${wrappedShortDate(a)} to ${wrappedShortDate(b)}`;
 }
 
-// First names, with a last initial when two players share one ("Jared C").
+// First names, with a last initial when two players share one ("Jamie C").
 function wrappedShortNames(names) {
   const parts = names.map((n) => String(n).trim().split(/\s+/));
   const tally = (list) => list.reduce((m, x) => { const k = x.toLowerCase(); m[k] = (m[k] || 0) + 1; return m; }, {});

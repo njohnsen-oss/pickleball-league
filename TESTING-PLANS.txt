@@ -10,19 +10,19 @@ in for buying one until Stripe (plan doc Phase 5).
 ----------------
 A. The practice copy (works now, nothing to set up)
    Open on your phone:
-     https://raw.githack.com/njohnsen-oss/pickleball-league/phase-19-plans-roles/leagues.html
-   Tap "Open the page" on raw.githack.com's notice the first time.
+     https://njohnsen-oss.github.io/pickleball-league/leagues.html?api=demo
    The real league backend runs inside your phone's browser with made-up
    leagues, players and test accounts. Nothing is sent anywhere and the
    live league is never touched. "Reset practice data" (under the banner)
    starts it over. A blue strip on every page says it's the practice copy.
+   "Use the live league" on that strip goes back.
    Not in the practice copy: push notifications, real email sign-in.
 
-B. The TEST project (after Noah's yes; see SUPABASE.txt part 10)
+B. The TEST project (SUPABASE.txt part 10)
    The same pages against pickleballers-test, with test sign-in turned on:
      https://njohnsen-oss.github.io/pickleball-league/leagues.html?api=https%3A%2F%2Fdyctyyfhuxmrihgarfrm.supabase.co%2Ffunctions%2Fv1%2Fleague
-   (works once the branch is merged; before that, use the raw.githack.com
-   link above with that same ?api=... added).
+   To try a change that isn't merged yet, use the preview link in its pull
+   request with that same ?api=... added.
 
 
 2. THE TEST ACCOUNTS
