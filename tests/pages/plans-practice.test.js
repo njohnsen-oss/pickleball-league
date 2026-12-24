@@ -77,7 +77,7 @@ async function signInAs(p, label) {
 
   seen.errors = errors;
   verify('plans-practice', seen, {
-    accounts: 11,
+    accounts: 12,
     practiceStrip: true,
     freePlan: 'Free',
     liveCard: /Live scoring/,
