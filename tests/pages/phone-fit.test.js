@@ -140,9 +140,10 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
   for (const w of WIDTHS) {
     await p.setViewportSize({ width: w, height: 844 });
     await p.waitForTimeout(100);
-    // The board itself: the waiting ball's own track reaches past the edge, unseen.
-    const board = await p.evaluate(() => Math.round(document.querySelector('.tv').getBoundingClientRect().right - window.innerWidth));
-    if (board > 1) out.pageWide.push(`live screen ${w}: ${board}px too wide`);
+    // Measured with the waiting ball at the far end of its track, which reaches
+    // past the edge: an iPhone lets a finger push the page as far as that goes.
+    await p.evaluate(() => { const a = document.querySelector('.tv-rally-x').getAnimations()[0]; if (!a) throw new Error('the waiting ball stands still'); a.pause(); a.currentTime = 1599; });
+    await wide('live screen, waiting', w);
     const hit = await p.evaluate(() => { const b = document.getElementById('reset-demo').getBoundingClientRect(); const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return el && el.id; });
     if (hit !== 'reset-demo') out.strip.push(w);
   }
