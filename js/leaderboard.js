@@ -454,3 +454,29 @@ function showNightTeaser(games, now) {
   document.getElementById('wrapped-night-line').textContent = `${counts[last]} games\nTap your name and open the ball`;
   link.href = `wrapped.html?night=${last}`;
 }
+
+// Phase 27: from Monday to Wednesday a link to last week's recap, and from
+// the 1st to the 3rd one to last month's (when both are out, the month's:
+// the week is right next to it there). Pro and Club leagues only.
+function showRecapTeaser(now) {
+  const link = document.getElementById('wrapped-recap');
+  if (!link || (typeof leagueHas === 'function' && !leagueHas('recaps'))) return;
+  const league = typeof cachedLeagueInfo === 'function' ? cachedLeagueInfo() : null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: (league && league.timeZone) || 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const [y, m, d] = today.split('-').map(Number);
+  const sinceMonday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  const month = d <= 3 ? new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7) : null;
+  const week = sinceMonday <= 2 ? new Date(Date.UTC(y, m - 1, d - sinceMonday - 7)).toISOString().slice(0, 10) : null;
+  if (!month && !week) return;
+  apiGetCached('getRecaps', null, (data) => {
+    const list = (data && data.recaps) || [];
+    const out = list.find((r) => r.kind === 'month' && r.key === month) || list.find((r) => r.kind === 'week' && r.key === week);
+    link.hidden = !out;
+    if (!out) return;
+    const name = out.kind === 'week' ? 'Last week' : new Date(out.key + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long' });
+    document.getElementById('wrapped-recap-title').textContent = `${name} wrapped`;
+    document.getElementById('wrapped-recap-line').textContent = `${out.games} games\nTap your name and open the ball`;
+    link.href = `wrapped.html?${out.kind}=${out.key}`;
+  }).catch(() => {}); // a server that doesn't have recaps yet
+}
+showRecapTeaser(new Date());

@@ -25,6 +25,9 @@
 }
 .wr-chip span { font-size: 0.75rem; color: var(--pb-text-2); }
 .wr-chip strong { font-size: 0.98rem; font-weight: 800; white-space: nowrap; }
+/* A week or a month: the same chip, outlined in the ball's color. */
+.wr-chip.is-recap { border-color: color-mix(in srgb, var(--pb-lime) 55%, transparent); }
+.wr-chip.is-recap span { color: var(--pb-lime); }
 .wr-chip[aria-pressed="true"] { background: var(--pb-lime); border-color: var(--pb-lime); color: var(--pb-text-on-lime); box-shadow: 0 0 20px rgba(200, 255, 46, .35); }
 .wr-chip[aria-pressed="true"] span { color: inherit; }
 .wr-chip:active { transform: scale(.94); }
@@ -312,6 +315,46 @@ body.wr-open { overflow: hidden; }
 .wr-grid dt { font-size: .86rem; font-weight: 600; line-height: 1.15; color: var(--soft); }
 .wr-grid dd { margin: 0; font-size: 1.62rem; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 
+/* ---------- Pictures of the weekly and monthly recaps (Phase 27) ---------- */
+
+/* A week: seven days, a ball stacked up for every game. */
+.wr-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; min-height: 128px; }
+.wr-days li { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.wr-day-stack { display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; min-height: 6px; }
+.wr-days li:not(.played) .wr-day-stack::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); opacity: .4; }
+.wr-day-stack i { width: var(--size); height: var(--size); border-radius: 50%; box-shadow: inset 0 0 0 max(2px, calc(var(--size) * .1)) var(--fg); opacity: .6; }
+.wr-day-stack i.on { opacity: 1; box-shadow: none; background: var(--fg); }
+.wr-days.has-holes .wr-day-stack i.on {
+  background:
+    radial-gradient(circle at 50% 50%, var(--bg) 0 9%, transparent 10%), radial-gradient(circle at 26% 36%, var(--bg) 0 9%, transparent 10%),
+    radial-gradient(circle at 74% 36%, var(--bg) 0 9%, transparent 10%), radial-gradient(circle at 30% 70%, var(--bg) 0 9%, transparent 10%),
+    radial-gradient(circle at 70% 70%, var(--bg) 0 9%, transparent 10%), radial-gradient(circle at 50% 18%, var(--bg) 0 9%, transparent 10%),
+    var(--fg);
+}
+.wr-day-label { width: 100%; padding-top: 6px; text-align: center; font-size: .82rem; font-weight: 600; border-top: 3px solid color-mix(in srgb, var(--fg) 28%, transparent); }
+.wr-days .played .wr-day-label { font-weight: 800; border-top-color: var(--fg); }
+
+/* A month: a calendar with a ball on every day that had games. */
+.wr-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.wr-calendar li { display: grid; place-items: center; aspect-ratio: 1; max-height: 50px; min-width: 0; justify-self: center; width: 100%; max-width: 50px; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.wr-calendar .wr-cal-head { aspect-ratio: auto; font-size: .78rem; font-weight: 600; color: var(--soft); }
+.wr-cal-day { opacity: .5; font-weight: 600; }
+.wr-cal-ball { display: grid; place-items: center; width: calc(100% * var(--grow)); aspect-ratio: 1; border-radius: 50%; font-weight: 800; box-shadow: inset 0 0 0 2.5px var(--fg); }
+.wr-cal-ball.on { background: var(--fg); color: var(--bg); box-shadow: none; }
+.wr-cal-ball.on.top { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--fg); }
+
+/* This one next to the one before. */
+.wr-change { display: grid; gap: 14px; }
+.wr-change li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; }
+.wr-change-name { font-size: 1.02rem; font-weight: 800; }
+.wr-change-values { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.wr-change-values > span { font-size: 1rem; font-weight: 600; color: var(--soft); }
+.wr-change-values > i { width: 0; height: 0; border: 5px solid transparent; border-left: 8px solid var(--fg); border-right: 0; }
+.wr-change-values b { font-size: 1.5rem; line-height: 1; letter-spacing: -.02em; }
+.wr-change-bars { grid-column: 1 / -1; display: grid; gap: 3px; }
+.wr-change-bars i { height: 6px; border-radius: 3px; background: var(--fg); opacity: .36; transform-origin: left; }
+.wr-change-bars i.on { height: 16px; border-radius: 5px; opacity: 1; }
+
 /* ---------- The ball on the court: three taps and it bursts ---------- */
 
 .wr-unwrap { position: absolute; inset: 0; z-index: 4; overflow: hidden; color: var(--pb-chrome-hi); background:
@@ -380,6 +423,11 @@ body.wr-open { overflow: hidden; }
   .is-in .wr-strip .x .wr-slot { animation-name: wr-fade; }
   .is-in .wr-fill, .is-in .wr-pair-track, .is-in .wr-net-half i, .is-in .wr-split-track i, .is-in .wr-score-track i { animation: wr-growx .7s var(--pb-motion-ease) backwards; animation-delay: calc(.2s + 45ms * var(--k, 0)); }
   .is-in .wr-columns i { animation: wr-growy .7s var(--pb-motion-ease) backwards; animation-delay: calc(.2s + 60ms * var(--k)); }
+  .is-in .wr-day-stack i { animation: wr-land .52s cubic-bezier(.3, 1.3, .5, 1) backwards; animation-delay: calc(.2s + var(--step) * var(--k)); }
+  .is-in .wr-cal-ball { animation: wr-land .52s cubic-bezier(.3, 1.3, .5, 1) backwards; animation-delay: calc(.25s + 80ms * var(--k)); }
+  .is-in .wr-change-bars i { animation: wr-growx .7s var(--pb-motion-ease) backwards; animation-delay: calc(.2s + 90ms * var(--k)); }
+  .is-in .wr-change-bars i.on { animation-delay: calc(.45s + 90ms * var(--k)); }
+  .is-in .wr-change-values b { animation: wr-pop .34s cubic-bezier(.3, 1.6, .5, 1) backwards; animation-delay: calc(.6s + 90ms * var(--k)); }
   .is-in .wr-line { stroke-dasharray: 1; animation: wr-draw 1.5s .25s cubic-bezier(.4, .1, .3, 1) both; }
   .is-in .wr-arrow { stroke-dasharray: 1; animation: wr-draw .6s .3s var(--pb-motion-ease) both; }
   .is-in .wr-area, .is-in .wr-dotpoint, .is-in .wr-finish { animation: wr-fade .4s 1.3s backwards; }
@@ -394,6 +442,8 @@ body.wr-open { overflow: hidden; }
 @keyframes wr-slam { from { opacity: 0; transform: translateY(28px) scale(1.1); } }
 @keyframes wr-mark { from { opacity: 0; transform: translate(18%, -8%) rotate(14deg) scale(.7); } }
 @keyframes wr-pop { from { opacity: 0; transform: scale(0); } }
+/* A ball dropping onto the court: it squashes, then settles. */
+@keyframes wr-land { 0% { opacity: 0; transform: translateY(-54px); } 55% { opacity: 1; transform: translateY(0) scale(1.16, .84); } 78% { transform: translateY(-3px) scale(.96, 1.04); } }
 @keyframes wr-fade { from { opacity: 0; } }
 @keyframes wr-growx { from { transform: scaleX(0); } }
 @keyframes wr-growy { from { transform: scaleY(0); } }

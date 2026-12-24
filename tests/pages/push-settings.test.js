@@ -102,7 +102,7 @@ async function sectionText(browser, device, setup) {
       if (req.method() === 'GET') return route.fallback();
       const post = JSON.parse(req.postData() || '{}');
       const answer = (o) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
-      if (post.action === 'leagueInfo') return answer({ slug: 'x', name: 'X', plan: free ? 'free' : 'club', features: { liveScoring: !free } });
+      if (post.action === 'leagueInfo') return answer({ slug: 'x', name: 'X', plan: free ? 'free' : 'club', features: { liveScoring: !free, recaps: !free } });
       if (!/^push(Status|Subscribe|Unsubscribe)$/.test(post.action)) return route.fallback();
       if (league.down) return route.abort();
       league.posts.push(post);
@@ -150,7 +150,7 @@ async function sectionText(browser, device, setup) {
   await fresh.said(/are on/);
   const on = await fresh.now();
   const sentOn = fresh.league.posts.filter((p) => p.action === 'pushSubscribe')[0];
-  check(R, 'turning on sends the choices, polls included', on.state === 'on' && sentOn.kinds.join() === 'polls,results' && sentOn.pollsChoice === true, { on, sentOn });
+  check(R, 'turning on sends the choices, polls included', on.state === 'on' && sentOn.kinds.join() === 'polls,results,recaps' && sentOn.pollsChoice === true && sentOn.recapsChoice === true, { on, sentOn });
   await fresh.page.click('#push-off');
   await fresh.said(/are off/);
   const off = await fresh.now();
@@ -185,7 +185,7 @@ async function sectionText(browser, device, setup) {
   await freeLeague.page.click('#push-on');
   await freeLeague.said(/are on/);
   const freeSent = freeLeague.league.posts.filter((p) => p.action === 'pushSubscribe')[0];
-  check(R, 'Free league: no live games choice', free.offered === 'polls,results' && freeSent.kinds.join() === 'polls,results', { free, freeSent });
+  check(R, 'Free league: no live games or recaps choice', free.offered === 'polls,results' && freeSent.kinds.join() === 'polls,results' && !freeSent.recapsChoice, { free, freeSent });
   await freeLeague.ctx.close();
 
   // The Leaderboard's "Get notified" card: for phones that can turn it on.
@@ -200,7 +200,7 @@ async function sectionText(browser, device, setup) {
   await board.page.click('#notify-on');
   await board.page.waitForFunction(() => /are on/.test(document.getElementById('notify-card').textContent), null, { timeout: 8000 });
   const boardSent = board.league.posts.filter((p) => p.action === 'pushSubscribe')[0];
-  check(R, 'Leaderboard card turns every kind on', offer.shown && /polls, live games and new results/.test(offer.text) && boardSent.kinds.join() === 'polls,live,results', { offer, boardSent });
+  check(R, 'Leaderboard card turns every kind on', offer.shown && /polls, live games, new results and recaps/.test(offer.text) && boardSent.kinds.join() === 'polls,live,results,recaps', { offer, boardSent });
   await board.ctx.close();
 
   const later = await phone({ start: 'index.html' });

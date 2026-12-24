@@ -13,9 +13,11 @@ import { createMemoryStore } from '../supabase/functions/league/store-memory.js'
 import { createPlatform } from '../supabase/functions/league/platform.js';
 import { createMemoryPlatformStore } from '../supabase/functions/league/platform-memory.js';
 import { PLAN_LIMITS, monthKey } from '../supabase/functions/league/plans.js';
-import { todayIn } from '../supabase/functions/league/polls.js';
+import { todayIn, zonedToUtcMs } from '../supabase/functions/league/polls.js';
+import { liveReplay } from '../supabase/functions/league/core.js';
+import { latestRecaps } from '../supabase/functions/league/recaps.js';
 
-const STATE_KEY = 'pickleballDemo:v5'; // v5: Phase 25 closing leagues, invites, activity, a trial about to end
+const STATE_KEY = 'pickleballDemo:v6'; // v6: Phase 27 recent league nights, weekly and monthly recaps
 const DEMO_CODE = '000000'; // the "emailed" code in the practice copy
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -120,7 +122,7 @@ const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Ha
 const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
 
 async function seed() {
-  const state = { version: 5, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
+  const state = { version: 6, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
   world = build(state);
   const { pstore, auth, handle } = world;
   const id = {};
@@ -160,6 +162,8 @@ async function seed() {
   for (const g of games) {
     await must({ action: 'logGame', passcode: PASSCODE, date: g.Date, format: g.Format, sideAPlayers: [g.SideA_Player1, g.SideA_Player2].filter(Boolean), sideBPlayers: [g.SideB_Player1, g.SideB_Player2].filter(Boolean), scoreA: g.ScoreA, scoreB: g.ScoreB });
   }
+
+  await recentNights(must, fwNames);
 
   // One league per plan, each run by its owner (a signed-in session).
   const leagues = [
@@ -236,15 +240,62 @@ async function seed() {
   pstore.setFlag('test_logins', true);
   Object.values(world.stores).forEach((s) => Object.assign(s.db.profiles, state.profiles));
   state.tokens = {}; // the setup sessions aren't anyone's
+  await comeOut();
   save();
+}
+
+// Phase 27: league nights in the last two full weeks, this week and last
+// month, scored live, so the newest recaps have something to tell. The same
+// games on the same days for everyone: a small random-number recipe with a
+// fixed start.
+async function recentNights(must, known) {
+  const roster = known.length >= 8 ? known.slice(0, 8) : names('Practice', 8);
+  if (known.length < 8) for (const name of roster) await must({ action: 'addPlayer', passcode: PASSCODE, name });
+  let n = 20261224;
+  const random = () => { n = (Math.imul(n, 1103515245) + 12345) & 0x7fffffff; return n / 0x7fffffff; };
+  const [week, month] = latestRecaps(Date.now(), 'America/Chicago');
+  const day = (key, add) => new Date(Date.parse(key + 'T00:00:00Z') + add * DAY).toISOString().slice(0, 10);
+  const nights = [[month.key + '-04', 5], [month.key + '-11', 6], [month.key + '-18', 5], [day(week.key, -6), 5], [day(week.key, -4), 5], [day(week.key, 1), 7], [day(week.key, 3), 6], [day(week.key, 7), 4]];
+  const today = todayIn(Date.now(), 'America/Chicago');
+  for (const [date, count] of nights.filter(([d]) => d < today).sort()) {
+    let at = zonedToUtcMs(date, '17:30', 'America/Chicago');
+    for (let g = 0; g < count; g += 1) {
+      const four = roster.slice().sort(() => random() - 0.5).slice(0, 4);
+      const setup = { format: 'Doubles', sideA: four.slice(0, 2), sideB: four.slice(2), firstServingSide: random() < 0.5 ? 'A' : 'B', target: 11, startedAt: at };
+      // The earlier in the list, the better the player.
+      const strength = (names2) => names2.reduce((sum, name) => sum + 8 - roster.indexOf(name), 0);
+      const share = strength(setup.sideA) / (strength(setup.sideA) + strength(setup.sideB));
+      const events = [];
+      let state = liveReplay(setup, events);
+      while (!state.over) {
+        const edge = state.servingSide === 'A' ? share : 1 - share;
+        events.push({ at: at + (events.length + 1) * 14000, result: random() < 0.25 + 0.4 * edge ? 'Point' : 'Fault' });
+        state = liveReplay(setup, events);
+      }
+      await must({ action: 'logGame', passcode: PASSCODE, date: new Date(at).toISOString(), format: 'Doubles', sideAPlayers: setup.sideA, sideBPlayers: setup.sideB, scoreA: state.scores.A, scoreB: state.scores.B, rallies: state.rallies });
+      at += (events.length * 14 + 240) * 1000;
+    }
+  }
+}
+
+// What the database's hourly job does on the real servers: every league with
+// a week or a month to look back on gets its recap.
+async function comeOut() {
+  const { pstore, handle } = world;
+  for (const league of await pstore.allLeagues()) {
+    pstore.db.jobTokens.practice = 'recaps';
+    await handle({ method: 'POST', body: { action: 'runJob', token: 'practice', league: league.slug } });
+  }
+  delete pstore.db.jobTokens.practice;
 }
 
 async function ready() {
   if (world) return world;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
-  if (saved && saved.version === 5) {
+  if (saved && saved.version === 6) {
     world = build(saved);
+    await comeOut(); // a new week or month since last time
     return world;
   }
   await seed();

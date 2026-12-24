@@ -101,9 +101,9 @@ function daysCard(s, p) {
     text: 'A ball for every game\nSolid when you won' };
 }
 
-// A month as a calendar. For a player, a day is solid when they won at least
-// half of it; for the league, every day with games is, and the busiest one
-// stands out.
+// A month as a calendar, with a ball on every day that had games: the more
+// games, the bigger the ball. For a player it's solid when they won at least
+// half of that day; for the league it always is.
 function calendarCard(s, p) {
   const byDay = {};
   if (p) Object.keys(p.days).forEach((k) => { byDay[k] = { games: p.days[k].games, on: p.days[k].wins * 2 >= p.days[k].games }; });
@@ -111,16 +111,16 @@ function calendarCard(s, p) {
   const most = Math.max(...Object.values(byDay).map((d) => d.games));
   const days = eachDay(s.span).map((d) => {
     const it = byDay[W.wrappedDayKey(d)];
-    return it ? { day: d.getDate(), games: it.games, on: it.on, top: !p && it.games === most } : { day: d.getDate() };
+    return it ? { day: d.getDate(), games: it.games, on: it.on, top: it.games === most } : { day: d.getDate() };
   });
   const played = Object.keys(byDay).length;
   const base = { key: 'games', kind: 'calendar', offset: (s.span.start.getDay() + 6) % 7, days };
   if (p) {
     return { ...base, kicker: `Your ${s.span.short}`, head: `${W.wrappedCount(p.games, 'game')} on ${W.wrappedCount(played, 'day')}\n${W.wrappedRecord(p.wins, p.games)} and ${p.margin ? W.wrappedSigned(p.margin) : 'even'}`,
-      text: 'The number is your games that day\nSolid when you won at least half' };
+      text: 'A bigger ball means more games\nSolid when you won at least half' };
   }
   const top = s.days.slice().sort((x, y) => y.games - x.games || x.date - y.date)[0];
-  return { ...base, key: 'calendar', kicker: `The league played on ${W.wrappedCount(played, 'day')}`, head: `${W.wrappedCount(top.games, 'game')} on ${W.wrappedShortDate(top.date)}`, text: 'The number is the games that day' };
+  return { ...base, key: 'calendar', kicker: `The league played on ${W.wrappedCount(played, 'day')}`, head: `${W.wrappedCount(top.games, 'game')} on ${W.wrappedShortDate(top.date)}`, text: 'A bigger ball means more games' };
 }
 
 function changeRow(label, was, now, suffix) {
@@ -142,7 +142,7 @@ function playerChangeCard(s, prev, p) {
   else if (more > 0) head = `${W.wrappedCount(more, 'more game')}\nthan ${then}`;
   else if (wins === 0 && more === 0) head = `Just like ${then}`;
   else head = `${W.wrappedCount(p.wins, 'win')}\nafter ${q.wins} ${then}`;
-  return { key: 'change', kind: 'change', kicker: `Next to ${then}`, head,
+  return { key: 'change', kind: 'change', kicker: 'How it stacks up', head,
     rows: [changeRow('Games', q.games, p.games), changeRow('Wins', q.wins, p.wins), changeRow('Won', old, pct, '%'), changeRow('Points', q.points, p.points)], text: '' };
 }
 
@@ -150,7 +150,7 @@ function leagueChangeCard(s, prev) {
   if (prev.games < RECAP_MIN_GAMES) return null;
   const then = `the ${s.span.noun} before`;
   const more = s.games - prev.games;
-  return { key: 'change', kind: 'change', kicker: `Next to ${then}`,
+  return { key: 'change', kind: 'change', kicker: 'How it stacks up',
     head: more > 0 ? `${W.wrappedCount(more, 'more game')}\nthan ${then}` : more < 0 ? `${W.wrappedCount(-more, 'game')} fewer\nthan ${then}` : `As many games\nas ${then}`,
     rows: [changeRow('Games', prev.games, s.games), changeRow('Players', prev.roster.length, s.roster.length), changeRow('Points', prev.points, s.points), changeRow('Close games', prev.close, s.close)],
     text: 'A close game is decided by 2 points or less' };

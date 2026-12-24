@@ -220,7 +220,48 @@ function wrGrid(c) {
   return '<dl class="wr-grid">' + c.cells.map(([k, v]) => `<div><dt>${wrEscape(k)}</dt><dd>${wrEscape(v)}</dd></div>`).join('') + '</dl>';
 }
 
-const WR_PICTURES = { balls: wrBalls, strip: wrStrip, rank: wrRank, pairs: wrPairs, net: wrNet, path: wrPath, rings: wrRings, split: wrSplit, scores: wrScores, columns: wrColumns, shift: wrShift, tape: wrTape, grid: wrGrid };
+// ---------- Pictures of the weekly and monthly recaps (Phase 27) ----------
+
+// Seven days side by side, a ball stacked up for every game: solid when won.
+function wrDays(c) {
+  const most = Math.max(1, ...c.days.map((d) => d.results.length));
+  const size = most <= 4 ? 40 : most <= 6 ? 32 : most <= 9 ? 22 : most <= 14 ? 14 : 9;
+  const total = c.days.reduce((n, d) => n + d.results.length, 0);
+  let k = -1;
+  return `<ol class="wr-days${size >= 22 ? ' has-holes' : ''}" style="--size:${size}px;--step:${Math.min(90, 1100 / Math.max(1, total)).toFixed(1)}ms">` + c.days.map((d) => {
+    const won = d.results.filter((r) => r === 'W').length;
+    const said = d.results.length ? `${won} won and ${d.results.length - won} lost` : 'no games';
+    return `<li class="${d.results.length ? 'played' : ''}"><span class="wr-day-stack">${d.results.map((r) => { k += 1; return `<i class="${r === 'W' ? 'on' : 'off'}" style="--k:${k}"></i>`; }).join('')}</span>`
+      + `<span class="wr-day-label">${wrEscape(d.label)}<span class="visually-hidden"> ${said}</span></span></li>`;
+  }).join('') + '</ol>';
+}
+
+// A calendar with a ball on each day that had games, bigger for more games.
+function wrCalendar(c) {
+  const most = Math.max(1, ...c.days.map((d) => d.games || 0));
+  let k = -1;
+  return '<ol class="wr-calendar">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<li class="wr-cal-head" aria-hidden="true">${d}</li>`).join('')
+    + c.days.map((d, i) => {
+      const at = i === 0 && c.offset ? ` style="grid-column-start:${c.offset + 1}"` : '';
+      if (!d.games) return `<li${at}><span class="wr-cal-day">${d.day}</span></li>`;
+      k += 1;
+      const size = (0.62 + 0.38 * (d.games / most)).toFixed(2);
+      return `<li${at}><span class="wr-cal-ball ${d.on ? 'on' : 'off'}${d.top ? ' top' : ''}" style="--k:${k};--grow:${size}">${d.day}<span class="visually-hidden"> ${d.games === 1 ? '1 game' : d.games + ' games'}</span></span></li>`;
+    }).join('') + '</ol>';
+}
+
+// This week or month next to the one before: a faint bar, then a solid one.
+function wrChange(c) {
+  return '<ul class="wr-change">' + c.rows.map((r, k) => {
+    const most = Math.max(r.was, r.now, 1);
+    const width = (v) => (v ? Math.max(3, (v / most) * 100) : 0).toFixed(1);
+    return `<li style="--k:${k}"><span class="wr-change-name">${wrEscape(r.label)}</span>`
+      + `<span class="wr-change-values"><span><span class="visually-hidden">was </span>${wrEscape(r.wasText)}</span><i aria-hidden="true"></i><b><span class="visually-hidden">now </span>${wrEscape(r.nowText)}</b></span>`
+      + `<span class="wr-change-bars" aria-hidden="true"><i style="width:${width(r.was)}%"></i><i class="on" style="width:${width(r.now)}%"></i></span></li>`;
+  }).join('') + '</ul>';
+}
+
+const WR_PICTURES = { balls: wrBalls, strip: wrStrip, rank: wrRank, pairs: wrPairs, net: wrNet, path: wrPath, rings: wrRings, split: wrSplit, scores: wrScores, columns: wrColumns, shift: wrShift, tape: wrTape, grid: wrGrid, days: wrDays, calendar: wrCalendar, change: wrChange };
 
 // ---------- A whole card ----------
 
