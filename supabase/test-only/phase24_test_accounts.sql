@@ -64,6 +64,9 @@ begin
       insert into league.games (league_id, legacy_id, seq, played_at, format, side_a_player1, side_a_player2, side_b_player1, side_b_player2, score_a, score_b, winner, created_at)
         values (lg, 'g' || n, n, now() - make_interval(days => 13 - i * 3 - n), 'Doubles', p[1], p[2], p[3], p[4], 11, 4 + n, 'A', now() - make_interval(days => 13 - i * 3 - n));
     end loop;
+    -- What the league function would have saved with those games.
+    update league.players set games_played = 3, wins = 3, rating =  where id in (p[1], p[2]);
+    update league.players set games_played = 3, losses = 3, rating =  where id in (p[3], p[4]);
   end loop;
 
   -- The player is in two leagues other people run.

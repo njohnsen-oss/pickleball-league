@@ -105,6 +105,7 @@ const S = 'scorer-test-only';
     ok(/read-only/.test(err(await w.game(olive, 'one-league', { requestId: 'something-else' }))), 'a save that isn’t the running game is refused');
     ok(/read-only/.test(err(await w.post({ action: 'addPlayer', league: 'one-league', session: olive.token, name: 'Nia New' }))), 'no new players');
     ok(/read-only/.test(err(await w.post({ action: 'createPoll', league: 'one-league', session: olive.token, date: '2026-12-30', startTime: '18:00', minutes: 60 }))), 'no new polls');
+    ok((await w.post({ action: 'getPolls', league: 'one-league', session: olive.token })).canCreate === false && (await w.post({ action: 'getPolls', league: 'two-league', session: olive.token })).canCreate === true, 'and the page doesn’t offer to ask');
     ok(/read-only/.test(err(await w.post({ action: 'checkIn', league: 'one-league', session: olive.token }))), 'no check-in');
     ok((await w.get({ action: 'getGames', league: 'one-league' }, olive.token)).length === 2 && (await w.get({ action: 'getLeaderboard', league: 'one-league' }, olive.token)).length === 2, 'history and leaderboard still open');
     const closed = await w.info('one-league', olive);

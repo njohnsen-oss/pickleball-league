@@ -785,7 +785,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const closed = views.filter((v) => !v.open).sort((a, b) => (a.closesAt < b.closesAt ? 1 : -1));
     return {
       polls: open.concat(closed),
-      canCreate: await canRunPolls(league, user),
+      canCreate: league.status !== 'read_only' && (await canRunPolls(league, user)),
       canAnswer: Boolean(role),
       signedIn: Boolean(user),
       timeZone: league.timeZone,
@@ -964,7 +964,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       case 'takeBackOffer': return takeBackOffer(await leagueOrFail(body.league), await userOf(body.session, true));
       case 'answerOffer': return answerOffer(await freshLeague(body.league), await userOf(body.session, true), body);
       case 'setLeagueSettings': return setLeagueSettings(await leagueOrFail(body.league), await userOf(body.session, true), body);
-      case 'getPolls': return getPolls(await leagueOrFail(body.league), await userOf(body.session, false));
+      case 'getPolls': return getPolls(await freshLeague(body.league), await userOf(body.session, false));
       case 'createPoll': return createPoll(await freshLeague(body.league), await userOf(body.session, true), body);
       case 'answerPoll': return answerPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'cancelPoll': return cancelPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
