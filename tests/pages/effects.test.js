@@ -147,8 +147,8 @@ async function effects(browser, s) {
   const second = await page.evaluate(async () => { let rolled = 0; for (let i = 0; i < 90; i += 1) { rolled += document.querySelectorAll('.fx-roller').length; await new Promise((r) => setTimeout(r, 10)); } return rolled; });
   check(n('a second-server fault has no side switch'), second === 0, second);
 
-  const kept = await page.evaluate(() => localStorage.getItem('pickleballLiveGame'));
-  check(n('the try-out stores and sends nothing'), kept === null && !calls.some((c) => /getLive$|pushLive|liveTap|liveSave|liveRematch|logGame$/.test(c)), { kept, calls });
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('pickleballLiveGame')));
+  check(n('the try-out stores and sends nothing'), !kept.length && !calls.some((c) => /getLive$|pushLive|liveTap|liveSave|liveRematch|logGame$/.test(c)), { kept, calls });
   await ctx.close();
 }
 
@@ -227,7 +227,7 @@ async function realScorer(browser) {
   await page.waitForFunction(() => !document.querySelector('.live-btn.on-hold'), null, { timeout: 8000 });
   await page.waitForTimeout(200);
   const place = () => page.evaluate(() => ['live-point', 'live-fault'].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top + window.scrollY)]; }).join('|'));
-  const events = () => page.evaluate(() => JSON.parse(localStorage.getItem('pickleballLiveGame')).events.length);
+  const events = () => page.evaluate(() => JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY)).events.length);
   const rest = await place();
   const quick = await page.evaluate(() => { document.getElementById('live-point').click(); return { score: document.querySelector('#live-team-a .live-tile-score').textContent, burst: document.querySelectorAll('.fx-burst').length }; });
   check('scorer: the score changes in the same moment as the tap', quick.score === '1' && quick.burst === 1, quick);

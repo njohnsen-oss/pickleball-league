@@ -62,10 +62,33 @@ async function phoneIn(browser, w) {
   await ctx.route(TEST + '**', w.route);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
+  const phone = { ctx, page, asked: [], answer: true };
+  page.on('dialog', (d) => { phone.asked.push(d.message()); return phone.answer ? d.accept() : d.dismiss(); });
   await page.goto(BASE + 'manifest.json'); // same site, no app code
   await page.evaluate(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
-  return { ctx, page };
+  return phone;
 }
+
+// A game this phone left open before Phase 26: one name, whatever the league.
+const OLD_GAME = 'pickleballLiveGame';
+async function leaveOldGame(page, a, b) {
+  await page.goto(BASE + 'manifest.json');
+  await page.evaluate(([key, sideA, sideB]) => {
+    const at = Date.now() - 600000;
+    localStorage.setItem(key, JSON.stringify({
+      setup: { format: 'Singles', sideA: [sideA], sideB: [sideB], firstServingSide: 'A', target: 11, startedAt: at, oddsA: 0.5 },
+      events: [1, 2, 3].map((i) => ({ result: 'Point', at: at + i * 20000, id: 'old-' + i })),
+      requestId: 'old-game-1', saved: null, syncVersion: null, pendingOps: [],
+    }));
+  }, [OLD_GAME, a, b]);
+}
+const oldGameKept = (page) => page.evaluate((key) => localStorage.getItem(key) !== null, OLD_GAME);
+const toLive = async (page) => { // like tapping "Use the live league" on any page
+  await page.goto(BASE + 'manifest.json');
+  await page.evaluate(() => localStorage.removeItem('pickleballApiUrl'));
+  await page.goto(BASE + 'live-game.html');
+  await settle(page);
+};
 
 const onTest = (page, league) => page.goto(`${BASE}live-game.html?api=${encodeURIComponent(TEST)}${league === undefined ? '' : '&league=' + league}`);
 const settle = async (page) => { // players are in (setup), or a game came back
@@ -160,6 +183,100 @@ async function part(name, run) {
     await page.bringToFront();
     await point(page); await sleep(800);
     check('a tab left open keeps sending to its own league', w.sentTo('test', 'Second Sam') === 0 && w.onTv('second') === 'Second Sam v Second Sue · 2', { second: w.onTv('second'), first: w.onTv('test') });
+    await ctx.close();
+  });
+
+  // 4. The update reaches a phone with a real game open. It has only ever been
+  //    in the live league, so the game just carries on.
+  await part('old game, live only', async () => {
+    const w = world();
+    const { ctx, page, asked } = await phoneIn(browser, w);
+    await leaveOldGame(page, 'Nate Jordan', 'Jody Jarvis');
+    await toLive(page);
+    check('a real game open before the update carries on', /^Nate 3 – 0/.test(await callOf(page) || ''), await callOf(page));
+    await point(page);
+    check('it reaches the live TV, with no question asked', w.onTv('live') === 'Nate Jordan v Jody Jarvis · 4' && !asked.length, { tv: w.onTv('live'), asked });
+    check('and is kept with its league from now on', !(await oldGameKept(page)));
+    await ctx.close();
+  });
+
+  // 5. The same with no connection when the page opens.
+  await part('old game, offline', async () => {
+    const w = world();
+    const { ctx, page } = await phoneIn(browser, w);
+    await leaveOldGame(page, 'Nate Jordan', 'Jody Jarvis');
+    await ctx.route(LIVE + '**', (r) => r.abort());
+    await page.goto(BASE + 'live-game.html');
+    await page.waitForSelector('#live-scoring', { state: 'visible' });
+    check('it carries on without a connection too', /^Nate 3 – 0/.test(await callOf(page) || ''), await callOf(page));
+    await ctx.close();
+  });
+
+  // 6. A made-up game from the TEST server, left open before the update.
+  await part('old TEST game', async () => {
+    const w = world();
+    const phone = await phoneIn(browser, w);
+    const { ctx, page } = phone;
+    await onTest(page); await settle(page);
+    await leaveOldGame(page, 'Avery Club', 'Gray Club');
+    await toLive(page);
+    check('an old TEST game stays out of the live league', (await screen(page)) === 'setup' && w.sentTo('live', 'Avery Club') === 0 && !phone.asked.length, { call: await callOf(page), asked: phone.asked });
+    check('but isn’t thrown away', await oldGameKept(page));
+    await onTest(page); await settle(page);
+    check('it comes back on TEST once the scorer says so', phone.asked.length === 1 && /^Avery 3 – 0/.test(await callOf(page) || '') && w.onTv('test') === 'Avery Club v Gray Club · 3', { asked: phone.asked, tv: w.onTv('test') });
+    await ctx.close();
+  });
+
+  // 7. Players who are in both leagues: only the scorer can tell.
+  await part('old game, names in both', async () => {
+    const w = world();
+    const phone = await phoneIn(browser, w);
+    const { ctx, page } = phone;
+    await onTest(page); await settle(page);
+    await leaveOldGame(page, 'Nate Jordan', 'Jody Jarvis');
+    phone.answer = false;
+    await toLive(page);
+    check('the question names the game and the league', phone.asked.length === 1 && /Nate vs Jody, 3–0/.test(phone.asked[0]) && /started in FreightWise Pickleballers \(the live league\)\?/.test(phone.asked[0]), phone.asked);
+    check('a no keeps it off the live league', (await screen(page)) === 'setup' && w.sentTo('live', 'Nate Jordan') === 0, w.sent);
+    await toLive(page);
+    check('and isn’t asked again there', phone.asked.length === 1 && (await screen(page)) === 'setup', phone.asked);
+    phone.answer = true;
+    await onTest(page); await settle(page);
+    check('a yes brings it back in the league it’s from', phone.asked.length === 2 && w.onTv('test') === 'Nate Jordan v Jody Jarvis · 3' && w.sentTo('live', 'Nate Jordan') === 0, { asked: phone.asked, tv: w.onTv('test') });
+    check('and the old copy is gone', !(await oldGameKept(page)));
+    await ctx.close();
+  });
+
+  // 8. Matchmaking: tonight's plan stays with its league too.
+  await part('matchmaking', async () => {
+    const w = world();
+    const { ctx, page } = await phoneIn(browser, w);
+    const mm = async (query) => { await page.goto(BASE + 'matchmaking.html' + (query || '')); await page.waitForSelector('#mm-roster .player-chip', { state: 'visible' }); await sleep(900); };
+    const here = () => page.textContent('#mm-count');
+    const toLiveMm = async () => { await page.goto(BASE + 'manifest.json'); await page.evaluate(() => localStorage.removeItem('pickleballApiUrl')); await mm(); };
+    const testMm = '?api=' + encodeURIComponent(TEST);
+    await mm(testMm);
+    for (const n of ['Avery Club', 'Gray Club', 'Nate Jordan', 'Sam Price']) await page.click(`#mm-roster .player-chip[data-player="${n}"]`);
+    await page.click('#mm-make');
+    await toLiveMm();
+    check('a TEST night isn’t in the live league', (await here()) === '0 here' && !(await page.isVisible('#mm-round')), await here());
+    await page.click('#mm-roster .player-chip[data-player="Jody Jarvis"]');
+    await mm(testMm);
+    check('it’s still planned on TEST', (await here()) === '4 here' && (await page.isVisible('#mm-round')), await here());
+
+    // A night planned before the update.
+    const old = (names) => page.evaluate((present) => {
+      Object.keys(localStorage).filter((k) => k.startsWith('pickleballMatchmaking')).forEach((k) => localStorage.removeItem(k));
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      localStorage.setItem('pickleballMatchmaking', JSON.stringify({ day, present, courts: 2, format: 'Doubles', mode: 'balanced', target: 15, rounds: [] }));
+    }, names);
+    await old(['Avery Club', 'Nate Jordan']);
+    await toLiveMm();
+    check('an old TEST night stays out of the live league', (await here()) === '0 here', await here());
+    await old(['Jamie Cole', 'Nate Jordan', 'Jody Jarvis']);
+    await toLiveMm();
+    check('an old night with this league’s players carries on', (await here()) === '3 here' && (await page.textContent('#mm-courts')) === '2', await here());
     await ctx.close();
   });
 

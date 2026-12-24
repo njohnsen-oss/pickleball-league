@@ -89,7 +89,7 @@ async function backend(route) {
     if (await phone.isVisible('#live-final')) break;
     const quick = i % 9 === 4;
     await phone.waitForTimeout(quick ? 420 : 1200 + Math.random() * 1800);
-    const before = await phone.evaluate(() => JSON.parse(localStorage.getItem('pickleballLiveGame')).events.length);
+    const before = await phone.evaluate(() => JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY)).events.length);
     const at = Date.now();
     await phone.click(seq[i] === 'P' ? '#live-point' : '#live-fault');
     taps.push({ n: before + 1, at });

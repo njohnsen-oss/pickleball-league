@@ -55,7 +55,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(3500);
   out.afterBoth = await phone.textContent('#live-call');
   out.serverEvents = JSON.parse(be.get({ action: 'getLive' })).live.events.length;
-  out.phoneEvents = await phone.evaluate(() => JSON.parse(localStorage.getItem('pickleballLiveGame')).events.length);
+  out.phoneEvents = await phone.evaluate(() => JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY)).events.length);
 
   // c) phone undo reaches the backend
   await phone.click('#live-undo'); await sleep(2500);

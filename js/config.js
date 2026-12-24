@@ -85,8 +85,14 @@ function leagueStorageKey() {
   return LEAGUE_STORAGE_PREFIX + (APPS_SCRIPT_URL || '');
 }
 
+// Read once, like the server above (Phase 26): another tab can switch
+// leagues, and this page stays in the one it opened with until it's opened
+// again. A live game left open must not start sending to the other league.
+let pageLeagueSlug = '';
+try { pageLeagueSlug = localStorage.getItem(leagueStorageKey()) || ''; } catch (err) { /* private browsing: FreightWise */ }
+
 function currentLeagueSlug() {
-  try { return localStorage.getItem(leagueStorageKey()) || ''; } catch (err) { return ''; }
+  return pageLeagueSlug;
 }
 
 function isDefaultLeague() {
@@ -96,11 +102,34 @@ function isDefaultLeague() {
 
 function setCurrentLeague(slug) {
   const clean = String(slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  pageLeagueSlug = clean === DEFAULT_LEAGUE_SLUG ? '' : clean;
   try {
-    if (!clean || clean === DEFAULT_LEAGUE_SLUG) localStorage.removeItem(leagueStorageKey());
-    else localStorage.setItem(leagueStorageKey(), clean);
-  } catch (err) { /* private browsing: stays on FreightWise */ }
+    if (!pageLeagueSlug) localStorage.removeItem(leagueStorageKey());
+    else localStorage.setItem(leagueStorageKey(), pageLeagueSlug);
+  } catch (err) { /* private browsing: the next page is back on FreightWise */ }
   if (typeof invalidateAllCache === 'function') invalidateAllCache();
+}
+
+// ---------- Kept on this phone for one league (Phase 26) ----------
+// An open live game and tonight's matchmaking belong to the league they were
+// started in, so they're saved under that server and league.
+function leagueStorageName(name) {
+  return name + ':' + (APPS_SCRIPT_URL || '') + ':' + (currentLeagueSlug() || DEFAULT_LEAGUE_SLUG);
+}
+
+// Before Phase 26 they had one name for every league. Is this the only league
+// this phone has been in? Then an old one can only be from here. Pages leave
+// a few things behind per server and league, so look for anyone else's.
+function onlyLeagueOnThisPhone() {
+  const here = {
+    'pickleballLeague:': APPS_SCRIPT_URL,
+    'pickleballLeagueInfo:': APPS_SCRIPT_URL + ':' + (currentLeagueSlug() || DEFAULT_LEAGUE_SLUG),
+    'pickleballSignIn:': APPS_SCRIPT_URL,
+    'pickleballSignInAvailable:': APPS_SCRIPT_URL,
+  };
+  return !Object.keys(localStorage).some((k) => (k.indexOf('pickleballDemo') === 0
+    ? !IS_DEMO
+    : Object.keys(here).some((prefix) => k.indexOf(prefix) === 0 && k !== prefix + here[prefix])));
 }
 
 (function pickLeagueFromLink() {

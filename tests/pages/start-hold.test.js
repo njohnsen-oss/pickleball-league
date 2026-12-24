@@ -15,11 +15,11 @@ const players = [['p8','Nate Jordan',1122],['p11','Sam Price',1120],['p2','Jody 
   const held = await p.evaluate(() => document.getElementById('live-point').classList.contains('on-hold'));
   if (process.env.SHOTS) await p.screenshot({ path: 'hold.png' });
   await p.evaluate(() => document.getElementById('live-point').click()); // should be ignored
-  const eventsDuring = await p.evaluate(() => JSON.parse(localStorage.getItem('pickleballLiveGame')).events.length);
+  const eventsDuring = await p.evaluate(() => JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY)).events.length);
   await p.waitForFunction(() => !document.getElementById('live-point').classList.contains('on-hold'), null, { timeout: 6000 });
   const releasedAfter = Date.now() - t0;
   await p.click('#live-point'); await p.waitForTimeout(200);
-  const eventsAfter = await p.evaluate(() => JSON.parse(localStorage.getItem('pickleballLiveGame')).events.length);
+  const eventsAfter = await p.evaluate(() => JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY)).events.length);
   verify('start-hold', { errors, held, eventsDuring, releasedAfter, eventsAfter }, {
     errors: [],
     held: true, // buttons are held right after Start
