@@ -1092,7 +1092,9 @@ body.matchmaking-page header.top-bar h1 { font-size: clamp(1.4rem, 6.4vw, 2.1rem
 .tv-waiting.with-bracket .tv-qr-card { position: static; }
 .tv-waiting.with-bracket .tv-qr-card.tv-join-card { font-size: clamp(11px, 1.9vmin, 26px); }
 .tv-waiting.with-bracket .tv-qr-card.tv-join-card .tv-qr { width: clamp(56px, 12vmin, 170px); padding: 0.2em; }
-/* Only a table of 11 or 12 teams has to give a little. */
+/* The table's rows spread out to fill the height, so they stop above it. Only
+   one of 11 or 12 teams has to shrink a little. */
+.tv.has-invite .tv-bk-table { align-self: start; height: calc(100% - 16vmin); }
 .tv.has-invite .tv-bk-rr { font-size: clamp(9px, min(2.2vmin, calc(58vmin / ((var(--rows) + 1) * 2.35))), 30px); }
 /* Not enough width beside the game for two codes: the game comes first. */
 @media (max-aspect-ratio: 13 / 10) { .tv-qr-mini.tv-join-mini { display: none; } }
