@@ -1,0 +1,101 @@
+/* Rules page (Phase 27): the rules of play, scoring and ratings in one place,
+   made to be read on a phone between rallies. The quick answers come first,
+   and the row of links under the title stays on screen to jump around. The
+   court drawings use the live scorer's court classes, so they match it. */
+
+.rules-page main { font-size: 1rem; line-height: 1.5; }
+.rules-page main p { margin: 0 0 12px; color: var(--pb-text-2); }
+.rules-page main b { color: var(--pb-text); font-weight: 600; }
+.rules-section a, .rules-source a { color: var(--pb-lime); }
+.rules-page .rules-lead { color: var(--pb-text); }
+
+/* An open live game on this phone: one tap back to it. */
+.rules-back { display: block; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--pb-lime); border-radius: var(--pb-radius-md); background: color-mix(in srgb, var(--pb-lime) 8%, var(--pb-surface)); color: var(--pb-text); font-weight: 600; text-align: center; text-decoration: none; }
+.rules-back[hidden] { display: none; }
+
+/* ---- Jump links ---- */
+.rules-jump {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 8px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(10, 10, 12, 0.94);
+  border-bottom: 1px solid var(--pb-border);
+}
+.rules-jump::-webkit-scrollbar { display: none; }
+.rules-jump a { flex: none; display: inline-flex; align-items: center; min-height: var(--pb-layout-tap-min); padding: 0 16px; border: 1px solid var(--pb-border); border-radius: var(--pb-radius-pill); background: var(--pb-surface-2); color: var(--pb-text-2); font-size: 0.92rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.rules-jump a[aria-current] { border-color: var(--pb-lime); background: var(--pb-lime); color: var(--pb-text-on-lime); }
+
+/* ---- Sections ---- */
+.rules-section { padding: 26px 0 14px; border-bottom: 1px solid var(--pb-border); scroll-margin-top: 58px; }
+.rules-section h2 { margin: 0 0 12px; font-size: 1.4rem; letter-spacing: 0.02em; line-height: 1.15; color: var(--pb-text); }
+.rules-section h3 { margin: 18px 0 8px; font-size: 1rem; text-transform: uppercase; color: var(--pb-chrome-mid); }
+.rules-section ul, .rules-section ol { display: grid; gap: 10px; margin: 0 0 14px; padding-left: 1.25em; color: var(--pb-text-2); }
+.rules-section li::marker { color: var(--pb-text-3); }
+.rules-section ol li::marker { color: var(--pb-lime); font-family: var(--pb-font-display); }
+.rules-section small { display: block; margin-top: 2px; font-size: 0.88rem; color: var(--pb-text-3); }
+.rules-note { font-size: 0.92rem; }
+.rules-source { padding-top: 20px; }
+
+/* ---- Quick answers: what happened on the left, the call on the right ---- */
+.rules-board { margin: 0 0 16px; padding: 4px 16px 8px; border: 1px solid transparent; border-radius: var(--pb-radius-lg); background: var(--pb-gradient-surface) padding-box, var(--pb-gradient-chrome) border-box; box-shadow: var(--pb-shadow-2); }
+.rules-board h3 { margin: 18px 0 4px; }
+.rules-board dl { margin: 0; }
+.rules-board dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 11px 0; border-top: 1px solid var(--pb-border); }
+.rules-board dt { color: var(--pb-text); line-height: 1.4; }
+.rules-board dd { margin: 0; font-family: var(--pb-font-display); font-size: 1.12rem; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; color: var(--pb-chrome); }
+.rules-board dd.ok { color: var(--pb-lime); }
+.rules-board dd.bad { color: var(--pb-danger); }
+
+/* ---- The call: 6, 4, 2 ---- */
+.rules-call { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; padding: 14px 10px; border: 1px solid var(--pb-border); border-radius: var(--pb-radius-lg); background: var(--pb-gradient-surface); text-align: center; }
+.rules-call span { display: grid; gap: 4px; align-content: start; }
+.rules-page main .rules-call b { font-family: var(--pb-font-display); font-weight: 400; font-size: 3rem; line-height: 1; }
+.rules-page main .rules-call span:first-child b { color: var(--pb-lime); }
+.rules-call i { font-style: normal; font-size: 0.86rem; line-height: 1.3; color: var(--pb-text-2); }
+
+/* ---- Courts ---- */
+.rules-figure { margin: 0 0 16px; }
+.rules-court { display: block; width: 100%; height: auto; }
+.rules-court .live-court-lines rect, .rules-court .live-court-lines line { fill: none; stroke-width: 2; }
+.rules-court .live-court-net { stroke-width: 4; stroke-linecap: round; }
+.rules-target { fill: color-mix(in srgb, var(--pb-lime) 26%, transparent); }
+.rules-path { stroke: var(--pb-lime); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.rules-arrow { fill: var(--pb-lime); }
+.rules-label { fill: var(--pb-text); font-family: var(--pb-font-ui); font-size: 11px; font-weight: 600; text-anchor: middle; }
+.rules-dot { fill: var(--pb-surface-3); stroke: var(--pb-chrome); stroke-width: 2; }
+.rules-dot.you { fill: var(--pb-lime); stroke: var(--pb-bg); }
+.rules-dot-text { fill: var(--pb-text); font-family: var(--pb-font-display); font-size: 15px; text-anchor: middle; }
+.rules-dot-text.you { fill: var(--pb-text-on-lime); }
+.rules-stand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 440px; margin: 0 0 4px; }
+.rules-stand .rules-figure { margin: 0 0 8px; }
+.rules-stand figcaption { margin-top: 6px; text-align: center; font-size: 0.92rem; color: var(--pb-text-2); }
+
+/* ---- Term and what it means ---- */
+.rules-terms { display: grid; gap: 14px; margin: 0 0 14px; }
+.rules-terms dt { color: var(--pb-text); font-weight: 600; }
+.rules-terms dd { margin: 2px 0 0; color: var(--pb-text-2); }
+
+/* ---- Time-outs and ends ---- */
+.rules-table { width: 100%; margin: 0 0 14px; }
+.rules-table th, .rules-table td { padding: 10px 8px; border-bottom: 1px solid var(--pb-border); text-align: left; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.rules-table thead th { background: transparent; color: var(--pb-text-2); font-size: 0.88rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.rules-table tbody th { background: transparent; color: var(--pb-text); font-weight: 600; }
+
+/* The 2.0 to 8.0 rating has two names (js/leaderboard.js): DUPR est. in
+   FreightWise, Pickle Rating in every other league. */
+.when-other-league, body.other-league .when-freightwise { display: none; }
+body.other-league .when-other-league { display: inline; }
+
+/* Wide screens: every jump link fits on two rows, so nothing hides sideways. */
+@media (min-width: 900px) {
+  .rules-jump { flex-wrap: wrap; overflow-x: visible; }
+  .rules-section { scroll-margin-top: 110px; }
+  .rules-figure > .rules-court { max-width: 520px; }
+}
