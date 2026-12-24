@@ -173,7 +173,7 @@ async function signInAs(p, label) {
     await p.waitForFunction(() => /Could not reach/.test(document.body.innerText));
     out.roleBackTo = (await pick.inputValue()) === saved;
 
-    await signInAs(p, 'Pro Admin');
+    await signInAs(p, 'Pro Owner');
     await p.goto(BASE + 'settings.html');
     await p.waitForFunction(() => document.body.classList.contains('admin-unlocked'), null, { timeout: 15000 });
     await p.waitForTimeout(500);
