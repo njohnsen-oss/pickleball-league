@@ -72,6 +72,9 @@
     <p class="leagues-notices"><a class="btn secondary" href="settings.html#push-section" id="notices-link">Notifications</a></p>
 
     <section id="signed-in" style="display: none">
+      <!-- Phase 24: a league someone offers you, and which leagues stay open past your plan's limit -->
+      <div id="offer-cards"></div>
+      <div id="pick-cards"></div>
       <div class="signin-card" id="you-card">
         <div class="modal-kicker">Signed in</div>
         <p class="account-email" id="you-name"></p>
@@ -95,6 +98,7 @@
       <div class="modal-kicker">This league</div>
       <h2 id="this-league-name"></h2>
       <p class="plan-line"><span class="plan-badge" id="this-league-plan"></span> <span class="field-help" id="this-league-plan-note"></span></p>
+      <p class="closed-note" id="this-league-closed" style="display: none"></p>
       <ul class="feature-list" id="this-league-features"></ul>
       <ul class="usage-list" id="this-league-usage"></ul>
       <div id="recaps-card" class="field-help"></div>
@@ -119,6 +123,17 @@
         <h3>Members</h3>
         <p class="field-help" id="members-note"></p>
         <div id="members-list" class="member-list"></div>
+        <div id="handover" style="display: none">
+          <h3>Hand over this league</h3>
+          <p class="field-help" id="handover-note"></p>
+          <div id="handover-form" style="display: none">
+            <label for="handover-to">New owner</label>
+            <select id="handover-to"></select>
+            <p class="field-help" id="handover-what"></p>
+            <button type="button" class="btn secondary" id="handover-btn" data-needs-connection>Offer the league</button>
+          </div>
+          <button type="button" class="btn secondary" id="handover-back-btn" style="display: none" data-needs-connection>Take the offer back</button>
+        </div>
       </div>
       <button type="button" class="btn secondary danger-text" id="leave-league-btn" style="display: none">Leave this league</button>
     </section>

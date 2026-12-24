@@ -348,7 +348,7 @@ $('sign-out-btn').addEventListener('click', () => {
 });
 
 $('delete-account-btn').addEventListener('click', async (e) => {
-  if (!window.confirm('Delete your account? This removes your sign-in. Your games and rating stay in the league.')) return;
+  if (!window.confirm('Delete your account? This removes your sign-in. Your games and rating stay in the league. A league you run goes to its longest-serving admin.')) return;
   const btn = e.currentTarget;
   btn.disabled = true;
   try {

@@ -31,7 +31,13 @@ function accountOut(r) {
     userId: r.user_id, compPlan: r.comp_plan || null, compUntil: iso(r.comp_until), compReason: r.comp_reason || null,
     trialStartedAt: iso(r.trial_started_at), trialEndsAt: iso(r.trial_ends_at),
     isOperator: r.is_operator === true, isTest: r.is_test === true, label: r.label || '',
+    settledPlan: r.settled_plan || null, runPickedAt: iso(r.run_picked_at), playPickedAt: iso(r.play_picked_at),
   };
+}
+
+function offerOut(r) {
+  if (!r) return null;
+  return { id: String(r.id), leagueId: r.league_id, fromUserId: r.from_user_id, toUserId: r.to_user_id, createdAt: iso(r.created_at), expiresAt: iso(r.expires_at) };
 }
 
 export function createPgPlatformStore(sql) {
@@ -49,6 +55,10 @@ export function createPgPlatformStore(sql) {
     },
     async leagueByInvite(code) {
       const rows = await sql`select * from league.leagues where invite_code = ${code}`;
+      return leagueOut(rows[0]);
+    },
+    async leagueById(id) {
+      const rows = await sql`select * from league.leagues where id = ${id}`;
       return leagueOut(rows[0]);
     },
     async allLeagues() {
@@ -73,7 +83,8 @@ export function createPgPlatformStore(sql) {
       if ('isPublic' in patch) await sql`update league.leagues set is_public = ${patch.isPublic} where id = ${id}`;
       if ('ratingSystem' in patch) await sql`update league.leagues set rating_system = ${patch.ratingSystem} where id = ${id}`;
       if ('inviteCode' in patch) await sql`update league.leagues set invite_code = ${patch.inviteCode} where id = ${id}`;
-      if ('compPlan' in patch) await sql`update league.leagues set comp_plan = ${patch.compPlan}, comp_reason = ${patch.compPlan ? 'Set by the operator' : null} where id = ${id}`;
+      // A comped league is never read-only (Phase 24; the table checks it too).
+      if ('compPlan' in patch) await sql`update league.leagues set comp_plan = ${patch.compPlan}, comp_reason = ${patch.compPlan ? 'Set by the operator' : null}, status = case when ${patch.compPlan}::text is null then status else 'active' end where id = ${id}`;
       if ('name' in patch) await sql`update league.leagues set name = ${patch.name} where id = ${id}`;
       if ('status' in patch) await sql`update league.leagues set status = ${patch.status} where id = ${id}`;
     },
@@ -84,7 +95,7 @@ export function createPgPlatformStore(sql) {
     },
     async saveAccount(userId, patch) {
       await sql`insert into league.accounts (user_id) values (${userId}) on conflict (user_id) do nothing`;
-      const map = { compPlan: 'comp_plan', compUntil: 'comp_until', compReason: 'comp_reason', trialStartedAt: 'trial_started_at', trialEndsAt: 'trial_ends_at', label: 'label' };
+      const map = { compPlan: 'comp_plan', compUntil: 'comp_until', compReason: 'comp_reason', trialStartedAt: 'trial_started_at', trialEndsAt: 'trial_ends_at', label: 'label', settledPlan: 'settled_plan', runPickedAt: 'run_picked_at', playPickedAt: 'play_picked_at' };
       for (const k of Object.keys(map)) {
         if (k in patch) await sql`update league.accounts set ${sql(map[k])} = ${patch[k]}, updated_at = now() where user_id = ${userId}`;
       }
@@ -108,15 +119,15 @@ export function createPgPlatformStore(sql) {
     },
 
     async membership(leagueId, userId) {
-      const rows = await sql`select role, joined_at from league.memberships where league_id = ${leagueId} and user_id = ${userId}`;
-      return rows.length ? { role: rows[0].role, joinedAt: iso(rows[0].joined_at) } : null;
+      const rows = await sql`select role, joined_at, view_only from league.memberships where league_id = ${leagueId} and user_id = ${userId}`;
+      return rows.length ? { role: rows[0].role, joinedAt: iso(rows[0].joined_at), viewOnly: rows[0].view_only === true } : null;
     },
     async leaguesOfUser(userId) {
       const rows = await sql`
-        select l.*, m.role
+        select l.*, m.role, m.view_only
         from league.memberships m join league.leagues l on l.id = m.league_id
         where m.user_id = ${userId} order by m.joined_at`;
-      return rows.map((r) => ({ ...leagueOut(r), role: r.role }));
+      return rows.map((r) => ({ ...leagueOut(r), role: r.role, viewOnly: r.view_only === true }));
     },
     async addMembership(leagueId, userId, role) {
       await sql`insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, ${role})`;
@@ -127,15 +138,98 @@ export function createPgPlatformStore(sql) {
     async removeMembership(leagueId, userId) {
       await sql`delete from league.memberships where league_id = ${leagueId} and user_id = ${userId} and role <> 'owner'`;
     },
+    // The old owner stays on as an admin. A member's row is updated, not
+    // inserted over: an insert would run the "leagues you can be in" check
+    // against a league they're already in. The owner's pick of what stays
+    // open (kept_at) was theirs, so it doesn't move with the league.
     async transferOwnership(leagueId, userId) {
       await sql.begin(async (t) => {
         await t`update league.memberships set role = 'admin' where league_id = ${leagueId} and role = 'owner'`;
-        await t`
-          insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, 'owner')
-          on conflict (league_id, user_id) do update set role = 'owner'`;
-        await t`update league.leagues set owner_user_id = ${userId} where id = ${leagueId}`;
+        const moved = await t`update league.memberships set role = 'owner' where league_id = ${leagueId} and user_id = ${userId} returning user_id`;
+        if (!moved.length) await t`insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, 'owner')`;
+        await t`update league.leagues set owner_user_id = ${userId}, kept_at = null where id = ${leagueId}`;
       });
     },
+
+    // ---- Phase 24: what stays open past a plan's limits (plans.js shareOut) ----
+    async standing(userId) {
+      const rows = await sql`
+        select l.id, l.slug, l.name, l.comp_plan, l.status, l.kept_at as keep_run, l.created_at,
+          m.role, m.view_only, m.kept_at as keep_play, m.joined_at,
+          (select max(g.created_at) from league.games g where g.league_id = l.id) as last_game,
+          (select max(g.created_at) from league.games g join league.players p
+             on p.league_id = l.id and p.user_id = m.user_id
+             and p.id in (g.side_a_player1, g.side_a_player2, g.side_b_player1, g.side_b_player2)
+           where g.league_id = l.id) as my_last_game
+        from league.memberships m join league.leagues l on l.id = m.league_id
+        where m.user_id = ${userId} order by m.joined_at, l.slug`;
+      return rows.map((r) => ({
+        leagueId: r.id, slug: r.slug, name: r.name, role: r.role, comped: Boolean(r.comp_plan), open: r.status !== 'read_only',
+        viewOnly: r.view_only === true, keepRun: Boolean(r.keep_run), keepPlay: Boolean(r.keep_play),
+        lastGameAt: iso(r.last_game), myLastGameAt: iso(r.my_last_game), createdAt: iso(r.created_at), joinedAt: iso(r.joined_at),
+      }));
+    },
+    async applyStanding(userId, { plan, leagues, members, clearRun, clearPlay }) {
+      await sql.begin(async (t) => {
+        await t`select pg_advisory_xact_lock(hashtextextended(${'standing:' + userId}, 0))`;
+        for (const l of leagues) await t`update league.leagues set status = ${l.open ? 'active' : 'read_only'} where id = ${l.leagueId} and owner_user_id = ${userId}`;
+        for (const m of members) await t`update league.memberships set view_only = ${m.viewOnly} where league_id = ${m.leagueId} and user_id = ${userId}`;
+        if (clearRun) await t`update league.leagues set kept_at = null where owner_user_id = ${userId} and kept_at is not null`;
+        if (clearPlay) await t`update league.memberships set kept_at = null where user_id = ${userId} and kept_at is not null`;
+        await t`
+          update league.accounts set settled_plan = ${plan}, updated_at = now(),
+            run_picked_at = case when ${clearRun} then null else run_picked_at end,
+            play_picked_at = case when ${clearPlay} then null else play_picked_at end
+          where user_id = ${userId}`;
+      });
+    },
+    async setKeeps(userId, kind, leagueIds) {
+      if (kind === 'run') {
+        await sql`update league.leagues set kept_at = case when id = any(${leagueIds}::uuid[]) then now() end where owner_user_id = ${userId}`;
+      } else {
+        await sql`update league.memberships set kept_at = case when league_id = any(${leagueIds}::uuid[]) then now() end where user_id = ${userId}`;
+      }
+    },
+    // Members of these leagues who can only look in some league of theirs.
+    async viewOnlyPeople(leagueIds) {
+      const rows = await sql`
+        select distinct m.user_id from league.memberships m
+        where m.league_id = any(${leagueIds}::uuid[])
+          and exists (select 1 from league.memberships v where v.user_id = m.user_id and v.view_only)`;
+      return rows.map((r) => r.user_id);
+    },
+
+    // ---- Phase 24: handing a league to someone else ----
+    // Every member's own plan and how many leagues they run.
+    async memberAccounts(leagueId) {
+      const rows = await sql`
+        select m.user_id as uid, m.role, m.joined_at, a.*,
+          (select count(*)::int from league.memberships o where o.user_id = m.user_id and o.role = 'owner') as owned
+        from league.memberships m left join league.accounts a on a.user_id = m.user_id
+        where m.league_id = ${leagueId} order by m.joined_at`;
+      return rows.map((r) => ({ userId: r.uid, role: r.role, joinedAt: iso(r.joined_at), owned: r.owned, account: r.user_id ? accountOut(r) : null }));
+    },
+    async openOffer(leagueId, nowIso) {
+      const rows = await sql`select * from league.handovers where league_id = ${leagueId} and closed_at is null and expires_at > ${nowIso}`;
+      return offerOut(rows[0]);
+    },
+    async offersTo(userId, nowIso) {
+      const rows = await sql`select * from league.handovers where to_user_id = ${userId} and closed_at is null and expires_at > ${nowIso} order by created_at`;
+      return rows.map(offerOut);
+    },
+    async createOffer(row) {
+      await sql.begin(async (t) => {
+        await t`update league.handovers set closed_at = now() where league_id = ${row.leagueId} and closed_at is null`;
+        await t`
+          insert into league.handovers (league_id, from_user_id, to_user_id, expires_at)
+          values (${row.leagueId}, ${row.fromUserId}, ${row.toUserId}, ${row.expiresAt})`;
+      });
+    },
+    async closeOffer(id, accepted) {
+      await sql`update league.handovers set closed_at = now(), accepted = ${accepted} where id = ${id} and closed_at is null`;
+    },
+    // The account is already gone: the database removed its memberships.
+    async dropUser() {},
     async members(leagueId) {
       const rows = await sql`
         select m.user_id, m.role, m.joined_at, u.email, a.label, p.name as player_name

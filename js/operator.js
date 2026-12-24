@@ -87,7 +87,7 @@ function renderLeagues() {
     const card = document.createElement('div');
     card.className = 'op-league';
     card.innerHTML = '<div class="op-row"><div><strong>' + esc(l.name) + '</strong> <span class="plan-badge plan-' + esc(l.plan) + '">' + esc(l.plan) + '</span>'
-      + '<div class="field-help">/' + esc(l.slug) + ' · ' + (l.isPublic ? 'public' : 'private') + ' · ' + l.players + ' players · owner ' + esc(l.ownerUserId ? nameOf(l.ownerUserId) : 'none') + '</div></div></div>';
+      + '<div class="field-help">/' + esc(l.slug) + ' · ' + (l.isPublic ? 'public' : 'private') + (l.readOnly ? ' · read-only' : '') + ' · ' + l.players + ' players · owner ' + esc(l.ownerUserId ? nameOf(l.ownerUserId) : 'none') + '</div></div></div>';
     const top = card.querySelector('.op-row');
     const actions = document.createElement('div');
     actions.className = 'member-actions';

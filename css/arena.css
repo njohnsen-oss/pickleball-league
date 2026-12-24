@@ -508,6 +508,15 @@ button[data-offline-disabled] { opacity: 0.45; }
 .plan-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .plan-table th, .plan-table td { padding: 6px 8px; border-bottom: 1px solid var(--pb-border, var(--line)); text-align: left; vertical-align: top; }
 .plan-table thead th { font-size: 0.8rem; }
+/* Phase 24: read-only leagues, picking what stays open, and handing one over */
+.league-closed { display: block; box-sizing: border-box; width: min(640px, calc(100% - 40px)); margin: 8px auto 0; padding: 10px 14px; border: 1px solid #f6b44b; border-radius: 14px; background: color-mix(in srgb, #f6b44b 9%, transparent); color: var(--pb-text, var(--text)); font-size: 0.86rem; line-height: 1.4; text-align: center; text-decoration: none; }
+.closed-note { padding: 10px 14px; border: 1px solid #f6b44b; border-radius: 12px; font-size: 0.9rem; }
+.plan-badge.plan-closed { border-color: #f6b44b; color: #f6c97a; text-transform: none; }
+.offer-card, .pick-card { border-color: var(--neon, #D9E03C) !important; }
+.pick-list .check-row { min-height: 44px; margin-top: 4px; }
+.pick-list input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--neon, #D9E03C); }
+#handover select { width: 100%; }
+#handover .btn { margin-top: 10px; }
 .upgrade-card { margin: 12px 0; padding: 16px; border: 1px solid var(--neon, #D9E03C); border-radius: 16px; background: color-mix(in srgb, var(--neon, #D9E03C) 7%, transparent); }
 .upgrade-card h2 { margin: 4px 0 8px; }
 .upgrade-card .btn { margin-top: 8px; }

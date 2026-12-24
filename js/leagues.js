@@ -134,6 +134,7 @@ function renderAccount(a, me) {
     const row = document.createElement('div');
     row.className = 'league-row' + (l.slug === current ? ' current' : '');
     row.innerHTML = '<div><strong>' + esc(l.name) + '</strong> <span class="plan-badge plan-' + esc(l.plan) + '">' + esc(l.planLabel) + '</span>'
+      + (l.readOnly ? ' <span class="plan-badge plan-closed">Read-only</span>' : l.viewOnly ? ' <span class="plan-badge plan-closed">View only</span>' : '')
       + '<div class="field-help">' + (l.visitor ? 'Visitor' : esc(ROLE_NAMES[l.role])) + (l.slug === current ? ' · showing now' : '') + '</div></div>';
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -147,6 +148,123 @@ function renderAccount(a, me) {
     list.appendChild(row);
   });
   $('my-leagues-empty').style.display = a.leagues.length ? 'none' : 'block';
+  renderOffers(a);
+  renderPicks(a);
+}
+
+// ---------- Phase 24: a league offered to you ----------
+
+const rank = (plan) => PLAN_ORDER.indexOf(plan);
+
+// What moving to another owner's plan means, in a sentence or two.
+function planChangeText(from, to, comped) {
+  if (comped) return 'The league stays on ' + to.label + ', whoever owns it.';
+  if (rank(to.plan) < rank(from.plan)) return 'The league moves from ' + from.label + ' to ' + to.label + ', so what ' + from.label + ' adds is paused until its owner upgrades. Nothing is deleted.';
+  if (rank(to.plan) > rank(from.plan)) return 'The league moves up from ' + from.label + ' to ' + to.label + '.';
+  return 'The league stays on ' + to.label + '.';
+}
+
+function renderOffers(a) {
+  const box = $('offer-cards');
+  box.innerHTML = '';
+  (a.offers || []).forEach((o) => {
+    const card = document.createElement('div');
+    card.className = 'signin-card offer-card';
+    card.innerHTML = '<div class="modal-kicker">A league for you</div><h2>' + esc(o.from) + ' wants to hand you ' + esc(o.name) + '</h2>'
+      + '<p>You’d be its owner, and ' + esc(o.from) + ' stays on as an admin. ' + esc(planChangeText({ plan: o.planNow, label: o.planNowLabel }, { plan: o.plan, label: o.planLabel }, o.comped)) + '</p>'
+      + (o.overCap ? '<p class="field-help">It has ' + o.players + ' players and ' + esc(o.planLabel) + ' takes ' + o.maxPlayers + '. Everyone stays, but nobody new can be added.</p>' : '')
+      + (o.hasRoom ? '' : '<p class="field-help">Your plan has no free spot to run another league. Upgrade, or hand one of yours over first.</p>')
+      + '<p class="field-help">You can answer until ' + esc(dateText(o.expiresAt)) + '.</p>';
+    const row = document.createElement('div');
+    row.className = 'button-row';
+    const answer = (accept) => async () => {
+      row.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try {
+        const res = await apiPost('answerOffer', { league: o.slug, accept });
+        if (accept) {
+          invalidateAllCache();
+          setCurrentLeague(o.slug);
+          window.location.reload();
+          return;
+        }
+        renderAccount(res.account, signedInMe());
+        showStatus('You turned it down. ' + o.name + ' stays with ' + o.from + '.', 'success');
+      } catch (err) {
+        showError(err);
+        row.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      }
+    };
+    [['Accept the league', 'btn', true], ['No thanks', 'btn secondary', false]].forEach(([text, cls, accept]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = cls;
+      btn.textContent = text;
+      if (accept && !o.hasRoom) btn.disabled = true;
+      else btn.addEventListener('click', answer(accept));
+      row.appendChild(btn);
+    });
+    card.appendChild(row);
+    box.appendChild(card);
+  });
+}
+
+// ---------- Phase 24: more leagues than your plan covers ----------
+
+function pickWords(kind, p) {
+  const n = p.limit === 1 ? '1 league' : p.limit + ' leagues';
+  const always = p.always.length ? ' ' + p.always.join(' and ') + (p.always.length === 1 ? ' always stays open and uses one of those spots.' : ' always stay open and use those spots.') : '';
+  if (kind === 'run') {
+    const after = 'The others turn read-only: the leaderboard, history and Wrapped stay, but no new games. Nothing is deleted, and they open again when you upgrade.';
+    return {
+      title: p.slots === 1 ? 'Pick the league that stays open' : 'Pick the ' + p.slots + ' leagues that stay open',
+      text: (p.from ? 'Your Pro trial ends ' + dateText(p.from) + '. After that your ' + p.planLabel + ' plan runs ' + n + '.' : 'Your ' + p.planLabel + ' plan runs ' + n + '.') + always + ' ' + after,
+    };
+  }
+  return {
+    title: p.slots === 1 ? 'Pick the league you play in' : 'Pick the ' + p.slots + ' leagues you play in',
+    text: (p.from ? 'Your Pro trial ends ' + dateText(p.from) + '. After that your ' + p.planLabel + ' plan plays in ' + n + '.' : 'Your ' + p.planLabel + ' plan plays in ' + n + '.') + always
+      + ' You can still see everything in the others, but not log games there.',
+  };
+}
+
+function renderPicks(a) {
+  const box = $('pick-cards');
+  box.innerHTML = '';
+  ['run', 'play'].forEach((kind) => {
+    const p = (a.picks || {})[kind];
+    if (!p || !p.slots) return;
+    const words = pickWords(kind, p);
+    const card = document.createElement('div');
+    card.className = 'signin-card pick-card';
+    card.id = 'pick-' + kind;
+    card.innerHTML = '<div class="modal-kicker">' + esc(p.planLabel) + ' plan</div><h2>' + esc(words.title) + '</h2><p class="field-help">' + esc(words.text) + '</p>'
+      + '<div class="pick-list">' + p.leagues.map((l) => '<label class="check-row"><input type="' + (p.slots === 1 ? 'radio' : 'checkbox') + '" name="pick-' + kind + '" value="' + esc(l.slug) + '"' + (l.open ? ' checked' : '') + (p.nextPickAt ? ' disabled' : '') + ' /> ' + esc(l.name) + '</label>').join('') + '</div>';
+    if (p.nextPickAt) {
+      card.insertAdjacentHTML('beforeend', '<p class="field-help">You can switch again on ' + esc(dateText(p.nextPickAt)) + '.</p>');
+    } else {
+      if (!p.from) card.insertAdjacentHTML('beforeend', '<p class="field-help">You can switch once every 30 days.</p>');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = 'Save';
+      btn.addEventListener('click', async () => {
+        const leagues = Array.from(card.querySelectorAll('input:checked')).map((i) => i.value);
+        btn.disabled = true;
+        try {
+          const res = await apiPost('keepLeagues', { league: '', kind, leagues });
+          invalidateAllCache();
+          renderAccount(res.account, signedInMe());
+          await renderThisLeague();
+          showStatus(p.from ? 'Saved. You can change it until your trial ends.' : 'Saved.', 'success');
+        } catch (err) {
+          btn.disabled = false;
+          showError(err);
+        }
+      });
+      card.appendChild(btn);
+    }
+    box.appendChild(card);
+  });
 }
 
 // ---------- This league ----------
@@ -174,6 +292,9 @@ async function renderThisLeague() {
   $('this-league-plan-note').textContent = (info.comped ? 'Comped by the operator. ' : 'From the owner’s plan. ')
     + ({ owner: 'You’re the owner here.', admin: 'You’re an admin here.', scorer: 'You’re a scorer here.', player: 'You’re a player here.' }[info.myRole] || 'You’re visiting.')
     + (info.rolePaused ? ' Your role is paused on this plan.' : '');
+  const closed = $('this-league-closed');
+  closed.style.display = info.readOnly || info.viewOnly ? 'block' : 'none';
+  closed.textContent = info.readOnly || info.viewOnly ? closedLeagueText(info) : '';
   $('this-league-features').innerHTML = FEATURE_ROWS.map(([k, label]) => {
     const on = info.features[k];
     let extra = '';
@@ -200,6 +321,36 @@ async function renderThisLeague() {
   $('rating-system').disabled = !info.features.ratingChoice;
   $('rating-system-note').textContent = info.features.ratingChoice ? '' : 'Free leagues show the league rating. Lite and up can pick Pickle Rating or both.';
   await renderMembers();
+  await renderHandover();
+}
+
+// Phase 24: the owner offers the league to a member, who has to accept.
+let handover = null;
+
+async function renderHandover() {
+  const box = $('handover');
+  box.style.display = 'none';
+  if (!info || info.myRole !== 'owner') return;
+  try { handover = await apiPost('handoverOptions', {}); } catch (err) { return; } // a backend without it yet
+  box.style.display = 'block';
+  const pending = handover.pending;
+  const someone = handover.people.length > 0;
+  $('handover-back-btn').style.display = pending ? '' : 'none';
+  $('handover-form').style.display = !pending && someone ? 'block' : 'none';
+  $('handover-note').textContent = pending ? 'Offered to ' + pending.to + '. They can accept until ' + dateText(pending.expiresAt) + ', on their Leagues page. You own it until then.'
+    : someone ? 'Pick someone in the league. Nothing changes until they accept, and you can take the offer back.'
+      : 'Nobody else is in this league with an account yet. Share the invite code first.';
+  const sel = $('handover-to');
+  sel.innerHTML = '<option value="">Pick someone…</option>' + handover.people.map((x) => '<option value="' + esc(x.userId) + '"' + (x.hasRoom ? '' : ' disabled') + '>' + esc(x.name) + (x.hasRoom ? '' : ' (runs all their plan allows)') + '</option>').join('');
+  handoverChoice();
+}
+
+function handoverChoice() {
+  const who = handover.people.find((x) => x.userId === $('handover-to').value);
+  $('handover-btn').disabled = !who;
+  $('handover-what').textContent = !who ? '' : who.name + ' becomes the owner and you stay on as an admin. '
+    + planChangeText({ plan: handover.plan, label: PLAN_LABELS[handover.plan] }, { plan: who.plan, label: who.planLabel }, handover.comped)
+    + (rank(who.plan) < rank('pro') ? ' Admin roles are on Pro and up, so yours is paused there.' : '');
 }
 
 async function renderMembers() {
@@ -276,6 +427,19 @@ function wireManage() {
   });
   $('rating-system').addEventListener('change', async () => {
     try { await apiPost('setLeagueSettings', { ratingSystem: $('rating-system').value }); showStatus('Saved. The leaderboard shows it now.', 'success'); invalidateAllCache(); } catch (err) { showError(err); renderThisLeague(); }
+  });
+  $('handover-to').addEventListener('change', handoverChoice);
+  $('handover-btn').addEventListener('click', async () => {
+    const who = handover.people.find((x) => x.userId === $('handover-to').value);
+    if (!who || !window.confirm('Offer ' + info.name + ' to ' + who.name + '? They have ' + handover.offerDays + ' days to accept.')) return;
+    try {
+      await apiPost('offerLeague', { userId: who.userId });
+      await renderHandover();
+      showStatus('Offered to ' + who.name + '. Tell them to open their Leagues page.', 'success');
+    } catch (err) { showError(err); }
+  });
+  $('handover-back-btn').addEventListener('click', async () => {
+    try { await apiPost('takeBackOffer', {}); await renderHandover(); showStatus('Taken back. The league stays yours.', 'success'); } catch (err) { showError(err); renderHandover(); }
   });
   $('leave-league-btn').addEventListener('click', async () => {
     if (!window.confirm('Leave this league? Your games stay on its leaderboard.')) return;

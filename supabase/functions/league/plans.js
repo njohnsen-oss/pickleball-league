@@ -131,3 +131,82 @@ export function upgradeError(feature, plan) {
   err.upgrade = { feature, plan, needs: lowestPlanWith(feature) };
   return err;
 }
+
+// ---------------------------------------------------------------------
+// Phase 24: which leagues stay open when a person is in, or runs, more
+// than their plan covers (a downgrade, or a trial that ended). Nothing is
+// deleted: the rest wait, read-only, until the plan (or a handover) makes
+// room again.
+//   run   leagues they own. Past the limit, a league is read-only for
+//         everyone in it: leaderboard, history and Wrapped stay open.
+//   play  leagues they're in. Past the limit, they can still see a league
+//         but not log games there. Nobody else notices.
+// Who stays open, in this order: leagues the operator comped (never frozen;
+// they still use a slot), the ones the person picked, the ones that are
+// open now (so nothing flips by itself), the last one played in, the oldest.
+// ---------------------------------------------------------------------
+
+export const SWITCH_DAYS = 30; // how often a person over the limit may change their pick
+
+const time = (iso) => (iso ? Date.parse(iso) || 0 : 0);
+
+function order(rows, kind) {
+  const run = kind === 'run';
+  const score = (r) => [
+    r.comped ? 1 : 0,
+    // A read-only league needs no spot to play in, and the open league they
+    // run comes first: an owner always plays at home.
+    run ? 0 : r.open ? 1 : 0,
+    run ? 0 : r.role === 'owner' ? 1 : 0,
+    (run ? r.keepRun : r.keepPlay) ? 1 : 0,
+    (run ? r.open : !r.viewOnly) ? 1 : 0,
+    time(run ? r.lastGameAt : r.myLastGameAt),
+    -time(run ? r.createdAt : r.joinedAt),
+  ];
+  return rows.map((r) => ({ r, s: score(r) })).sort((a, b) => {
+    for (let i = 0; i < a.s.length; i++) if (a.s[i] !== b.s[i]) return b.s[i] - a.s[i];
+    return a.r.slug < b.r.slug ? -1 : 1;
+  }).map((x) => x.r);
+}
+
+function stayOpen(rows, limit, kind) {
+  const list = order(rows, kind);
+  return new Set(list.filter((r, i) => r.comped || limit === null || i < limit).map((r) => r.slug));
+}
+
+// rows: one per league the person is in (platform-*.js standing()):
+//   { leagueId, slug, name, role, comped, open, viewOnly, keepRun, keepPlay,
+//     lastGameAt, myLastGameAt, createdAt, joinedAt }
+// Returns the same leagues with what each should be on these limits.
+export function shareOut(rows, limits) {
+  const owned = rows.filter((r) => r.role === 'owner');
+  const openRun = stayOpen(owned, limits.maxOwned, 'run');
+  const after = rows.map((r) => ({ ...r, open: r.role === 'owner' ? openRun.has(r.slug) : r.open }));
+  const openPlay = stayOpen(after, limits.maxJoined, 'play');
+  return after.map((r) => ({ ...r, viewOnly: !openPlay.has(r.slug) }));
+}
+
+// What a person past a limit can pick from: { limit, slots, leagues }, or
+// null when everything fits. `slots` leaves out leagues that are always open.
+// `open` on each league is what it is now, or would be on these limits.
+export function choices(rows, limits, kind) {
+  const run = kind === 'run';
+  const limit = run ? limits.maxOwned : limits.maxJoined;
+  const out = shareOut(rows, limits);
+  const mine = out.filter((r) => (run ? r.role === 'owner' : r.open));
+  if (limit === null || mine.length <= limit) return null;
+  const fixed = mine.filter((r) => r.comped || (!run && r.role === 'owner'));
+  const pick = mine.filter((r) => fixed.indexOf(r) === -1);
+  if (!pick.length) return null;
+  return {
+    limit, slots: Math.max(0, limit - fixed.length), always: fixed.map((r) => r.name),
+    leagues: pick.map((r) => ({ slug: r.slug, name: r.name, open: run ? r.open : !r.viewOnly })),
+  };
+}
+
+// The plan an account falls back to when its trial ends, or null when the
+// trial isn't what holds its plan up.
+export function planAfterTrial(account, nowMs) {
+  if (accountPlanSource(account, nowMs) !== 'trial') return null;
+  return accountPlan({ ...account, trialEndsAt: null }, nowMs);
+}

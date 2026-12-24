@@ -287,3 +287,29 @@ Tables league.polls and league.poll_votes (migration phase20_polls). The
 league function's getPolls, createPoll, answerPoll and cancelPoll do the
 work; createPoll sends a push notice to every phone that picked polls in
 that league. Testing steps: POLLS-TESTING.txt. On live since Dec 22, 2026.
+
+12. READ-ONLY LEAGUES, HANDOVERS AND THE OWNER'S OWN CLUB (PHASE 24)
+--------------------------------------------------------------------
+Rules and how to test: TESTING-PLANS.txt part 3.
+Tables  migration phase24_loose_ends: accounts.settled_plan (the plan the
+        account's leagues were last sorted out for), run_picked_at and
+        play_picked_at; leagues.kept_at; memberships.view_only and kept_at;
+        league.handovers (offers, and the record of who took what). A check
+        keeps any league with its own comp plan (FreightWise) open.
+Code    plans.js shareOut() decides what stays open; platform.js settle()
+        applies it; offerLeague, takeBackOffer, answerOffer.
+Order to ship (TEST first, then live only when Noah says):
+  1. select league.take_snapshot();
+  2. apply migration phase24_loose_ends (today's function works with it)
+  3. deploy the league function
+  4. TEST only: supabase/test-only/phase24_test_accounts.sql
+  5. live only: Club for Noah's own account, no end date. It finds him as
+     the owner of FreightWise, so no email is needed:
+       insert into league.accounts (user_id, comp_plan, comp_reason, settled_plan)
+       select owner_user_id, 'club', 'App owner', 'club'
+       from league.leagues where slug = 'freightwise' and owner_user_id is not null
+       on conflict (user_id) do update
+         set comp_plan = 'club', comp_until = null, comp_reason = 'App owner', updated_at = now();
+     Check: select league.account_plan(owner_user_id) from league.leagues
+     where slug = 'freightwise';   (club)
+  6. merge the pull request, so the pages come after the server
