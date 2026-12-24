@@ -29,5 +29,19 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci && npx playwright install --with-deps webkit
       - run: TEST_BROWSER=webkit node run-all.js recaps
-      - if: ${{ !cancelled() }}
-        run: TEST_BROWSER=webkit node run-all.js wrapped
+  # Does the old Wrapped test pass in Safari's engine, here and on main?
+  wrapped-page:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [recaps-iphone-check, main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: tests } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { ref: '${{ matrix.ref }}' }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci && npx playwright install --with-deps webkit
+      - run: TEST_BROWSER=webkit node run-all.js wrapped-page
