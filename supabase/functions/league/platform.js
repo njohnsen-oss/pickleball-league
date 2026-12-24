@@ -251,7 +251,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   // The clock to use for a person: a league they run, else one they're in.
   async function zoneOf(userId) {
     const mine = await store.leaguesOfUser(userId);
-    const home = mine.find((l) => l.role === 'owner') || mine[0];
+    const run = mine.filter((l) => l.role === 'owner');
+    const home = run.find((l) => !isClosed(l)) || run[0] || mine[0];
     return (home && home.timeZone) || LG.DEFAULT_TIME_ZONE;
   }
 
@@ -803,9 +804,10 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const full = await noRoomToRun(user, account);
     if (full) fail(full.message, { upgrade: full.upgrade });
     // Archiving and opening can't pass one spot around several leagues: ones
-    // archived in the last 30 days count here, like switching a pick does.
+    // archived after this one in the last 30 days count here, like switching
+    // a pick does. The last one archived can always be opened right back up.
     const mine = (await store.leaguesOfUser(user.id)).filter((l) => l.role === 'owner' && l.id !== league.id);
-    const recent = mine.filter((l) => l.archivedAt && Date.parse(l.archivedAt) + PL.SWITCH_DAYS * DAY_MS > nowMs());
+    const recent = mine.filter((l) => l.archivedAt && l.archivedAt > league.archivedAt && Date.parse(l.archivedAt) + PL.SWITCH_DAYS * DAY_MS > nowMs());
     const plan = PL.accountPlan(account, nowMs());
     if (recent.length && !PL.under(PL.limitsOf(plan).maxOwned, mine.filter((l) => !l.archivedAt).length + recent.length)) {
       const first = recent.map((l) => l.archivedAt).sort()[0];
