@@ -18,6 +18,7 @@ What's here
   pages/     The real pages in a headless Chrome: phone, TV and watch flows.
   helpers/   fake-backend.js  runs Code.gs against in-memory sheets
              browser.js       blocks any call to the real league backend
+             read-qr.js       reads a drawn QR code back into its link
              check.js         turns what a test saw into pass/fail
   fixtures/  95 real league games with made-up player names.
 

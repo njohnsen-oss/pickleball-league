@@ -104,10 +104,18 @@ Undo after step 6: also delete LEAGUE_MOVED_TO.
 
 6. BACKUPS AND RESTORE
 ----------------------
-Nightly snapshots live in league.snapshots (30 days). To take one now, in
-the SQL editor: select league.take_snapshot();
-Restoring is a short SQL script per table; ask Claude, and take a snapshot
-first. Before big changes, also export with the CLI: supabase db dump.
+Nightly snapshots live in league.snapshots (30 days) and hold every table a
+league would miss (part 13 lists what's left out and why). To take one now,
+in the SQL editor: select league.take_snapshot();
+A league its owner deleted: they bring it back themselves for 30 days
+(Leagues page), or the operator does (plan switcher).
+One whole league that is gone, from a backup:
+  select id, taken_at from league.snapshots order by id desc;
+  select league.restore_league(<id>, '<web address>');
+It refuses if a league has that address now, so it can't write over one.
+Anything smaller is a short SQL script per table; ask Claude, and take a
+snapshot first. Before big changes, also export with the CLI: supabase db
+dump.
 
 
 7. KNOWN DIFFERENCES FROM CODE.GS
@@ -313,3 +321,54 @@ Order to ship (TEST first, then live only when Noah says):
      Check: select league.account_plan(owner_user_id) from league.leagues
      where slug = 'freightwise';   (club)
   6. merge the pull request, so the pages come after the server
+
+13. THE EIGHT PLAN GAPS (PHASE 25)
+----------------------------------
+What people see and how to test it: TESTING-PLANS.txt parts 3 and 5.
+Tables  migration phase25_plan_gaps, in one piece:
+  leagues            comp_until, archived_at, deleted_at, invite_on (on),
+                     tv_invite (off)
+  accounts           trial_reminded (3 or 1: the last reminder sent)
+  push_subscriptions user_id (whose phone), and a new kind 'mine': news for
+                     one person. Phones that already have notices on get it.
+  activity           who changed what, for owners and admins; kept a year
+  job_tokens         one-time tokens for the hourly job
+  app_text           function_url, written by the league function itself
+  FreightWise can't be archived, deleted or given an end date: refused by
+  name in the function, and by a check in the database. No league row can
+  be removed for good unless its owner deleted it 30 days ago.
+Backups take_snapshot() now also holds polls, votes, handover offers,
+        check-ins, invite links, brackets used, notification sign-ups,
+        activity, usernames, names and flags. Left out on purpose: live
+        games, saved answers, passcode tries and job tokens (gone in hours
+        or days), plan limits and app_text (made again by the migrations and
+        the function), and the snapshots themselves. tests/unit/
+        backups.test.js fails when a new table is in neither list.
+Jobs    pg_cron, in the database's own clock (UTC):
+  league-hourly-reminders  5 past the hour: run_reminders(). Only when a
+        trial has 3 days or 1 day left does it call the league function
+        (runJob), with a token that works once. Notices go out from 9 AM to
+        8 PM by the league's clock.
+  league-nightly-tidy      3:30 AM Central: leagues deleted 30 days ago go
+        for good, and activity older than a year goes.
+  Look at what ran: select * from cron.job_run_details order by start_time
+  desc limit 20;  Stop one: select cron.unschedule('<name>');
+Code    leagues.js (web addresses, time zones, notice words), activity.js
+        (what a change is called), platform.js (closing, invites, reminders,
+        the switcher), push.js createPersonSender; pages: js/invite.js,
+        js/leagues.js, js/league.js (strips), js/live-view.js (TV code).
+Order to ship (TEST first, then live only when Noah says):
+  1. select league.take_snapshot();
+  2. apply migration phase25_plan_gaps (today's function works with it)
+  3. deploy the league function. It saves its own address when it first
+     answers; check: select * from league.app_text;
+  4. TEST only: supabase/test-only/phase25_test_accounts.sql
+  5. live only: the plan switcher for Noah's own account. It finds him as
+     the owner of FreightWise, so no email is needed:
+       update league.accounts a set is_operator = true, updated_at = now()
+       from league.leagues l
+       where l.slug = 'freightwise' and a.user_id = l.owner_user_id;
+     Check: select count(*) from league.accounts where is_operator;   (1)
+  6. merge the pull request, so the pages come after the server
+To undo: point the function back at the last release. The new columns and
+tables can stay; the function before this one doesn't read them.
