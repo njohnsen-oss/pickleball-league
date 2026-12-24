@@ -15,7 +15,7 @@ import { createMemoryPlatformStore } from '../supabase/functions/league/platform
 import { PLAN_LIMITS, monthKey } from '../supabase/functions/league/plans.js';
 import { todayIn } from '../supabase/functions/league/polls.js';
 
-const STATE_KEY = 'pickleballDemo:v3'; // v3: Phase 20 polls
+const STATE_KEY = 'pickleballDemo:v4'; // v4: Phase 24 downgraded accounts
 const DEMO_CODE = '000000'; // the "emailed" code in the practice copy
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -109,13 +109,16 @@ const ACCOUNTS = [
   { key: 'scorer', label: 'Pro Scorer', email: 'pro.scorer@example.com' },
   { key: 'player', label: 'Pat Player', email: 'pat.player@example.com' },
   { key: 'newbie', label: 'New Person', email: 'new.person@example.com' },
+  // Phase 24: both had Pro and are on Free now, with more leagues than it covers.
+  { key: 'dropped', label: 'Downgraded Owner', email: 'downgraded.owner@example.com', comp: 'pro' },
+  { key: 'droppedPlayer', label: 'Downgraded Player', email: 'downgraded.player@example.com', comp: 'pro' },
 ];
 
 const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kai', 'Lane', 'Morgan', 'Noel', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sage', 'Tatum'];
 const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
 
 async function seed() {
-  const state = { version: 3, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
+  const state = { version: 4, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
   world = build(state);
   const { pstore, auth, handle } = world;
   const id = {};
@@ -190,6 +193,24 @@ async function seed() {
   // Pro Owner has used 1 of their 2 brackets this month.
   await pstore.logBracket(id.pro, pro.id, monthKey(Date.now(), 'America/Chicago'));
 
+  // Phase 24: an owner of three leagues and a player in two, both back on
+  // Free. The last league played in stays open; the rest wait.
+  for (const [i, name] of ['Downgrade One', 'Downgrade Two', 'Downgrade Three'].entries()) {
+    const made = await must({ action: 'createLeague', session: tok.dropped, name, playerName: 'Dana Downgrade' });
+    const slug = made.league.slug;
+    for (const player of names(['One', 'Two', 'Three'][i], 5)) await must({ action: 'addPlayer', league: slug, session: tok.dropped, name: player });
+    const p = names(['One', 'Two', 'Three'][i], 4);
+    for (let g = 0; g < 3; g++) await must({ action: 'logGame', league: slug, session: tok.dropped, date: new Date(Date.now() - (10 - i * 3 - g) * DAY).toISOString(), format: 'Doubles', sideAPlayers: [p[0], p[1]], sideBPlayers: [p[2], p[3]], scoreA: 11, scoreB: 5 + g });
+  }
+  for (const k of ['pro', 'club']) {
+    const code = (await pstore.leagueBySlug(slugs[k])).inviteCode;
+    await must({ action: 'joinLeague', session: tok.droppedPlayer, code, playerName: 'Devon Downgrade' });
+  }
+  for (const k of ['dropped', 'droppedPlayer']) {
+    await pstore.saveAccount(id[k], { compPlan: null, compReason: null, trialStartedAt: new Date(Date.now() - 30 * DAY).toISOString(), trialEndsAt: new Date(Date.now() - 16 * DAY).toISOString() });
+    await must({ action: 'myAccount', session: tok[k] }); // sorts their leagues out
+  }
+
   // Phase 20: "Who's playing?" polls, two days out, with a few answers.
   // Pat Player and the owners haven't answered, so there's one to try.
   const inDays = (d) => todayIn(Date.now() + d * DAY, 'America/Chicago');
@@ -212,7 +233,7 @@ async function ready() {
   if (world) return world;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
-  if (saved && saved.version === 3) {
+  if (saved && saved.version === 4) {
     world = build(saved);
     return world;
   }

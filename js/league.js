@@ -53,6 +53,8 @@ function applyLeagueInfo(info) {
   ['elo', 'pickle'].forEach((r) => body.classList.toggle('rating-' + r, rating === r));
   body.classList.toggle('other-league', !isDefaultLeague());
   body.classList.toggle('league-locked', Boolean(info && info.locked));
+  body.classList.toggle('league-read-only', Boolean(info && info.readOnly));
+  renderClosedStrip(info);
   // A spot marked data-plan-gate="<feature>" shows the upgrade card when the
   // league's plan lacks that feature (and is empty otherwise).
   document.querySelectorAll('[data-plan-gate]').forEach((el) => {
@@ -66,6 +68,32 @@ function applyLeagueInfo(info) {
     if (u.bracketsPerMonth) usage.textContent = (u.bracketsThisMonth || 0) + ' of ' + u.bracketsPerMonth + ' brackets used this month. Club has no limit.';
   }
   document.dispatchEvent(new CustomEvent(LEAGUE_INFO_EVENT, { detail: { info } }));
+}
+
+// Phase 24: a league waiting read-only because its owner runs more than their
+// plan covers, or one you can only look at because you're in more than yours.
+function closedLeagueText(info) {
+  if (info.readOnly) {
+    return info.myRole === 'owner'
+      ? 'This league is read-only: you run more leagues than your plan covers. Everything is still here. Pick which one stays open, hand one over, or upgrade.'
+      : 'This league is read-only for now, because its owner’s plan covers fewer leagues. The leaderboard, history and Wrapped are still here.';
+  }
+  return 'You can see everything here but not log games: you’re in more leagues than your plan covers.';
+}
+
+function renderClosedStrip(info) {
+  const old = document.getElementById('league-closed');
+  const banner = document.getElementById('league-banner');
+  if (old) old.remove();
+  if (!info || !(info.readOnly || info.viewOnly) || !banner) return;
+  // The Leagues page says it on its own cards; the TV board stays as it is.
+  if (/(^|\/)(live-view|leagues)\.html$/.test(window.location.pathname)) return;
+  const strip = document.createElement('a');
+  strip.id = 'league-closed';
+  strip.className = 'league-closed';
+  strip.href = 'leagues.html';
+  strip.textContent = closedLeagueText(info);
+  (document.getElementById('league-switch') || banner).insertAdjacentElement('afterend', strip);
 }
 
 let leagueInfoLoad = null;

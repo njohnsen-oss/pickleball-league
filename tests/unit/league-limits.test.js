@@ -309,7 +309,7 @@ const S = 'scorer-test-only';
     for (const p of [full, ann]) await w.post({ action: 'setMemberRole', league: l.slug, session: dot.token, userId: p.id, role: 'admin' });
     await w.league(full, 'Fay League');
     await w.pstore.saveAccount(full.id, { compPlan: null, trialEndsAt: now().toISOString() });
-    ok(!err(await w.post({ action: 'deleteMyAccount', session: dot.token })), 'the owner deletes their account');
+    ok(!err(await w.post({ action: 'deleteMyAccount', league: l.slug, session: dot.token })), 'the owner deletes their account');
     ok((await w.info(l.slug, ann)).myRole === 'owner', 'the league goes to the longest-serving admin with room');
     const left = await w.pstore.leagueBySlug(solo.slug);
     ok(left && left.ownerUserId === null, 'a league with no admin is kept, for the operator to give an owner');
