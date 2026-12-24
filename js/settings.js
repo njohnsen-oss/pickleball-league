@@ -59,14 +59,26 @@ async function postToUrl(url, action, payload) {
   return data;
 }
 
+// The page to go back to (config.js puts it in the link). Only a page of this
+// app: a link can be made by anyone.
 function getReturnTo() {
   const returnTo = new URLSearchParams(window.location.search).get('returnTo');
-  return returnTo || null;
+  if (!returnTo) return null;
+  try {
+    const page = new URL(returnTo, window.location.href);
+    return page.origin === window.location.origin && /^https?:$/.test(page.protocol) ? page.href : null;
+  } catch (err) {
+    return null;
+  }
 }
 
 function refreshPasscodeStatus() {
   const statusEl = document.getElementById('passcode-status');
-  const role = unlockedRole();
+  const role = passcodeRole();
+  if (!role && unlockedRole()) {
+    statusEl.textContent = 'You’re signed in as ' + (unlockedRole() === 'admin' ? 'an admin' : 'a scorekeeper') + ', so this phone needs no passcode.';
+    return;
+  }
   statusEl.textContent = role === 'scorer'
     ? 'Scorekeeper passcode remembered in this browser (records games only).'
     : role ? 'Admin passcode remembered in this browser.' : 'Not set in this browser.';
@@ -204,7 +216,8 @@ function initSettingsPage() {
 
     let fixMessage;
     try {
-      const passcode = localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY) || await promptForPasscode();
+      // The address in the box can be another server: its passcode is asked for.
+      const passcode = (url === APPS_SCRIPT_URL && localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY)) || await promptForPasscode();
       const result = await postToUrl(url, 'setupSheet', { passcode });
       fixMessage = result.fixed.join(' ');
     } catch (err) {
@@ -264,7 +277,7 @@ function initSettingsPage() {
         ? 'Ratings recalculated.'
         : `Ratings recalculated. League confidence is now ${confidence}%.`;
     } catch (err) {
-      if (/passcode/i.test(err.message)) clearStoredPasscode();
+      if (passcodeRefused(err.message)) clearStoredPasscode();
       statusEl.className = 'status error';
       statusEl.textContent = 'Error: ' + err.message;
     } finally {
@@ -303,7 +316,7 @@ function initSettingsPage() {
       statusEl.className = 'status success';
       statusEl.textContent = 'Saved.';
     } catch (err) {
-      if (/passcode/i.test(err.message)) clearStoredPasscode();
+      if (passcodeRefused(err.message)) clearStoredPasscode();
       statusEl.className = 'status error';
       statusEl.textContent = 'Error: ' + err.message;
     }
@@ -350,7 +363,7 @@ async function loadPlayerGamesNow() {
     });
     statusEl.style.display = 'none';
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.style.display = 'block';
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not load games added by players: ' + err.message;
@@ -371,7 +384,7 @@ async function undoPlayerGame(g, btn) {
     statusEl.textContent = 'Undone: ' + g.Summary + '.';
     await loadPlayerGames();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.style.display = 'block';
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not undo: ' + err.message;

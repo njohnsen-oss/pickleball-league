@@ -132,6 +132,8 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
   js/api.js       GET/POST to the backend, with a local cache.
   js/admin.js     Unlock: passcode kept on the device in localStorage
                   ("pickleballAdminPasscode", role in "pickleballAdminRole").
+                  Those names are the live league's; any other server (TEST,
+                  the practice copy) adds its address to them (Phase 28).
   js/live-score.js   THE scoring engine (rally scoring, 0-0-2 start, side outs,
                      win by 2, game point). Also loads in Node for tests.
   js/live-game.js    phone scorer: setup, taps, undo, save, rematch, TV link,

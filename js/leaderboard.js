@@ -144,8 +144,8 @@ function renderCalibration() {
     return `<a class="calibration-card" href="${url}">
       <div class="calibration-rank">${i + 1}</div>
       <div class="calibration-main">
-        <div class="calibration-match">${r.PlayerA} <span>vs</span> ${r.PlayerB}</div>
-        <div class="calibration-reason">${r.Reason}</div>
+        <div class="calibration-match">${escapeAttr(r.PlayerA)} <span>vs</span> ${escapeAttr(r.PlayerB)}</div>
+        <div class="calibration-reason">${escapeAttr(r.Reason)}</div>
         <div class="calibration-odds">Model: ${r.ExpectedA}% / ${r.ExpectedB}%</div>
       </div>
       <div class="calibration-priority">${priorityLabel(r.PriorityScore)}</div>
@@ -196,7 +196,7 @@ function leaderboardRow(v) {
   tr.innerHTML = `
     <td class="rank">${v.rank}</td>
     <td class="player-column">
-      <a class="player-link" href="${v.profileUrl}">${p.Name}</a>${streakBadgeHtml(p.Streak || 0)}
+      <a class="player-link" href="${v.profileUrl}">${escapeAttr(p.Name)}</a>${streakBadgeHtml(p.Streak || 0)}
       ${provisionalBadgeHtml(p)}
     </td>
     <td class="numeric-column elo-only"><strong>${v.elo}</strong></td>
@@ -227,7 +227,7 @@ function playerCardHtml(v, isOpen) {
       <span class="pc-rank">${v.rank}</span>
       <span class="pc-avatar" aria-hidden="true">${initialsFor(p.Name)}</span>
       <span class="pc-identity">
-        <span class="pc-name">${p.Name}${streakBadgeHtml(p.Streak || 0)}${provisionalBadgeHtml(p)}</span>
+        <span class="pc-name">${escapeAttr(p.Name)}${streakBadgeHtml(p.Streak || 0)}${provisionalBadgeHtml(p)}</span>
         <span class="pc-line">
           <span class="pc-record">${v.record}</span>
           <span class="pc-sep" aria-hidden="true">·</span>

@@ -1,10 +1,15 @@
 // Phase 17: player ids that have a signed-in account, loaded for the admin.
 let linkedPlayerIds = new Set();
 
+// A name is whatever someone typed when they joined: shown as text, never as code.
+function escName(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderRow(p, archived) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><a class="player-link" href="player.html?name=${encodeURIComponent(p.Name)}">${p.Name}</a></td>
+    <td><a class="player-link" href="player.html?name=${encodeURIComponent(p.Name)}">${escName(p.Name)}</a></td>
     <td>${Math.round(p.Elo)}</td>
     <td class="admin-only"><div class="player-admin-actions"></div></td>
   `;
@@ -51,6 +56,10 @@ function inviteLinkFor(code) {
   url.search = '';
   url.hash = '';
   url.searchParams.set('claim', code);
+  // The league rides along too (Phase 28): the code only works in the league
+  // that made it, and the player's phone opens on FreightWise, or on whichever
+  // league it looked at last.
+  if (typeof currentLeagueSlug === 'function') url.searchParams.set('league', currentLeagueSlug() || DEFAULT_LEAGUE_SLUG);
   // The TEST link (or any other data source) rides along, so the invite
   // signs in to the same league.
   if (typeof DEFAULT_API_URL === 'string' && APPS_SCRIPT_URL !== DEFAULT_API_URL) url.searchParams.set('api', APPS_SCRIPT_URL);
@@ -73,6 +82,7 @@ function showInvite(name, link, expiresAt, alreadyLinked) {
   input.readOnly = true;
   input.value = link;
   input.id = 'invite-link';
+  input.setAttribute('aria-label', 'Invite link');
   input.addEventListener('focus', () => input.select());
   const row = document.createElement('div');
   row.className = 'button-row';
@@ -118,7 +128,7 @@ async function createInvite(p, btn) {
     const res = await apiPost('createInvite', { passcode, playerId: p.PlayerId });
     showInvite(res.player.Name, inviteLinkFor(res.code), res.expiresAt, res.alreadyLinked);
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not make an invite for ' + p.Name + ': ' + err.message;
   } finally {
@@ -139,7 +149,7 @@ async function unlinkPlayer(p, btn) {
     statusEl.textContent = p.Name + '’s account is unlinked.';
     await loadPlayersList();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Could not unlink ' + p.Name + ': ' + err.message;
   } finally {
@@ -200,7 +210,7 @@ async function setArchived(playerId, name, archived, btn) {
     statusEl.textContent = `${name} ${archived ? 'archived' : 'unarchived'}.`;
     await loadPlayersList();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     btn.disabled = false;
     btn.textContent = originalText;
     statusEl.className = 'status error';
@@ -208,7 +218,9 @@ async function setArchived(playerId, name, archived, btn) {
   }
 }
 
+let addingPlayer = false; // a double tap adds them once, instead of saying "already on the list" about the first tap
 document.getElementById('add-btn').addEventListener('click', async () => {
+  if (addingPlayer) return;
   const statusEl = document.getElementById('status');
   const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
 
@@ -220,6 +232,7 @@ document.getElementById('add-btn').addEventListener('click', async () => {
 
   statusEl.className = 'status';
   statusEl.textContent = 'Saving…';
+  addingPlayer = true;
 
   try {
     const passcode = await getOrPromptPasscode();
@@ -235,9 +248,11 @@ document.getElementById('add-btn').addEventListener('click', async () => {
     document.getElementById('name').value = '';
     await loadPlayersList();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Error: ' + err.message;
+  } finally {
+    addingPlayer = false;
   }
 });
 

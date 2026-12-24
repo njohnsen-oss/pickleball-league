@@ -203,8 +203,8 @@ function openTeamSheet(sheetState) {
 function closeTeamSheet() {
   const el = $t('team-sheet');
   el.classList.remove('open');
-  setTimeout(() => { el.hidden = true; }, 200);
   teamSheet = null;
+  setTimeout(() => { if (!teamSheet) el.hidden = true; }, 200); // unless it opened again meanwhile
 }
 
 function showTeamStatus(kind, text) {
@@ -234,7 +234,7 @@ async function saveTeamSheet() {
     closeTeamSheet();
     renderTeams();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showTeamStatus('error', 'Not saved: ' + err.message);
   } finally {
     btn.disabled = false;
@@ -256,7 +256,7 @@ async function removeTeamFromSheet() {
     closeTeamSheet();
     renderTeams();
   } catch (err) {
-    if (/passcode/i.test(err.message)) clearStoredPasscode();
+    if (passcodeRefused(err.message)) clearStoredPasscode();
     showTeamStatus('error', 'Not removed: ' + err.message);
   } finally {
     btn.disabled = false;

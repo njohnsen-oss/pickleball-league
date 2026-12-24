@@ -229,6 +229,10 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     async forgetPhones(endpoints) {
       db.leagues.forEach((l) => { const s = storeFor(l.slug).db; s.pushSubscriptions = s.pushSubscriptions.filter((x) => endpoints.indexOf(x.endpoint) === -1); });
     },
+    async forgetPhonesIn(leagueId, userId) {
+      const s = storeFor(league(leagueId).slug).db;
+      s.pushSubscriptions = s.pushSubscriptions.filter((x) => x.userId !== userId);
+    },
     async trialsEnding(nowIso, soonIso) {
       return clone(Object.values(db.accounts).filter((a) => a.trialEndsAt && a.trialEndsAt > nowIso && a.trialEndsAt <= soonIso));
     },

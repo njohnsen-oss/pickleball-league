@@ -105,7 +105,7 @@ function leagueLink(slug) {
   const url = new URL('index.html', window.location.href);
   url.search = '';
   url.hash = '';
-  if (slug && slug !== DEFAULT_LEAGUE_SLUG) url.searchParams.set('league', slug);
+  if (slug) url.searchParams.set('league', slug); // FreightWise too (Phase 28), for a phone that looked at another league last
   if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== DEFAULT_API_URL) url.searchParams.set('api', APPS_SCRIPT_URL);
   return url.toString();
 }
@@ -448,7 +448,8 @@ async function renderThisLeague() {
   if (!manage) return;
   renderInvite();
   fillZones($('league-time-zone'), info.timeZone || 'America/Chicago');
-  $('league-address').textContent = leagueLink(info.slug).replace(/^https?:\/\//, '').replace('/index.html', '/').replace(/[?&]api=[^&]*/, '');
+  $('league-address').textContent = leagueLink(info.slug).replace(/^https?:\/\//, '').replace('/index.html', '/').replace(/[?&]api=[^&]*/, '')
+    .replace('?league=' + DEFAULT_LEAGUE_SLUG, ''); // FreightWise shows as the plain address, as before
   renderClose();
   if ($('activity').open) renderActivity(true);
   $('league-public').checked = Boolean(info.isPublic);
@@ -613,6 +614,7 @@ async function renderMembers() {
       sel.addEventListener('change', async () => {
         try {
           await apiPost('setMemberRole', { userId: m.userId, role: sel.value });
+          m.role = sel.value; // what to go back to if the next change doesn't save
           showStatus(who + ' is now ' + ROLE_NAMES[sel.value].toLowerCase() + '.', 'success');
         } catch (err) {
           sel.value = m.role;

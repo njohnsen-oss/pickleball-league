@@ -23,7 +23,7 @@ function page({ api = LIVE, href = 'https://site.example.test/pickleball-league/
     URL, URLSearchParams, Date: FakeDate, JSON, Math, console,
     window: { location: new URL(href) },
     localStorage: { getItem: (k) => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); }, removeItem: (k) => { delete saved[k]; } },
-    APPS_SCRIPT_URL: api, DEFAULT_API_URL: LIVE,
+    APPS_SCRIPT_URL: api, DEFAULT_API_URL: LIVE, DEFAULT_LEAGUE_SLUG: 'freightwise',
     currentLeagueSlug: () => league, isDefaultLeague: () => !league || league === 'freightwise',
   });
   vm.runInContext(read('js/vendor/qrcode.min.js') + '\n' + read('js/invite.js'), ctx);
@@ -63,9 +63,9 @@ live.run("savePendingJoin('ABC234')");
 live.run("savePendingJoin('')");
 same(live.run('pendingJoin()'), '', 'cleared');
 
-// 4. "Follow on your phone": FreightWise's code is as it was; other leagues
-// are named in theirs, or the phone would open FreightWise.
-same(live.run('liveViewUrl()'), 'https://site.example.test/pickleball-league/live-view.html?api=' + encodeURIComponent(LIVE), 'FreightWise: unchanged');
+// 4. "Follow on your phone": the link names its league, FreightWise too, or the
+// phone would open whichever league it looked at last.
+same(live.run('liveViewUrl()'), 'https://site.example.test/pickleball-league/live-view.html?api=' + encodeURIComponent(LIVE) + '&league=freightwise', 'FreightWise is named');
 const other = page({ league: 'tuesday-dinkers' });
 same(new URL(other.run('liveViewUrl()')).searchParams.get('league'), 'tuesday-dinkers', 'another league is named');
 same(readQr(pathOf(other.run('qrSvg(liveViewUrl())'))), other.run('liveViewUrl()'), 'and its QR code opens it');

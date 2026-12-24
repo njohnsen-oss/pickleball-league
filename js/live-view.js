@@ -62,14 +62,23 @@ function gameKey(live) {
 
 // ---------- polling ----------
 
+// Only the newest question to the league counts (Phase 28). Coming back to
+// this page asks again right away, while an older question can still be
+// waiting for its answer (up to 12 s); without this each return left one more
+// round of questions running side by side.
+let pollTurn = 0;
+
 async function poll() {
   if (VIEW_TRY) return;
   clearTimeout(pollTimer);
   pollTimer = null;
+  pollTurn += 1;
+  const turn = pollTurn;
   const started = performance.now();
   const since = snapshot && snapshot.version && !failures ? snapshot.version : '';
   try {
     const data = await withTimeout(apiGet('getLive', since ? { since } : null), VIEW_TIMEOUT_MS);
+    if (turn !== pollTurn) return;
     if (since) longPollWorks = !((data && data.version) === since && performance.now() - started < 1500);
     const rt = window.liveViewStats.roundTrips;
     rt.push(Math.round(performance.now() - started));
@@ -79,6 +88,7 @@ async function poll() {
     lastOkAt = Date.now();
     apply(data || {});
   } catch (err) {
+    if (turn !== pollTurn) return;
     failures += 1;
     lastError = /Unknown action/i.test(err.message)
       ? 'The live display isn’t switched on in the league backend yet.'
