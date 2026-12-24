@@ -17,6 +17,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     flags: {},
     polls: [], // Phase 20: { id, leagueId, createdBy, date, startTime, minutes, note, closesAt, cancelledAt, createdAt }
     pollVotes: [], // { pollId, userId, answer, answeredAt }
+    handovers: [], // Phase 24: { id, leagueId, fromUserId, toUserId, createdAt, expiresAt, closedAt, accepted }
   };
   let n = 0;
 
@@ -35,7 +36,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
   return {
     // For tests: add a league that already exists (like FreightWise).
     seedLeague(row) {
-      const l = { id: 'L' + (n += 1), ownerUserId: null, compPlan: null, ratingSystem: 'elo', isPublic: false, inviteCode: null, timeZone: 'America/Chicago', status: 'active', ...row };
+      const l = { id: 'L' + (n += 1), ownerUserId: null, compPlan: null, ratingSystem: 'elo', isPublic: false, inviteCode: null, timeZone: 'America/Chicago', status: 'active', createdAt: now().toISOString(), ...row };
       db.leagues.push(l);
       return clone(l);
     },
@@ -44,6 +45,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
 
     async leagueBySlug(slug) { return clone(db.leagues.find((l) => l.slug === slug) || null); },
     async leagueByInvite(code) { return clone(db.leagues.find((l) => l.inviteCode === code) || null); },
+    async leagueById(id) { return clone(league(id) || null); },
     async allLeagues() { return clone(db.leagues); },
 
     async createLeague(row) {
@@ -57,6 +59,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     async updateLeague(id, patch) {
       const l = league(id);
       ['isPublic', 'ratingSystem', 'inviteCode', 'compPlan', 'name', 'status'].forEach((k) => { if (k in patch) l[k] = patch[k]; });
+      if (patch.compPlan) l.status = 'active'; // a comped league is never read-only
     },
 
     async account(userId) { return clone(db.accounts[userId] || null); },
@@ -73,10 +76,10 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
 
     async membership(leagueId, userId) {
       const m = db.memberships.find((x) => x.leagueId === leagueId && x.userId === userId);
-      return m ? { role: m.role, joinedAt: m.joinedAt } : null;
+      return m ? { role: m.role, joinedAt: m.joinedAt, viewOnly: m.viewOnly === true } : null;
     },
     async leaguesOfUser(userId) {
-      return db.memberships.filter((m) => m.userId === userId).map((m) => ({ ...clone(league(m.leagueId)), role: m.role }));
+      return db.memberships.filter((m) => m.userId === userId).map((m) => ({ ...clone(league(m.leagueId)), role: m.role, viewOnly: m.viewOnly === true }));
     },
     async addMembership(leagueId, userId, role) {
       if (db.memberships.some((m) => m.leagueId === leagueId && m.userId === userId)) throw new Error('Already a member');
@@ -94,6 +97,61 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
       if (m) m.role = 'owner';
       else db.memberships.push({ leagueId, userId, role: 'owner', joinedAt: now().toISOString() });
       league(leagueId).ownerUserId = userId;
+      league(leagueId).keptAt = null;
+    },
+
+    // ---- Phase 24: what stays open past a plan's limits (plans.js shareOut) ----
+    async standing(userId) {
+      const out = [];
+      for (const m of db.memberships.filter((x) => x.userId === userId)) {
+        const l = league(m.leagueId);
+        const [games, me] = await storeFor(l.slug).read(async (t) => [await t.games(), await t.playerOfUser(userId)]);
+        const last = (list) => list.map((g) => new Date(g.Date).toISOString()).sort().pop() || null;
+        const mine = me ? games.filter((g) => [g.SideA_Player1, g.SideA_Player2, g.SideB_Player1, g.SideB_Player2].indexOf(me.Name) !== -1) : [];
+        out.push({
+          leagueId: l.id, slug: l.slug, name: l.name, role: m.role, comped: Boolean(l.compPlan), open: l.status !== 'read_only',
+          viewOnly: m.viewOnly === true, keepRun: Boolean(l.keptAt), keepPlay: Boolean(m.keptAt),
+          lastGameAt: last(games), myLastGameAt: last(mine), createdAt: l.createdAt || null, joinedAt: m.joinedAt,
+        });
+      }
+      return out;
+    },
+    async applyStanding(userId, { plan, leagues, members, clearRun, clearPlay }) {
+      leagues.forEach((x) => { league(x.leagueId).status = x.open ? 'active' : 'read_only'; });
+      members.forEach((x) => { db.memberships.forEach((m) => { if (m.leagueId === x.leagueId && m.userId === userId) m.viewOnly = x.viewOnly; }); });
+      if (clearRun) db.leagues.forEach((l) => { if (l.ownerUserId === userId) l.keptAt = null; });
+      if (clearPlay) db.memberships.forEach((m) => { if (m.userId === userId) m.keptAt = null; });
+      const a = db.accounts[userId];
+      if (a) Object.assign(a, { settledPlan: plan }, clearRun ? { runPickedAt: null } : {}, clearPlay ? { playPickedAt: null } : {});
+    },
+    async setKeeps(userId, kind, leagueIds) {
+      const at = (id) => (leagueIds.indexOf(id) !== -1 ? now().toISOString() : null);
+      if (kind === 'run') db.leagues.forEach((l) => { if (l.ownerUserId === userId) l.keptAt = at(l.id); });
+      else db.memberships.forEach((m) => { if (m.userId === userId) m.keptAt = at(m.leagueId); });
+    },
+    async viewOnlyPeople(leagueIds) {
+      const ids = db.memberships.filter((m) => leagueIds.indexOf(m.leagueId) !== -1).map((m) => m.userId);
+      return [...new Set(ids)].filter((id) => db.memberships.some((m) => m.userId === id && m.viewOnly));
+    },
+
+    // ---- Phase 24: handing a league to someone else ----
+    async memberAccounts(leagueId) {
+      return db.memberships.filter((m) => m.leagueId === leagueId)
+        .map((m) => ({ userId: m.userId, role: m.role, joinedAt: m.joinedAt, owned: db.memberships.filter((o) => o.userId === m.userId && o.role === 'owner').length, account: clone(db.accounts[m.userId] || null) }));
+    },
+    async openOffer(leagueId, nowIso) { return clone(db.handovers.find((h) => h.leagueId === leagueId && !h.closedAt && h.expiresAt > nowIso) || null); },
+    async offersTo(userId, nowIso) { return clone(db.handovers.filter((h) => h.toUserId === userId && !h.closedAt && h.expiresAt > nowIso)); },
+    async createOffer(row) {
+      const at = now().toISOString();
+      db.handovers.forEach((h) => { if (h.leagueId === row.leagueId && !h.closedAt) h.closedAt = at; });
+      db.handovers.push({ id: 'h' + (db.handovers.length + 1), createdAt: at, closedAt: null, accepted: false, ...row });
+    },
+    async closeOffer(id, accepted) { db.handovers.forEach((h) => { if (h.id === id && !h.closedAt) Object.assign(h, { closedAt: now().toISOString(), accepted }); }); },
+    // The database does this by itself when an account is deleted.
+    async dropUser(userId) {
+      db.memberships = db.memberships.filter((m) => m.userId !== userId);
+      db.leagues.forEach((l) => { if (l.ownerUserId === userId) l.ownerUserId = null; });
+      delete db.accounts[userId];
     },
     async members(leagueId) {
       const s = storeFor(league(leagueId).slug);

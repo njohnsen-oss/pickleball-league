@@ -33,7 +33,12 @@ const SIGN_IN_AGAIN = 'Your sign-in has run out. Sign in again.';
 const PRIVATE_LEAGUE = 'This league is private. Sign in and join it to see it.';
 const NOT_STAFF = 'Only the league’s owner, admins or scorers can do that.';
 const NOT_ADMIN = 'Only the league’s owner or an admin can do that.';
+const READ_ONLY = 'This league is read-only until its owner upgrades again.';
 const DAY_MS = 24 * 60 * 60 * 1000;
+const OFFER_DAYS = 7; // how long an offer to hand over a league waits (Phase 24)
+// What counts as logging a game (Phase 24): a person past "leagues you can
+// be in" keeps everything else in a league they can only look at.
+const RECORD_ACTIONS = ['logGame', 'pushLive', 'liveTap', 'liveSave', 'liveRematch'];
 
 // Reads a player who isn't staff may still make, plus the account actions
 // that handler.js already checks itself.
@@ -69,9 +74,148 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     return (await store.account(userId)) || { userId, compPlan: null, compUntil: null, trialEndsAt: null, trialStartedAt: null, isOperator: false, isTest: false, label: '' };
   }
 
+  const owners = new WeakMap(); // league record -> its owner's account, when it was just read
+
   async function planOfLeague(league) {
-    const owner = league.ownerUserId ? await store.account(league.ownerUserId) : null;
+    const owner = owners.has(league) ? owners.get(league) : league.ownerUserId ? await store.account(league.ownerUserId) : null;
     return PL.leaguePlan(league, owner, nowMs());
+  }
+
+  // ---- Leagues past a plan's limits (Phase 24) ----
+  // An account's leagues are sorted out (plans.js shareOut) whenever its plan
+  // isn't the one they were last sorted for: a downgrade, an upgrade, or a
+  // trial that ran out, which nothing announces. It happens on the next
+  // visit, so no job has to watch the clock.
+
+  const isDue = (account) => Boolean(account) && PL.accountPlan(account, nowMs()) !== (account.settledPlan || 'free');
+
+  async function standingOf(userId) {
+    // FreightWise never freezes, whatever its plan row says.
+    return (await store.standing(userId)).map((r) => (r.slug === defaultSlug ? { ...r, comped: true } : r));
+  }
+
+  async function settle(userId) {
+    const plan = PL.accountPlan(await store.account(userId), nowMs());
+    const was = await standingOf(userId);
+    const next = PL.shareOut(was, PL.limitsOf(plan));
+    const leagues = next.filter((r, i) => r.role === 'owner' && r.open !== was[i].open);
+    const members = next.filter((r, i) => r.viewOnly !== was[i].viewOnly);
+    const shut = (rows) => rows.some((r) => r.role === 'owner' && !r.open);
+    const looking = (rows) => rows.some((r) => r.viewOnly);
+    await store.applyStanding(userId, {
+      plan, leagues, members,
+      // Everything is open again: an old pick shouldn't decide the next time.
+      clearRun: shut(was) && !shut(next),
+      clearPlay: looking(was) && !looking(next),
+    });
+    // A league that closed or opened may free or fill a spot for a member
+    // who is past their own limit.
+    if (leagues.length) {
+      for (const id of await store.viewOnlyPeople(leagues.map((l) => l.leagueId))) if (id !== userId) await settle(id);
+    }
+  }
+
+  async function freshAccount(userId) {
+    const account = await accountOf(userId);
+    if (!isDue(account)) return account;
+    await settle(userId);
+    return accountOf(userId);
+  }
+
+  // The league named in a request, with its owner's leagues sorted out.
+  async function freshLeague(slug) {
+    const league = await leagueOrFail(slug);
+    if (!league.ownerUserId) return league;
+    const owner = await store.account(league.ownerUserId);
+    if (isDue(owner)) {
+      await settle(league.ownerUserId);
+      return leagueOrFail(slug);
+    }
+    owners.set(league, owner);
+    return league;
+  }
+
+  function neverCloses(league) {
+    return Boolean(league.compPlan) || league.slug === defaultSlug;
+  }
+
+  // Can this member log games here on their own plan?
+  async function canOnlyLook(league, userId, membership) {
+    if (!membership || neverCloses(league) || userId === league.ownerUserId) return false;
+    if (isDue(await store.account(userId))) {
+      await settle(userId);
+      return Boolean((await store.membership(league.id, userId)).viewOnly);
+    }
+    return Boolean(membership.viewOnly);
+  }
+
+  // A game that was being scored when the league closed can still finish.
+  async function finishesLiveGame(league, body) {
+    const saving = body.action === 'logGame' && body.requestId;
+    const going = (body.action === 'pushLive' && !isLiveStart(body)) || (body.action === 'liveTap' && body.tap !== 'Rematch') || body.action === 'liveSave';
+    if (!saving && !going) return false;
+    // A save from the phone doesn't say which court it was on.
+    const courts = saving ? Array.from({ length: 20 }, (_, i) => i + 1) : [body.court];
+    for (const court of courts) {
+      const rec = await leagueHandler(league.slug)({ method: 'GET', params: { action: 'getLive', court } });
+      const live = rec && rec.live;
+      if (!live || live.saved) continue;
+      if (saving ? live.requestId === body.requestId : body.action !== 'pushLive' || live.requestId === (body.live || {}).requestId) return true;
+    }
+    return false;
+  }
+
+  function limitWords(kind, plan) {
+    const limits = PL.limitsOf(plan);
+    const n = kind === 'run' ? limits.maxOwned : limits.maxJoined;
+    return 'Your ' + limits.label + ' plan lets you ' + (kind === 'run' ? 'run ' : 'play in ') + limitText(n, 'league');
+  }
+
+  // What the Leagues page needs to offer a pick: now (over the limit), or
+  // ahead of a trial that ends (soon).
+  async function picksOf(account, rows) {
+    const t = nowMs();
+    const plan = PL.accountPlan(account, t);
+    const again = (at) => (at && Date.parse(at) + PL.SWITCH_DAYS * DAY_MS > t ? new Date(Date.parse(at) + PL.SWITCH_DAYS * DAY_MS).toISOString() : null);
+    const out = {};
+    for (const kind of ['run', 'play']) {
+      const nowPick = PL.choices(rows, PL.limitsOf(plan), kind);
+      if (nowPick) {
+        out[kind] = { ...nowPick, planLabel: PL.limitsOf(plan).label, from: null, nextPickAt: again(kind === 'run' ? account.runPickedAt : account.playPickedAt) };
+        continue;
+      }
+      const later = PL.planAfterTrial(account, t);
+      const laterPick = later && PL.choices(rows, PL.limitsOf(later), kind);
+      if (laterPick) out[kind] = { ...laterPick, planLabel: PL.limitsOf(later).label, from: account.trialEndsAt, nextPickAt: null };
+    }
+    return out;
+  }
+
+  // The person picks which leagues stay open (kind 'run') or which ones they
+  // keep playing in ('play'). Past the limit, a pick holds for 30 days, so
+  // one plan can't be passed around every league. Ahead of a trial's end it
+  // can change any time.
+  async function keepLeagues(user, body) {
+    const kind = body.kind === 'play' ? 'play' : 'run';
+    const slugs = [...new Set((Array.isArray(body.leagues) ? body.leagues : []).map(String))];
+    const account = await freshAccount(user.id);
+    const rows = await standingOf(user.id);
+    const pick = (await picksOf(account, rows))[kind];
+    if (!pick) fail('All your leagues are open, so there’s nothing to pick.');
+    if (!pick.slots) fail(kind === 'run' ? 'Your plan’s spots are all used by leagues that always stay open.' : 'Your own league uses the spot your plan has.');
+    if (!slugs.length) fail('Pick at least one league.');
+    if (slugs.length > pick.slots) fail('Pick ' + limitText(pick.slots, 'league') + ' or fewer.');
+    if (slugs.some((s) => !pick.leagues.some((l) => l.slug === s))) fail('That league isn’t one you can pick.');
+    const same = slugs.every((s) => pick.leagues.some((l) => l.slug === s && l.open));
+    if (!pick.from && !same && pick.nextPickAt) {
+      fail('You switched less than ' + PL.SWITCH_DAYS + ' days ago. You can switch again on ' + new Date(pick.nextPickAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' }) + ', or upgrade to open them all.', { upgrade: { feature: 'leagues', plan: PL.accountPlan(account, nowMs()), needs: 'pro' } });
+    }
+    await store.setKeeps(user.id, kind, rows.filter((r) => slugs.indexOf(r.slug) !== -1).map((r) => r.leagueId));
+    if (!pick.from) {
+      if (!same) await store.saveAccount(user.id, kind === 'run' ? { runPickedAt: now().toISOString() } : { playPickedAt: now().toISOString() });
+      await settle(user.id);
+    }
+    return { ok: true, account: await accountSummary(user) };
   }
 
   async function leagueOrFail(slug) {
@@ -107,7 +251,10 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const role = membership ? membership.role : null;
     const staffRole = role ? PL.effectiveRole(role, plan) : null;
     const canManage = role === 'owner' || staffRole === 'admin';
+    const readOnly = league.status === 'read_only';
     const features = PL.featuresOf(plan);
+    // A league closed by a downgrade keeps its history, Wrapped included.
+    if (readOnly) features.wrapped = true;
     const info = {
       slug: league.slug,
       name: league.name,
@@ -123,13 +270,16 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       myRole: role,
       myStaffRole: staffRole,
       rolePaused: Boolean(role && role !== 'player' && role !== 'owner' && !staffRole),
+      readOnly,
+      viewOnly: !readOnly && (await canOnlyLook(league, user && user.id, membership)),
     };
     if (canManage) info.inviteCode = league.inviteCode;
+    if (role === 'owner') info.handover = await handoverOf(league);
     return info;
   }
 
   async function accountSummary(user) {
-    const account = await accountOf(user.id);
+    const account = await freshAccount(user.id);
     const t = nowMs();
     const plan = PL.accountPlan(account, t);
     const limits = PL.limitsOf(plan);
@@ -152,8 +302,13 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     };
     for (const l of leagues) {
       const plan = await planOfLeague(l);
-      out.leagues.push({ slug: l.slug, name: l.name, role: l.role, plan, planLabel: PL.limitsOf(plan).label, isPublic: l.isPublic });
+      const readOnly = l.status === 'read_only';
+      out.leagues.push({ slug: l.slug, name: l.name, role: l.role, plan, planLabel: PL.limitsOf(plan).label, isPublic: l.isPublic, readOnly, viewOnly: !readOnly && l.viewOnly && !neverCloses(l) });
     }
+    // Phase 24: a pick to make when there are more leagues than the plan
+    // covers (now, or once the trial ends), and leagues offered to them.
+    out.picks = leagues.length > 1 ? await picksOf(account, await standingOf(user.id)) : {};
+    out.offers = await offersFor(user);
     return out;
   }
 
@@ -250,6 +405,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const league = await store.leagueByInvite(code);
     if (!league) fail('That league code doesn’t work. Check it with the league owner.', { wrongGuess: true });
     if (await store.membership(league.id, user.id)) return { ok: true, already: true, league: await leagueInfo(league, user) };
+    if ((await freshLeague(league.slug)).status === 'read_only') fail(READ_ONLY + ' New players can join then.');
     await checkCanJoinAnother(user, await accountOf(user.id));
     const playerName = cleanPlayerName(body.playerName);
     const claim = String(body.claimPlayerId || '');
@@ -279,6 +435,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (m.role === 'owner') fail('Owners can’t leave their own league. Hand it to someone else first.');
     await store.unlinkPlayerOfUser(league.id, user.id);
     await store.removeMembership(league.id, user.id);
+    await settle(user.id); // a spot is free again
     return { ok: true, account: await accountSummary(user) };
   }
 
@@ -329,7 +486,129 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (me.role !== 'owner' && m.role === 'admin') fail('Only the owner can remove an admin.');
     await store.unlinkPlayerOfUser(league.id, target);
     await store.removeMembership(league.id, target);
+    await settle(target);
     return { ok: true, members: await store.members(league.id) };
+  }
+
+  // ---- Handing a league to someone else (Phase 24) ----
+  // The owner offers it to a member; it changes hands only when that person
+  // accepts (Noah's pick, Dec 23, 2026). The old owner stays on as an admin.
+  // The league goes onto the new owner's plan, unless it's comped itself.
+
+  function nameOfMember(m) {
+    return m ? m.playerName || m.label || m.email || 'a member' : 'someone who left';
+  }
+
+  async function ownerOnly(league, user) {
+    const m = await store.membership(league.id, user.id);
+    if (!m || m.role !== 'owner') fail('Only the league’s owner can hand it over.');
+  }
+
+  function roomFor(row) {
+    return PL.under(PL.limitsOf(PL.accountPlan(row.account, nowMs())).maxOwned, row.owned);
+  }
+
+  // What the league would be on with this person's plan behind it.
+  function planUnder(league, account) {
+    const plan = PL.leaguePlan(league, account, nowMs());
+    return { plan, planLabel: PL.limitsOf(plan).label };
+  }
+
+  async function handoverOf(league) {
+    const offer = await store.openOffer(league.id, now().toISOString());
+    if (!offer || offer.fromUserId !== league.ownerUserId) return null;
+    const to = (await store.members(league.id)).find((m) => m.userId === offer.toUserId);
+    return to ? { to: nameOfMember(to), expiresAt: offer.expiresAt } : null;
+  }
+
+  async function handoverOptions(league, user) {
+    await ownerOnly(league, user);
+    const members = await store.members(league.id);
+    const people = (await store.memberAccounts(league.id)).filter((r) => r.role !== 'owner').map((r) => ({
+      userId: r.userId, name: nameOfMember(members.find((m) => m.userId === r.userId)), role: r.role, hasRoom: roomFor(r), ...planUnder(league, r.account),
+    }));
+    return { people, pending: await handoverOf(league), plan: await planOfLeague(league), comped: Boolean(league.compPlan), offerDays: OFFER_DAYS };
+  }
+
+  async function offerLeague(league, user, body) {
+    await ownerOnly(league, user);
+    const target = String(body.userId || '');
+    if (target === user.id) fail('You already own this league.');
+    const row = (await store.memberAccounts(league.id)).find((r) => r.userId === target);
+    if (!row) fail('Pick someone who is in this league. They need to join with an account first.');
+    const name = nameOfMember((await store.members(league.id)).find((m) => m.userId === target));
+    if (!roomFor(row)) fail(name + ' already runs as many leagues as their plan allows. They can upgrade or hand one over first.');
+    await store.createOffer({ leagueId: league.id, fromUserId: user.id, toUserId: target, expiresAt: new Date(nowMs() + OFFER_DAYS * DAY_MS).toISOString() });
+    return { ok: true, pending: await handoverOf(league) };
+  }
+
+  async function takeBackOffer(league, user) {
+    await ownerOnly(league, user);
+    const offer = await store.openOffer(league.id, now().toISOString());
+    if (offer) await store.closeOffer(offer.id, false);
+    return { ok: true, pending: null };
+  }
+
+  async function offersFor(user) {
+    const out = [];
+    for (const offer of await store.offersTo(user.id, now().toISOString())) {
+      const league = await store.leagueById(offer.leagueId);
+      const row = league && (await store.memberAccounts(league.id)).find((r) => r.userId === user.id);
+      if (!row || league.ownerUserId !== offer.fromUserId) continue;
+      const from = (await store.members(league.id)).find((m) => m.userId === offer.fromUserId);
+      const planNow = await planOfLeague(league);
+      const players = await store.activePlayerCount(league.id);
+      const next = planUnder(league, row.account);
+      const max = PL.limitsOf(next.plan).maxPlayers;
+      out.push({
+        slug: league.slug, name: league.name, from: nameOfMember(from), expiresAt: offer.expiresAt, hasRoom: roomFor(row), comped: Boolean(league.compPlan),
+        planNow, planNowLabel: PL.limitsOf(planNow).label, ...next, players, overCap: max !== null && players > max, maxPlayers: max,
+      });
+    }
+    return out;
+  }
+
+  async function answerOffer(league, user, body) {
+    const offer = await store.openOffer(league.id, now().toISOString());
+    if (!offer || offer.toUserId !== user.id || offer.fromUserId !== league.ownerUserId) fail('That offer isn’t open any more. Ask the league’s owner.');
+    if (body.accept !== true) {
+      await store.closeOffer(offer.id, false);
+      return { ok: true, accepted: false, account: await accountSummary(user) };
+    }
+    const row = (await store.memberAccounts(league.id)).find((r) => r.userId === user.id);
+    if (!row) fail('Join this league first.');
+    if (!roomFor(row)) {
+      const plan = PL.accountPlan(row.account, nowMs());
+      fail(limitWords('run', plan) + ', and you’re using ' + (row.owned === 1 ? 'it' : 'them all') + '. Upgrade, or hand one over first. The offer stays open until then.', { upgrade: { feature: 'leagues', plan, needs: plan === 'pro' ? 'club' : 'pro' } });
+    }
+    await giveLeague(league, user.id);
+    await store.closeOffer(offer.id, true);
+    return { ok: true, accepted: true, account: await accountSummary(user) };
+  }
+
+  // Moves the league, then sorts out both people's leagues: the old owner
+  // may have room for one that was closed, and a closed league opens when
+  // the new owner has room for it.
+  async function giveLeague(league, userId) {
+    const before = league.ownerUserId;
+    await store.transferOwnership(league.id, userId);
+    await settle(userId);
+    if (before && before !== userId) await settle(before);
+  }
+
+  // An owner who deletes their account leaves each league to its
+  // longest-serving admin with room for it. With no such admin the league
+  // stays as it is, without an owner, and the operator can pick one.
+  async function heirsOf(userId) {
+    const out = [];
+    const taken = {};
+    for (const league of (await store.leaguesOfUser(userId)).filter((l) => l.role === 'owner')) {
+      const heir = (await store.memberAccounts(league.id)).find((r) => r.role === 'admin' && roomFor({ ...r, owned: r.owned + (taken[r.userId] || 0) }));
+      if (!heir) continue;
+      taken[heir.userId] = (taken[heir.userId] || 0) + 1;
+      out.push({ leagueId: league.id, userId: heir.userId });
+    }
+    return out;
   }
 
   async function setLeagueSettings(league, user, body) {
@@ -364,7 +643,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     for (const l of await store.allLeagues()) {
       leagues.push({
         slug: l.slug, name: l.name, isPublic: l.isPublic, compPlan: l.compPlan || null,
-        ownerUserId: l.ownerUserId || null, plan: await planOfLeague(l),
+        ownerUserId: l.ownerUserId || null, plan: await planOfLeague(l), readOnly: l.status === 'read_only',
         players: await store.activePlayerCount(l.id), members: await store.members(l.id),
       });
     }
@@ -385,12 +664,14 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (body.endTrial === true) patch.trialEndsAt = now().toISOString();
     if (body.resetTrial === true) { patch.trialStartedAt = null; patch.trialEndsAt = null; }
     await store.saveAccount(userId, patch);
+    await settle(userId);
     return opOverview();
   }
 
   async function opSetLeaguePlan(body) {
     const league = await leagueOrFail(body.slug);
     await store.updateLeague(league.id, { compPlan: planOrNull(body.plan) });
+    if (league.ownerUserId) await settle(league.ownerUserId);
     return opOverview();
   }
 
@@ -406,12 +687,12 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const m = await store.membership(league.id, userId);
     if (!role) {
       if (m && m.role === 'owner') fail('Pick a new owner first.');
-      if (m) { await store.unlinkPlayerOfUser(league.id, userId); await store.removeMembership(league.id, userId); }
+      if (m) { await store.unlinkPlayerOfUser(league.id, userId); await store.removeMembership(league.id, userId); await settle(userId); }
       return opOverview();
     }
     if (role === 'owner') {
       if (!m) await checkCanJoinAnother({ id: userId }, await accountOf(userId));
-      await store.transferOwnership(league.id, userId);
+      await giveLeague(league, userId);
       return opOverview();
     }
     if (!m) {
@@ -514,7 +795,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
 
   async function createPoll(league, user, body) {
     if (!(await canRunPolls(league, user))) fail(NOT_ADMIN);
-    if (league.status === 'read_only') fail('This league is read-only until its owner upgrades again.');
+    if (league.status === 'read_only') fail(READ_ONLY);
     const t = nowMs();
     const clean = PO.cleanPoll(body, { nowMs: t, timeZone: league.timeZone });
     if ((await store.openPollCount(league.id, new Date(t).toISOString())) >= PO.MAX_OPEN_POLLS) {
@@ -587,7 +868,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   }
 
   async function leagueWrite(body, client) {
-    const league = await leagueOrFail(body.league);
+    const league = await freshLeague(body.league);
     const isDefault = league.slug === defaultSlug;
     const action = body.action;
     const request = { ...body };
@@ -597,10 +878,24 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
         const user = await userOf(body.session, true);
         if (!(await store.membership(league.id, user.id))) fail(PRIVATE_LEAGUE);
       }
+      if (action === 'checkIn' && league.status === 'read_only') fail(READ_ONLY);
+      if (action === 'deleteMyAccount') {
+        const user = await userOf(body.session, true);
+        const heirs = await heirsOf(user.id);
+        const res = await leagueHandler(league.slug)({ method: 'POST', body: request, client });
+        if (res.error) return res;
+        await store.dropUser(user.id);
+        for (const h of heirs) {
+          await store.transferOwnership(h.leagueId, h.userId);
+          await settle(h.userId);
+        }
+        return res;
+      }
       if (action === 'claimPlayer' && !isDefault) {
         // A player invite in another league also makes the person a member.
         const user = await userOf(body.session, true);
         if (!(await store.membership(league.id, user.id))) {
+          if (league.status === 'read_only') fail(READ_ONLY + ' New players can join then.');
           await checkCanJoinAnother(user, await accountOf(user.id));
           const res = await leagueHandler(league.slug)({ method: 'POST', body: request, client });
           if (!res.error) await store.addMembership(league.id, user.id, 'player');
@@ -625,10 +920,14 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
         if (!m && !isDefault) fail('Join this league first.');
         if (action !== 'logGame') fail(m && m.role !== 'player' ? 'Your ' + m.role + ' role is paused while this league is on ' + PL.limitsOf(plan).label + '. Scorer and admin roles are on Pro and up.' : NOT_STAFF);
       }
+      if (RECORD_ACTIONS.indexOf(action) !== -1 && (await canOnlyLook(league, user.id, m)) && !(await finishesLiveGame(league, request))) {
+        const mine = PL.accountPlan(await store.account(user.id), nowMs());
+        fail(limitWords('play', mine) + '. You can still see this one. Pick where you play on the Leagues page, or upgrade.', { upgrade: { feature: 'leagues', plan: mine, needs: 'pro' } });
+      }
     } else if (!isDefault) {
       fail('Sign in first.');
     }
-    if (league.status === 'read_only') fail('This league is read-only until its owner upgrades again.');
+    if (league.status === 'read_only' && !(await finishesLiveGame(league, request))) fail(READ_ONLY);
     await gateLeagueWrite(league, plan, request);
     const res = await leagueHandler(league.slug)({ method: 'POST', body: request, client });
     if (action === 'createBracket' && res && !res.error && league.ownerUserId) {
@@ -643,7 +942,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     switch (action) {
       case 'getPlans': return { plans: PL.PLANS.map((p) => PL.PLAN_LIMITS[p]), trialDays: PL.TRIAL_DAYS };
       case 'leagueInfo': {
-        const league = await leagueOrFail(body.league);
+        const league = await freshLeague(body.league);
         const user = await userOf(body.session, false);
         const operator = user ? Boolean((await store.account(user.id) || {}).isOperator) : false;
         if (!league.isPublic && !operator && !(user && (await store.membership(league.id, user.id)))) {
@@ -659,9 +958,14 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       case 'getMembers': return getMembers(await leagueOrFail(body.league), await userOf(body.session, true));
       case 'setMemberRole': return setMemberRole(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'removeMember': return removeMember(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'keepLeagues': return keepLeagues(await userOf(body.session, true), body);
+      case 'handoverOptions': return handoverOptions(await freshLeague(body.league), await userOf(body.session, true));
+      case 'offerLeague': return offerLeague(await freshLeague(body.league), await userOf(body.session, true), body);
+      case 'takeBackOffer': return takeBackOffer(await leagueOrFail(body.league), await userOf(body.session, true));
+      case 'answerOffer': return answerOffer(await freshLeague(body.league), await userOf(body.session, true), body);
       case 'setLeagueSettings': return setLeagueSettings(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'getPolls': return getPolls(await leagueOrFail(body.league), await userOf(body.session, false));
-      case 'createPoll': return createPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'createPoll': return createPoll(await freshLeague(body.league), await userOf(body.session, true), body);
       case 'answerPoll': return answerPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'cancelPoll': return cancelPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'testAccounts': return testAccounts();
