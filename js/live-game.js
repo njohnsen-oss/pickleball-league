@@ -1367,11 +1367,19 @@ function readLivePrefill() {
 }
 
 function toastFinishFirst() {
-  setTimeout(() => showToast('Finish or discard this game first, then start the Matchmaking game', null), 400);
+  const next = livePrefill && livePrefill.from === 'bracket' ? 'bracket' : 'Matchmaking';
+  setTimeout(() => showToast(`Finish or discard this game first, then start the ${next} game`, null), 400);
 }
 
 const livePrefill = readLivePrefill();
 game = loadStoredGame();
+// The last game is saved, so the next match takes its place, the way New game
+// does (Phase 28). It used to stay up and ask to be finished first. The TV
+// keeps the winner until the next game starts.
+if (livePrefill && game && game.saved && !game.saved.bracketError) {
+  game = null;
+  storeGame();
+}
 if (livePrefill && !game) {
   draft.format = livePrefill.format;
   draft.slots = { a1: livePrefill.a1, a2: livePrefill.a2, b1: livePrefill.b1, b2: livePrefill.b2 };
