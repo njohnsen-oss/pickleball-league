@@ -43,6 +43,7 @@ struct WebPage: UIViewRepresentable {
         config.userContentController.addUserScript(Site.userScript)
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = true
         web.isOpaque = false
         web.backgroundColor = UIColor(Arena.bg)
@@ -59,7 +60,7 @@ struct WebPage: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {}
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let parent: WebPage
         weak var web: WKWebView?
 
@@ -81,6 +82,33 @@ struct WebPage: UIViewRepresentable {
             if navigationAction.targetFrame?.isMainFrame == false { return .allow }
             await UIApplication.shared.open(url)
             return .cancel
+        }
+
+        // The site's own questions ("Delete this game?") and notes (Phase 28).
+        // An app has to show these itself: without this every "Are you sure?"
+        // answered No on its own, so deleting a game, discarding a live one or
+        // deleting an account did nothing.
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            ask(message, over: webView, canCancel: true, answer: completionHandler)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            ask(message, over: webView, canCancel: false) { _ in completionHandler() }
+        }
+
+        private func ask(_ message: String, over webView: WKWebView, canCancel: Bool, answer: @escaping (Bool) -> Void) {
+            guard var screen = webView.window?.rootViewController else { answer(false); return }
+            while let next = screen.presentedViewController { screen = next } // a sheet (Start a game) may be up
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            if canCancel { alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in answer(false) }) }
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in answer(true) })
+            screen.present(alert, animated: true)
+        }
+
+        /// A link meant for a new tab ("Open viewer" on the TV link) opens here.
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if navigationAction.targetFrame == nil { webView.load(navigationAction.request) }
+            return nil
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

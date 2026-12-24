@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -202,6 +203,9 @@ fun SitePage(page: String, live: LiveViewModel, webViews: MutableMap<String, Web
             setBackgroundColor(Palette.bg.toArgb())
             val documentStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
             if (documentStart) WebViewCompat.addDocumentStartJavaScript(this, Site.APP_SCRIPT, setOf(Site.ORIGIN))
+            // Shows the site's own questions ("Delete this game?"). Without it
+            // every one of them answered No by itself (Phase 28).
+            webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
