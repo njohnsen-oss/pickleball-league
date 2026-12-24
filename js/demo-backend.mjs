@@ -206,6 +206,9 @@ async function seed() {
     const code = (await pstore.leagueBySlug(slugs[k])).inviteCode;
     await must({ action: 'joinLeague', session: tok.droppedPlayer, code, playerName: 'Devon Downgrade' });
   }
+  // Devon played in the Club league, so that's the one that stays playable.
+  const club = names('Club', 3);
+  await must({ action: 'logGame', league: slugs.club, session: tok.club, date: new Date().toISOString(), format: 'Doubles', sideAPlayers: ['Devon Downgrade', club[0]], sideBPlayers: [club[1], club[2]], scoreA: 11, scoreB: 8 });
   for (const k of ['dropped', 'droppedPlayer']) {
     await pstore.saveAccount(id[k], { compPlan: null, compReason: null, trialStartedAt: new Date(Date.now() - 30 * DAY).toISOString(), trialEndsAt: new Date(Date.now() - 16 * DAY).toISOString() });
     await must({ action: 'myAccount', session: tok[k] }); // sorts their leagues out
