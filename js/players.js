@@ -213,7 +213,9 @@ async function setArchived(playerId, name, archived, btn) {
   }
 }
 
+let addingPlayer = false; // a double tap adds them once, instead of saying "already on the list" about the first tap
 document.getElementById('add-btn').addEventListener('click', async () => {
+  if (addingPlayer) return;
   const statusEl = document.getElementById('status');
   const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
 
@@ -225,6 +227,7 @@ document.getElementById('add-btn').addEventListener('click', async () => {
 
   statusEl.className = 'status';
   statusEl.textContent = 'Saving…';
+  addingPlayer = true;
 
   try {
     const passcode = await getOrPromptPasscode();
@@ -243,6 +246,8 @@ document.getElementById('add-btn').addEventListener('click', async () => {
     if (passcodeRefused(err.message)) clearStoredPasscode();
     statusEl.className = 'status error';
     statusEl.textContent = 'Error: ' + err.message;
+  } finally {
+    addingPlayer = false;
   }
 });
 

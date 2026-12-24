@@ -115,6 +115,24 @@ async function signInAs(p, label) {
     await p.context().close();
   }
 
+  // Signing out while the page is still asking the league who you are: you
+  // stay signed out, on the sign-in form.
+  {
+    const me = { email: 'kai@example.com', displayName: 'Kai', player: null, checkedIn: false };
+    const p = await phone(async (route) => {
+      if (posted(route).action !== 'whoAmI') return route.fallback();
+      await new Promise((r) => { setTimeout(r, 1200); });
+      return json(route, me).catch(() => {});
+    });
+    await p.goto(BASE + 'manifest.json');
+    await p.evaluate(([mock, who]) => localStorage.setItem('pickleballSignIn:' + mock, JSON.stringify({ accessToken: 'a', refreshToken: 'r', expiresAt: Math.floor(Date.now() / 1000) + 3600, me: who })), [MOCK, me]);
+    await p.goto(BASE + 'signin.html');
+    await p.click('#sign-out-btn');
+    await p.waitForTimeout(2000);
+    out.staysOut = [await p.isVisible('#email-step'), await p.isVisible('#account-step')];
+    await p.context().close();
+  }
+
   // "Too many wrong passcode tries" isn't "wrong passcode": the one on this
   // phone stays. A refused one still goes.
   {
@@ -161,6 +179,16 @@ async function signInAs(p, label) {
     await p.waitForTimeout(500);
     out.unlockedByRole = (await p.textContent('#passcode-status')).trim();
 
+    // A double tap on Add player adds one, and says so.
+    await signInAs(p, 'Test Operator');
+    await p.goto(BASE + 'players.html');
+    await p.waitForSelector('#active-body tr', { timeout: 20000 });
+    await p.fill('#name', 'Robin Twotap');
+    await p.evaluate(() => { const b = document.getElementById('add-btn'); b.click(); b.click(); });
+    await p.waitForFunction(() => /Robin Twotap/.test(document.getElementById('active-body').textContent), null, { timeout: 15000 });
+    await p.waitForTimeout(600);
+    out.addedOnce = [(await p.textContent('#status')).trim(), await p.locator('#active-body tr', { hasText: 'Robin Twotap' }).count()];
+
     // Close one match and open the next right away: it stays open.
     await signInAs(p, 'Test Operator');
     await p.goto(BASE + 'brackets.html?new=1');
@@ -178,10 +206,11 @@ async function signInAs(p, label) {
   await browser.close();
   verify('full-check', { ...out, errors }, {
     savedGameToTv: [1, 0], questionsAtOnce: 1,
+    staysOut: [true, false],
     claimAgain: (v) => v[0] === true && /run out/.test(v[1]),
     afterLockout: 'mock-only', afterWrong: null,
     backTo: (v) => /\/log-game\.html\?a=1$/.test(v[0]) && /\/index\.html$/.test(v[1]) && /\/index\.html$/.test(v[2]),
-    roleBackTo: true, unlockedByRole: /signed in as an admin/, sheetStays: true,
+    roleBackTo: true, addedOnce: ['Added Robin Twotap.', 1], unlockedByRole: /signed in as an admin/, sheetStays: true,
     errors: [],
   });
 })().catch((e) => { console.error(e); process.exit(1); });

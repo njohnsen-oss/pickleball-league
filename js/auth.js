@@ -98,7 +98,7 @@ async function accountPost(action, payload) {
 
 async function refreshMe() {
   const me = await accountPost('whoAmI', {});
-  saveSignIn(null, me);
+  if (getSignIn()) saveSignIn(null, me); // signed out while the league was answering: stay out
   return me;
 }
 

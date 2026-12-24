@@ -203,8 +203,8 @@ function openTeamSheet(sheetState) {
 function closeTeamSheet() {
   const el = $t('team-sheet');
   el.classList.remove('open');
-  setTimeout(() => { el.hidden = true; }, 200);
   teamSheet = null;
+  setTimeout(() => { if (!teamSheet) el.hidden = true; }, 200); // unless it opened again meanwhile
 }
 
 function showTeamStatus(kind, text) {

@@ -138,6 +138,7 @@ async function loadAccount() {
   if (s.me) renderAccount(s.me);
   try {
     let me = await refreshMe();
+    if (!getSignIn()) return; // Sign out was tapped while this was on its way
     renderAccount(me);
     if (pendingClaim() && !me.player) {
       try {
