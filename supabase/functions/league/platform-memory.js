@@ -21,9 +21,10 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     activity: [], // Phase 25: { id, leagueId, userId, actor, kind, text, at }
     jobTokens: {}, // Phase 25: token -> job
   };
-  let n = 0;
 
   const league = (id) => db.leagues.find((l) => l.id === id);
+  // Numbered on from what's there: the practice copy comes back from storage.
+  const nextLeagueId = () => 'L' + (Math.max(0, ...db.leagues.map((l) => Number(String(l.id).slice(1)) || 0)) + 1);
   const here = (l) => Boolean(l && !l.deletedAt); // a deleted league (Phase 25) is gone from almost everything
   const open = (l) => here(l) && !l.archivedAt;
 
@@ -40,7 +41,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
   return {
     // For tests: add a league that already exists (like FreightWise).
     seedLeague(row) {
-      const l = { id: 'L' + (n += 1), ownerUserId: null, compPlan: null, ratingSystem: 'elo', isPublic: false, inviteCode: null, timeZone: 'America/Chicago', status: 'active', compUntil: null, compReason: null, archivedAt: null, deletedAt: null, inviteOn: true, tvInvite: false, createdAt: now().toISOString(), ...row };
+      const l = { id: nextLeagueId(), ownerUserId: null, compPlan: null, ratingSystem: 'elo', isPublic: false, inviteCode: null, timeZone: 'America/Chicago', status: 'active', compUntil: null, compReason: null, archivedAt: null, deletedAt: null, inviteOn: true, tvInvite: false, createdAt: now().toISOString(), ...row };
       db.leagues.push(l);
       return clone(l);
     },
