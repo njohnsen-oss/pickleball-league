@@ -1083,20 +1083,22 @@ body.matchmaking-page header.top-bar h1 { font-size: clamp(1.4rem, 6.4vw, 2.1rem
 .tv-qr-mini.tv-join-mini { opacity: 1; }
 .tv-join-mini .tv-qr { box-shadow: 0 0 0 2px var(--neon); }
 .tv-join-mini .tv-join-code { font-size: 1.5em; letter-spacing: 0.04em; }
-/* With a bracket on screen the codes keep to a strip of their own under it:
-   the invite on the left, "follow" where it always is, and the bracket above. */
-.tv-waiting.with-bracket .tv-qr-cards { display: contents; }
-.tv.has-invite .tv-waiting.with-bracket { --strip: calc(clamp(56px, 12vmin, 170px) + clamp(10px, 1.5vmin, 20px)); padding-bottom: calc(var(--strip) + var(--pad) * 0.4); box-sizing: border-box; }
-.tv-waiting.with-bracket .tv-qr-card.tv-join-card { right: auto; left: 0; font-size: clamp(11px, 1.9vmin, 26px); }
+/* With a bracket up it stacks above "follow", which keeps its corner: that's
+   the empty space under the final, so the bracket keeps its full size. With a
+   round-robin table (.with-table) it goes in the other corner, under the
+   table, since the next matches fill the right side. */
+.tv-waiting.with-bracket .tv-qr-cards { position: absolute; right: 0; bottom: 0; flex-direction: column-reverse; align-items: flex-end; justify-content: flex-start; gap: 1.2vmin; }
+.tv-waiting.with-table .tv-qr-cards { left: 0; flex-direction: row-reverse; justify-content: space-between; }
+.tv-waiting.with-bracket .tv-qr-card { position: static; }
+.tv-waiting.with-bracket .tv-qr-card.tv-join-card { font-size: clamp(11px, 1.9vmin, 26px); }
 .tv-waiting.with-bracket .tv-qr-card.tv-join-card .tv-qr { width: clamp(56px, 12vmin, 170px); padding: 0.2em; }
-.tv.has-invite .tv-bk-tree { --fs: min(2.2vmin, calc(50vmin / (var(--rows) * 2.8))); }
+/* Only a table of 11 or 12 teams has to give a little. */
+.tv.has-invite .tv-bk-rr { font-size: clamp(9px, min(2.2vmin, calc(58vmin / ((var(--rows) + 1) * 2.35))), 30px); }
 /* Not enough width beside the game for two codes: the game comes first. */
 @media (max-aspect-ratio: 13 / 10) { .tv-qr-mini.tv-join-mini { display: none; } }
-@media (orientation: portrait), (max-width: 760px) {
-  .tv-qr-cards { flex-direction: column; align-items: center; }
-  .tv.has-invite .tv-waiting.with-bracket { padding-bottom: 0; }
-  .tv.has-invite .tv-bk-tree { --fs: 12px; }
-}
+/* A phone on its side has no room for it beside a bracket either. */
+@media (max-height: 480px) { .tv-waiting.with-bracket .tv-join-card { display: none; } }
+@media (orientation: portrait), (max-width: 760px) { .tv-qr-cards { flex-direction: column; align-items: center; } }
 
 /* Bottom tabs: Brackets makes six with Admin unlocked, so labels shrink a
    little on narrow phones instead of wrapping. */

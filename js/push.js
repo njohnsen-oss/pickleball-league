@@ -83,8 +83,9 @@ function pushStatus(kind, text) {
 const PUSH_CHOICES = `
   <label class="push-choice"><input type="checkbox" name="push-kind" value="polls" checked /> “Who’s playing?” polls</label>
   <label class="push-choice needs-live"><input type="checkbox" name="push-kind" value="live" checked /> A game is live</label>
-  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>
-  <label class="push-choice needs-account"><input type="checkbox" name="push-kind" value="mine" checked /> News for you: your Pro trial ending, or a league offered to you</label>`;
+  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>`;
+const PUSH_CHOICE_MINE = `
+  <label class="push-choice"><input type="checkbox" name="push-kind" value="mine" checked /> News for you: your Pro trial ending, or a league offered to you</label>`;
 
 // Phase 25: news for one person needs to know whose phone this is, so that
 // choice shows (and is sent) only while signed in. Without mineChoice the
@@ -114,7 +115,7 @@ function renderPushBody(state) {
     body.innerHTML = help(state === 'on'
       ? 'Notifications are on for this device. Pick what you get:'
       : 'Get a notification on this device when:')
-      + `<div class="push-choices">${PUSH_CHOICES}</div>
+      + `<div class="push-choices">${PUSH_CHOICES}${pushSignedIn() ? PUSH_CHOICE_MINE : ''}</div>
       <div id="push-status" class="status" style="display: none"></div>
       <div class="button-row">${state === 'on'
         ? '<button type="button" class="btn" id="push-save" data-needs-connection>Save</button><button type="button" class="btn secondary" id="push-off" data-needs-connection>Turn off</button>'

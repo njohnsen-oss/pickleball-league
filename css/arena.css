@@ -512,7 +512,7 @@ button[data-offline-disabled] { opacity: 0.45; }
 .league-closed { display: block; box-sizing: border-box; width: min(640px, calc(100% - 40px)); margin: 8px auto 0; padding: 10px 14px; border: 1px solid #f6b44b; border-radius: 14px; background: color-mix(in srgb, #f6b44b 9%, transparent); color: var(--pb-text, var(--text)); font-size: 0.86rem; line-height: 1.4; text-align: center; text-decoration: none; }
 .closed-note { padding: 10px 14px; border: 1px solid #f6b44b; border-radius: 12px; font-size: 0.9rem; }
 .plan-badge.plan-closed { border-color: #f6b44b; color: #f6c97a; text-transform: none; }
-.offer-card, .pick-card { border-color: var(--neon, #D9E03C) !important; }
+.offer-card, .pick-card, .notice-card { border-color: var(--neon, #D9E03C) !important; }
 .pick-list .check-row { min-height: 44px; margin-top: 4px; }
 .pick-list input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--neon, #D9E03C); }
 #handover select { width: 100%; }
@@ -525,7 +525,6 @@ button[data-offline-disabled] { opacity: 0.45; }
 body.rating-elo [data-view="dupr"], body.rating-elo .dupr-only { display: none !important; }
 body.rating-pickle [data-view="league"], body.rating-pickle .elo-only { display: none !important; }
 body.lacks-wrapped .wrapped-teaser { display: none !important; }
-body:not(.account-signed-in) .needs-account { display: none !important; }
 body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wrapped .wr-home { display: none !important; }
 .league-row .btn, .member-row .btn, .test-account .btn, .op-row .btn, .member-actions .btn { width: auto; flex: none; margin: 0; padding-inline: 18px; }
 

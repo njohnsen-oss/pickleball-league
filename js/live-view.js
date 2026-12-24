@@ -408,6 +408,7 @@ function renderTvBracket() {
   const host = $('tv-bk');
   const br = tvBracket && tvBracket.bracket;
   $('tv-waiting').classList.toggle('with-bracket', Boolean(br));
+  $('tv-waiting').classList.toggle('with-table', Boolean(br && br.format === 'roundrobin'));
   host.hidden = !br;
   if (!br) return;
   const label = (e) => entrantLabel(e, firstName);
@@ -419,7 +420,7 @@ function renderTvBracket() {
   let body;
   if (br.format === 'roundrobin') {
     const table = roundRobinStandings(br);
-    body = '<div class="tv-bk-rr"><table class="tv-bk-table"><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>+/−</th></tr></thead><tbody>'
+    body = `<div class="tv-bk-rr" style="--rows:${table.length}">` + '<table class="tv-bk-table"><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>+/−</th></tr></thead><tbody>'
       + table.map((r, i) => { const e = bracketEntrant(br, r.id); return `<tr><td>${i + 1}</td><td><i style="--c:${escapeHtml(e.color || 'transparent')}"></i>${escapeHtml(label(e))}</td><td>${r.wins}-${r.losses}</td><td>${r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}${Math.abs(r.diff)}</td></tr>`; }).join('')
       + '</tbody></table>'
       + `<div class="tv-bk-col"><span>${next.length ? 'Up next' : 'All matches played'}</span><div class="tv-bk-list">${next.slice(0, 6).map((m) => tvBracketMatchHtml(br, m)).join('')}</div></div></div>`;

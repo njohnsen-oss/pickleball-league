@@ -249,7 +249,7 @@ function renderTrial(a) {
   const t = a.trialEnding;
   if (!t) return;
   const paused = PAUSED_AFTER_TRIAL[t.plan];
-  box.innerHTML = '<div class="signin-card offer-card" id="trial-ending"><div class="modal-kicker">Your Pro trial</div><h2>It ends ' + esc(dayText(t.endsAt)) + '</h2>'
+  box.innerHTML = '<div class="signin-card notice-card" id="trial-ending"><div class="modal-kicker">Your Pro trial</div><h2>It ends ' + esc(dayText(t.endsAt)) + '</h2>'
     + '<p>After that, the leagues you run are on ' + esc(t.planLabel) + '. ' + (paused ? paused + ' until you upgrade. ' : '') + 'Your games, players and history all stay, and nothing is deleted.</p>'
     + '<a class="btn secondary" href="#plans">See what each plan includes</a></div>';
 }
