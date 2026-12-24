@@ -156,6 +156,9 @@ button.primary, .btn {
   transition: transform var(--pb-motion-fast) var(--pb-motion-ease), box-shadow var(--pb-motion-base) var(--pb-motion-ease), background var(--pb-motion-base);
 }
 button.primary:hover, .btn:hover { box-shadow: var(--pb-shadow-glow-lime); }
+/* A link that looks like a button: the theme pales a touched link's words,
+   which made "See plans" or "Play live" lime on lime (Phase 28). */
+a.btn:not(.secondary):hover { color: var(--pb-text-on-lime); }
 button.primary:active, .btn:active { transform: scale(0.97); background: var(--pb-lime-deep); }
 button.primary:disabled, .btn:disabled { opacity: 0.4; box-shadow: none; }
 

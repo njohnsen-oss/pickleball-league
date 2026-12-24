@@ -88,6 +88,27 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
     await wide('matchmaking', w);
   }
 
+  // A finger (or the mouse) on a link that looks like a button keeps its words dark.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.hover('.mm-play');
+  await p.waitForTimeout(300);
+  if ((await words('.mm-play')) < 4.5) out.readable.push('Play live, touched');
+
+  // The profile's four tiles stay on their card, also with a hundred wins.
+  await p.goto(BASE + 'player.html?name=Jody%20Jarvis');
+  await p.waitForFunction(() => /\d/.test((document.querySelector('.stat-tile .value') || {}).textContent || ''), null, { timeout: 30000 });
+  out.tiles = [];
+  for (const record of ['26-45', '102-88']) {
+    await p.evaluate((r) => { document.getElementById('stat-record').textContent = r; }, record);
+    for (const w of WIDTHS) {
+      await p.setViewportSize({ width: w, height: 844 });
+      await p.waitForTimeout(80);
+      const past = await p.evaluate(() => { const card = document.querySelector('.stat-grid').getBoundingClientRect(); return Math.round(Math.max(...Array.from(document.querySelectorAll('.stat-tile')).map((t) => t.getBoundingClientRect().right)) - (card.right - 4)); });
+      if (past > 0) out.tiles.push(`${record} at ${w}: ${past}px past the card's edge`);
+      await wide('profile', w);
+    }
+  }
+
   await p.goto(BASE + 'live-view.html');
   await p.waitForSelector('.demo-note', { timeout: 30000 });
   await p.waitForTimeout(800);
@@ -143,5 +164,5 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
   await p.waitForSelector('.edit-card');
   out.noName.push(...await p.evaluate(() => Array.from(document.querySelectorAll('.edit-card input, .edit-card select')).filter((el) => el.offsetParent && !el.labels.length && !el.getAttribute('aria-label')).map((el) => 'history edit ' + el.className)));
   await browser.close();
-  verify('phone-fit', { ...out, errors }, { courtsButtons: 2, live: [], chips: [], modes: [], pageWide: [], strip: [], shareButton: true, readable: [], scoring: [], operator: [], noName: [], errors: [] });
+  verify('phone-fit', { ...out, errors }, { courtsButtons: 2, live: [], chips: [], modes: [], pageWide: [], strip: [], shareButton: true, readable: [], tiles: [], scoring: [], operator: [], noName: [], errors: [] });
 })().catch((e) => { console.error(e); process.exit(1); });
