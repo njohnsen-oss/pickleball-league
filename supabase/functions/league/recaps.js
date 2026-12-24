@@ -123,8 +123,10 @@ function calendarCard(s, p) {
   return { ...base, key: 'calendar', kicker: `The league played on ${W.wrappedCount(played, 'day')}`, head: `${W.wrappedCount(top.games, 'game')} on ${W.wrappedShortDate(top.date)}`, text: 'A bigger ball means more games' };
 }
 
-function changeRow(label, was, now, suffix) {
-  return { label, was, now, wasText: was.toLocaleString('en-US') + (suffix || ''), nowText: now.toLocaleString('en-US') + (suffix || '') };
+// `outOf` sets the length of a full bar: 100 for a share.
+function changeRow(label, was, now, outOf) {
+  const unit = outOf === 100 ? '%' : '';
+  return { label, was, now, wasText: was.toLocaleString('en-US') + unit, nowText: now.toLocaleString('en-US') + unit, ...(outOf ? { outOf } : {}) };
 }
 
 // This week or month next to the one before, for a player who played both.
@@ -143,7 +145,7 @@ function playerChangeCard(s, prev, p) {
   else if (wins === 0 && more === 0) head = `Just like ${then}`;
   else head = `${W.wrappedCount(p.wins, 'win')}\nafter ${q.wins} ${then}`;
   return { key: 'change', kind: 'change', kicker: 'How it stacks up', head,
-    rows: [changeRow('Games', q.games, p.games), changeRow('Wins', q.wins, p.wins), changeRow('Won', old, pct, '%'), changeRow('Points', q.points, p.points)], text: '' };
+    rows: [changeRow('Games', q.games, p.games), changeRow('Wins', q.wins, p.wins), changeRow('Won', old, pct, 100), changeRow('Points', q.points, p.points)], text: `The thin bar is ${then}` };
 }
 
 function leagueChangeCard(s, prev) {
@@ -153,7 +155,7 @@ function leagueChangeCard(s, prev) {
   return { key: 'change', kind: 'change', kicker: 'How it stacks up',
     head: more > 0 ? `${W.wrappedCount(more, 'more game')}\nthan ${then}` : more < 0 ? `${W.wrappedCount(-more, 'game')} fewer\nthan ${then}` : `As many games\nas ${then}`,
     rows: [changeRow('Games', prev.games, s.games), changeRow('Players', prev.roster.length, s.roster.length), changeRow('Points', prev.points, s.points), changeRow('Close games', prev.close, s.close)],
-    text: 'A close game is decided by 2 points or less' };
+    text: `The thin bar is ${then}\nA close game is decided by 2 points or less` };
 }
 
 // Everyone with enough games, by the share they won.

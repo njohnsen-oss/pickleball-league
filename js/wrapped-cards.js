@@ -253,7 +253,7 @@ function wrCalendar(c) {
 // This week or month next to the one before: a faint bar, then a solid one.
 function wrChange(c) {
   return '<ul class="wr-change">' + c.rows.map((r, k) => {
-    const most = Math.max(r.was, r.now, 1);
+    const most = r.outOf || Math.max(r.was, r.now, 1);
     const width = (v) => (v ? Math.max(3, (v / most) * 100) : 0).toFixed(1);
     return `<li style="--k:${k}"><span class="wr-change-name">${wrEscape(r.label)}</span>`
       + `<span class="wr-change-values"><span><span class="visually-hidden">was </span>${wrEscape(r.wasText)}</span><i aria-hidden="true"></i><b><span class="visually-hidden">now </span>${wrEscape(r.nowText)}</b></span>`
