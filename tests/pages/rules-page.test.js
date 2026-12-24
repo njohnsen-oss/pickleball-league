@@ -35,6 +35,10 @@ function layoutProblems() {
   return out;
 }
 
+function keepPasscode() { // by its plain name, and by the name with the server's address that Phase 28 gives it
+  ['pickleballAdminPasscode', 'pickleballAdminPasscode:https://mock.backend/exec'].forEach((name) => localStorage.setItem(name, 'mock-only'));
+}
+
 async function signInAs(p, label) { // practice copy, like plans-practice.test.js
   await p.goto(B + 'leagues.html?api=demo');
   await p.waitForSelector('#test-account-list .test-account', { timeout: 30000 });
@@ -103,7 +107,7 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
   check(R, 'Leaderboard opens it', new URL(page.url()).pathname === '/rules.html', page.url());
   await page.goto(B + 'live-game.html');
   check(R, 'Live links to it before unlocking', await page.isVisible('.admin-required-card a[href="rules.html"]'));
-  await page.evaluate(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await page.evaluate(keepPasscode);
   await page.reload(); await page.waitForSelector('#live-setup', { state: 'visible' });
   check(R, 'Live links to it on the setup screen', await page.isVisible('#live-setup a[href="rules.html"]') && !(await page.isVisible('.admin-required-card a[href="rules.html"]')));
   await ctx.close();
@@ -111,7 +115,7 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
   // From the middle of a live game and back: the game is as it was.
   const game = await browser.newContext({ ...devices['iPhone 13'] });
   await routeFakeBackend(game);
-  await game.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await game.addInitScript(keepPasscode);
   const g = await game.newPage(); watch(g);
   await g.goto(B + 'live-game.html?format=Singles&target=11&a=Jamie%20Cole&b=Nate%20Jordan');
   await g.waitForSelector('#live-color-sheet:not([hidden])', { timeout: 8000 }).catch(() => {});
