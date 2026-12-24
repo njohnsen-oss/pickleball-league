@@ -1,0 +1,33 @@
+# Throwaway branch only: never merged.
+name: Recaps on iPhone simulators
+on:
+  push:
+    branches: [recaps-iphone-check]
+permissions:
+  contents: read
+concurrency:
+  group: recaps-iphone
+  cancel-in-progress: true
+jobs:
+  iphone:
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [small, large]
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash tests/tools/recaps-iphone/run.sh ${{ matrix.size }}
+  safari-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: tests } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci && npx playwright install --with-deps webkit
+      - run: TEST_BROWSER=webkit node run-all.js recaps
+      - if: ${{ !cancelled() }}
+        run: TEST_BROWSER=webkit node run-all.js wrapped
