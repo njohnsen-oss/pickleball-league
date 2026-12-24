@@ -6,17 +6,20 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -63,7 +66,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is always dark, so the clock and battery stay light. By itself
+        // a phone in light mode made them dark on dark (Phase 28).
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         readIntent(intent)
         // Screenshots and the widget open the app on a tab, or on a practice game.
         if (intent.getBooleanExtra("demo", false)) {
@@ -129,7 +135,9 @@ fun App(live: LiveViewModel, requestedTab: Tab) {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).background(Palette.bg)) {
+        // The space for the clock is taken here once. Without "consume" the pages
+        // under More took it a second time, as an empty strip (Phase 28).
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).background(Palette.bg)) {
             when (tab) {
                 Tab.STANDINGS -> SitePage("index.html", live, webViews)
                 Tab.LOG -> SitePage("log-game.html", live, webViews)
@@ -202,6 +210,9 @@ fun SitePage(page: String, live: LiveViewModel, webViews: MutableMap<String, Web
             setBackgroundColor(Palette.bg.toArgb())
             val documentStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
             if (documentStart) WebViewCompat.addDocumentStartJavaScript(this, Site.APP_SCRIPT, setOf(Site.ORIGIN))
+            // Shows the site's own questions ("Delete this game?"). Without it
+            // every one of them answered No by itself (Phase 28).
+            webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url

@@ -133,7 +133,7 @@ export function featuresOf(plan) {
 // The message and upgrade hint for a feature a league's plan doesn't have.
 export function upgradeError(feature, plan) {
   const need = PLAN_LIMITS[lowestPlanWith(feature)].label;
-  const err = new Error(FEATURE_NAMES[feature] + ' is on ' + need + ' and up. This league is on ' + limitsOf(plan).label + '.');
+  const err = new Error(FEATURE_NAMES[feature] + (/s$/.test(FEATURE_NAMES[feature]) ? ' are on ' : ' is on ') + need + ' and up. This league is on ' + limitsOf(plan).label + '.');
   err.upgrade = { feature, plan, needs: lowestPlanWith(feature) };
   return err;
 }

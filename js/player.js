@@ -301,7 +301,7 @@ async function loadPlayerStats() {
     stats.headToHead.forEach((h) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td><a class="player-link" href="player.html?name=${encodeURIComponent(h.Opponent)}">${h.Opponent}</a></td>
+        <td><a class="player-link" href="player.html?name=${encodeURIComponent(h.Opponent)}">${esc(h.Opponent)}</a></td>
         <td>${h.Wins}</td>
         <td>${h.Losses}</td>
         <td><a class="player-link" href="matchup.html?a=${encodeURIComponent(p.Name)}&b=${encodeURIComponent(h.Opponent)}">Match up</a></td>

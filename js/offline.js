@@ -12,6 +12,7 @@ const OFFLINE_PAGES = [
   ['live-view.html', 'Live score (TV)'],
   ['matchmaking.html', 'Matchmaking'],
   ['log-game.html', 'Log a game'],
+  ['rules.html', 'Rules'],
 ];
 
 async function savedPages() {

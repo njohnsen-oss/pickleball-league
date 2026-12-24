@@ -210,9 +210,10 @@ When   "A game is live": a phone starts a new live game (pushLive, no
        "Your week is wrapped": Monday at 9 AM, or the 1st for a month (part 14).
 Table  league.push_subscriptions (migrations phase18d_push and
        phase22_push_polls): the browser's push address and keys plus the
-       kinds picked, one row per phone and league. No names or accounts, so
-       someone who leaves a private league gets its notices until they turn
-       them off on that phone.
+       kinds picked, one row per phone and league, and since phase25 whose
+       phone it is, if they were signed in. Leaving a private league, or
+       being removed from it, stops its notices on that person's phones
+       (Phase 28); turning them off works without being a member.
        Phones that the push service says are gone are deleted on the next send.
 Actions  GET pushKey (the public key, or null when not set up),
          POST pushSubscribe {subscription, kinds}, pushUnsubscribe {endpoint},

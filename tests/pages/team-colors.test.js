@@ -46,7 +46,7 @@ const check = (results, name, ok, detail) => { results.push({ name, ok: Boolean(
   const R = [];
 
   await phone.goto('http://localhost:8765/manifest.json'); // same site, no app code: point it at the fake backend first
-  await phone.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode', 'mock-only'); });
+  await phone.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'); });
   await phone.goto('http://localhost:8765/live-game.html');
   await phone.waitForSelector('#live-player-grid .player-chip');
   await phone.click('#live-tv-setup'); await phone.waitForTimeout(200);

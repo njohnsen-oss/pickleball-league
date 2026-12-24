@@ -351,6 +351,10 @@ export function createPgPlatformStore(sql) {
     async forgetPhones(endpoints) {
       await sql`delete from league.push_subscriptions where endpoint = any(${endpoints})`;
     },
+    // Phase 28: they're out of a private league, so its notices stop on their phones.
+    async forgetPhonesIn(leagueId, userId) {
+      await sql`delete from league.push_subscriptions where league_id = ${leagueId} and user_id = ${userId}`;
+    },
     async trialsEnding(nowIso, soonIso) {
       const rows = await sql`select * from league.accounts where trial_ends_at > ${nowIso} and trial_ends_at <= ${soonIso}`;
       return rows.map(accountOut);

@@ -110,6 +110,13 @@ function setCurrentLeague(slug) {
   if (typeof invalidateAllCache === 'function') invalidateAllCache();
 }
 
+// ---------- Kept on this phone for one server (Phase 28) ----------
+// The live league keeps the plain names (the iPhone and Android apps read the
+// passcode by its plain name). TEST, the practice copy or any other ?api= link
+// gets its own, so nothing saved for the live league is sent to another
+// server or shown as another server's.
+const OTHER_SERVER = APPS_SCRIPT_URL === DEFAULT_API_URL ? '' : ':' + (APPS_SCRIPT_URL || '');
+
 // ---------- Kept on this phone for one league (Phase 26) ----------
 // An open live game and tonight's matchmaking belong to the league they were
 // started in, so they're saved under that server and league.

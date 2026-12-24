@@ -16,7 +16,7 @@ const stripText = (page) => page.$eval('#offline-strip', (el) => el.textContent)
   {
     const ctx = await browser.newContext({ ...devices['iPhone 13'] });
     await routeFakeBackend(ctx);
-    await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+    await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
 

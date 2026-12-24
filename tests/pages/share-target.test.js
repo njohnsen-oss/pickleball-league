@@ -15,7 +15,7 @@ const share = (p) => B + 'share.html?' + new URLSearchParams(p).toString();
   const errors = [];
   const ctx = await browser.newContext({ ...devices['Pixel 7'] });
   await routeFakeBackend(ctx);
-  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   const pathAfter = async (url) => {

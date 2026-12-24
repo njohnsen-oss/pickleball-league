@@ -59,13 +59,13 @@ const { routeFakeBackend } = require('../helpers/fake-backend');
   out.historyEditHidden = await p.$$eval('.card-actions', (els) => els.every((e) => !e.offsetParent));
   // Lock, then unlock as admin: everything back.
   await p.click('#admin-mode-toggle');
-  out.afterLock = await p.evaluate(() => [document.body.className, localStorage.getItem('pickleballAdminRole')]);
+  out.afterLock = await p.evaluate(() => [document.body.className, localStorage.getItem('pickleballAdminRole:https://mock.backend/exec')]);
   await p.click('#admin-mode-toggle');
   await p.fill('#passcode-modal-input', 'mock-only'); await p.click('#passcode-modal-ok');
   await p.waitForFunction(() => document.body.classList.contains('admin-unlocked'));
   out.adminPill = await p.textContent('#admin-mode-toggle');
   // An old browser unlocked before roles (passcode, no role) counts as admin.
-  await p.evaluate(() => { localStorage.removeItem('pickleballAdminRole'); });
+  await p.evaluate(() => { localStorage.removeItem('pickleballAdminRole:https://mock.backend/exec'); });
   await p.goto('http://localhost:8765/teams.html'); await p.waitForSelector('#teams-views:not([hidden])');
   out.oldBrowserAdmin = await p.isVisible('#suggest-section');
   verify('roles-page', { ...out, errors }, {

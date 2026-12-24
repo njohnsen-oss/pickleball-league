@@ -2078,6 +2078,9 @@ body.live-in-progress main { padding-top: 10px; }
   --tv-b: var(--momentum);
   box-sizing: border-box; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--pad);
   padding: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) max(calc(var(--pad) * 0.7), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
+  /* The waiting ball rolls on a track that reaches past the screen's edge,
+     unseen. An iPhone let a finger push the page that far anyway (Phase 28). */
+  overflow-x: clip;
 }
 .tv.idle { cursor: none; }
 /* The app's page chrome (centered 640px main, desktop side-rail padding) doesn't apply here. */

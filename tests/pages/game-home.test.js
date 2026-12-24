@@ -65,7 +65,10 @@ async function phoneIn(browser, w) {
   const phone = { ctx, page, asked: [], answer: true };
   page.on('dialog', (d) => { phone.asked.push(d.message()); return phone.answer ? d.accept() : d.dismiss(); });
   await page.goto(BASE + 'manifest.json'); // same site, no app code
-  await page.evaluate(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await page.evaluate((test) => { // unlocked on both servers: each keeps its own passcode
+    localStorage.setItem('pickleballAdminPasscode', 'mock-only');
+    localStorage.setItem('pickleballAdminPasscode:' + test, 'mock-only');
+  }, TEST);
   return phone;
 }
 

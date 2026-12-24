@@ -504,12 +504,13 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (playerName || claim) {
       const plan = await planOfLeague(league);
       if (playerName) await checkPlayerRoom(league, plan);
-      await store.addMembership(league.id, user.id, 'player');
+      // The player first (Phase 28): a name that's taken stops the join, so
+      // they can pick another. The other way round they were in the league
+      // with no player, and a second try only said "already in".
       if (claim) await store.claimPlayer(league.id, claim, user.id);
       else await store.addLinkedPlayer(league.id, playerName, user.id);
-    } else {
-      await store.addMembership(league.id, user.id, 'player');
     }
+    await store.addMembership(league.id, user.id, 'player');
     await log(league, user, 'member', 'Joined with the league code' + (playerName ? ' as ' + playerName : ''));
     return { ok: true, league: await leagueInfo(league, user), account: await accountSummary(user) };
   }
@@ -528,6 +529,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     await log(league, user, 'member', 'Left the league');
     await store.unlinkPlayerOfUser(league.id, user.id);
     await store.removeMembership(league.id, user.id);
+    if (!league.isPublic) await store.forgetPhonesIn(league.id, user.id);
     await settle(user.id); // a spot is free again
     return { ok: true, account: await accountSummary(user) };
   }
@@ -581,6 +583,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const name = await nameIn(league, target);
     await store.unlinkPlayerOfUser(league.id, target);
     await store.removeMembership(league.id, target);
+    if (!league.isPublic) await store.forgetPhonesIn(league.id, target);
     await settle(target);
     await log(league, user, 'member', 'Removed ' + name + ' from the league');
     return { ok: true, members: await store.members(league.id) };
@@ -1081,7 +1084,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const m = await store.membership(league.id, userId);
     if (!role) {
       if (m && m.role === 'owner') fail('Pick a new owner first.');
-      if (m) { await store.unlinkPlayerOfUser(league.id, userId); await store.removeMembership(league.id, userId); await settle(userId); }
+      if (m) { await store.unlinkPlayerOfUser(league.id, userId); await store.removeMembership(league.id, userId); if (!league.isPublic) await store.forgetPhonesIn(league.id, userId); await settle(userId); }
       return opOverview();
     }
     if (role === 'owner') {
@@ -1276,7 +1279,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const run = () => leagueHandler(league.slug)({ method: 'POST', body: request, client, timeZone: league.timeZone });
     let userId = null; // who the activity log names; none means a passcode
     if (ACCOUNT_ACTIONS.indexOf(action) !== -1 || OPEN_ACTIONS.indexOf(action) !== -1) {
-      if (OPEN_ACTIONS.indexOf(action) !== -1 && !league.isPublic) {
+      // Turning notices off always works, also after leaving (Phase 28).
+      if (OPEN_ACTIONS.indexOf(action) !== -1 && action !== 'pushUnsubscribe' && !league.isPublic) {
         const user = await userOf(body.session, true);
         if (!(await store.membership(league.id, user.id))) fail(PRIVATE_LEAGUE);
       }

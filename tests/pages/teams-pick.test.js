@@ -59,7 +59,7 @@ async function backend(route) {
   const phone = await ctx.newPage();
   const errors = []; phone.on('pageerror', (e) => errors.push(e.message));
   await phone.goto('http://localhost:8765/manifest.json'); // same site, no app code: point it at the fake backend first
-  await phone.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode', 'mock-only'); });
+  await phone.evaluate(() => { localStorage.clear(); localStorage.setItem('pickleballApiUrl', 'https://mock.backend/exec'); localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'); });
   await phone.goto('http://localhost:8765/live-game.html');
   await phone.waitForSelector('#live-team-picks:not([hidden]) .team-pick');
   const out = {};

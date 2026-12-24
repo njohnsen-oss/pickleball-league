@@ -95,8 +95,8 @@ function build(state) {
   return { state, stores, pstore, handle, auth };
 }
 
-function save() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify(world.state)); } catch (err) { /* storage full: the practice copy just won't keep changes */ }
+function save(w = world) {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(w.state)); } catch (err) { /* storage full: the practice copy just won't keep changes */ }
 }
 
 // ---------- The made-up world ----------
@@ -302,16 +302,24 @@ async function ready() {
   return world;
 }
 
+// Another tab of the practice copy changed something (the TV page next to the
+// scoring phone): read it again before the next answer (Phase 28).
+if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === STATE_KEY || e.key === null) world = null; });
+
 let queue = Promise.resolve();
 
 // request({ method: 'GET', params, session }) or request({ method: 'POST', body })
 export function request(req) {
   const run = queue.then(async () => {
     const w = await ready();
+    // Answers come one at a time here, so the live game's "wait until it
+    // changes" would hold up the next tap for five seconds: answer right away
+    // and the page asks again shortly (Phase 28).
+    const { since, ...params } = req.params || {};
     const res = req.method === 'GET'
-      ? await w.handle({ method: 'GET', params: req.params || {}, session: req.session || '' })
+      ? await w.handle({ method: 'GET', params, session: req.session || '' })
       : await w.handle({ method: 'POST', body: req.body, client: '' });
-    if (req.method !== 'GET') save();
+    if (req.method !== 'GET') save(w);
     return res;
   });
   queue = run.catch(() => {});

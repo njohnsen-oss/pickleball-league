@@ -95,7 +95,7 @@ function fakeAuth() {
   // Admin's phone: make an invite for Avery.
   const adminCtx = await browser.newContext({ ...devices['iPhone 13'] });
   await routeBackend(adminCtx);
-  await adminCtx.addInitScript((pc) => { localStorage.setItem('pickleballAdminPasscode', pc); localStorage.setItem('pickleballAdminRole', 'admin'); }, A);
+  await adminCtx.addInitScript((pc) => { localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', pc); localStorage.setItem('pickleballAdminRole:https://mock.backend/exec', 'admin'); }, A);
   const admin = await adminCtx.newPage();
   admin.on('pageerror', (e) => errors.push('admin: ' + e.message));
   admin.on('dialog', (d) => d.accept());
@@ -205,7 +205,7 @@ function fakeAuth() {
   await browser.close();
 
   verify('signin', out, {
-    inviteLink: (v) => /^http:\/\/localhost:8765\/signin\.html\?claim=[A-Z2-9]{10}&api=https%3A%2F%2Fmock\.backend%2Fexec$/.test(v),
+    inviteLink: (v) => /^http:\/\/localhost:8765\/signin\.html\?claim=[A-Z2-9]{10}&league=freightwise&api=https%3A%2F%2Fmock\.backend%2Fexec$/.test(v),
     inviteTitle: 'Invite for Avery Test',
     claimNote: true,
     claimLeftUrl: true,

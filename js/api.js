@@ -141,7 +141,7 @@ async function apiPost(action, payload) {
 const CACHE_PREFIX = 'pickleballCache:';
 
 function cacheKey(action, params) {
-  return CACHE_PREFIX + leagueOfRequest() + ':' + action + ':' + JSON.stringify(params || {});
+  return CACHE_PREFIX + leagueOfRequest() + OTHER_SERVER + ':' + action + ':' + JSON.stringify(params || {});
 }
 
 function readCache(action, params) {

@@ -8,7 +8,9 @@
 .info-section p { margin: 10px 0 0; }
 .info-section ul, .info-section ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 .info-section strong { color: var(--pb-text); font-weight: 600; }
-.info a { color: var(--pb-lime); }
+/* Links in the text. A button keeps its own colors: lime words on the lime
+   button couldn't be read (Phase 28). */
+.info a:not(.btn) { color: var(--pb-lime); }
 
 /* Help and Privacy links at the foot of Settings. */
 .settings-links { margin: 28px 0 8px; text-align: center; font-size: 0.92rem; color: var(--pb-text-3); }

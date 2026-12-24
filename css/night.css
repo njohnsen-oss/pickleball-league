@@ -366,6 +366,10 @@ th, td { border-bottom-color: var(--panel-raised); }
 }
 
 .stat-tile:first-child .value { color: var(--coral); }
+/* Four across needs 355 px, so on a small phone the last tile hung over the
+   card and the page slid sideways (Phase 28). */
+@media (max-width: 400px) { .stat-grid { gap: 5px; padding: 10px; } .stat-tile { padding-left: 7px; padding-right: 7px; } }
+@media (max-width: 350px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .stat-tile .label {
   margin-top: 0;
@@ -609,7 +613,7 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .live-share-grip { background: var(--line); }
 .live-share-card h2 { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; }
 .live-share-qr { border-color: transparent; }
-.live-share-link button { background: var(--coral); }
+.live-share-link button { background: var(--coral); color: var(--night); }
 .live-share-status.ok { background: var(--success-bg); color: var(--success); }
 .live-share-status.error { background: var(--danger-bg); color: var(--danger); }
 .rally-log-toggle { background: transparent; border-color: var(--line); color: var(--coral-light); }
@@ -659,6 +663,15 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .tv-sync.error i { background: var(--pb-danger); }
 .live-lineup-head { white-space: nowrap; font-size: 0.8rem; }
 .live-swap-court { white-space: nowrap; }
+/* Phones: the Courts button and the color chip's label ran past their card
+   (Phase 28). A little less space first; on the smallest phones the button
+   takes a line of its own. */
+@media (max-width: 430px) {
+  .live-lineup { gap: 6px; }
+  .live-lineup-team { padding-left: 8px; padding-right: 8px; }
+  .live-lineup-head { flex-wrap: wrap; gap: 4px; letter-spacing: 0.02em; }
+  .live-swap-court { padding-left: 5px; padding-right: 5px; }
+}
 
 /* DUPR-style estimate */
 .how-ratings { border-color: transparent; border-radius: 16px; }
@@ -696,6 +709,33 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 }
 .live-color-chip .live-dot { width: 12px; height: 12px; margin-right: 0; }
 .live-color-chip-edit { margin-left: auto; color: var(--mist); font-weight: 600; }
+@media (max-width: 350px) { .live-color-chip { gap: 5px; padding: 0 6px; font-size: 0.7rem; } }
+/* On the smallest phones a player's spot showed one letter of the name, and
+   the longest color names were cut (Phase 28). */
+@media (max-width: 370px) {
+  .live-lineup .slot-name { gap: 4px; padding-left: 4px; padding-right: 4px; }
+  .live-swatch { padding: 0 1px; }
+}
+@media (max-width: 350px) {
+  .live-lineup .slot-name .live-avatar { width: 20px; height: 20px; font-size: 0.5rem; }
+  .live-slot-name { font-size: 0.74rem; }
+  .live-swatch { font-size: 0.62rem; }
+  .live-swatch.custom span { padding: 1px; font-size: 0.6rem; }
+}
+/* Scoring on a phone: Undo, TV, Lineup and Discard were wider than the
+   screen together, so Discard hung over the edge and the page slid sideways
+   (Phase 28). On the smallest phones Undo takes a line of its own. */
+@media (max-width: 430px) {
+  .live-bottom-row { gap: 6px; }
+  .live-bottom-row .live-icon-btn { padding: 0 8px; }
+  .live-undo { min-width: 0; gap: 7px; padding: 9px 8px; }
+  .live-undo-icon { width: 26px; height: 26px; flex: none; }
+}
+@media (max-width: 350px) {
+  .live-bottom-row { flex-wrap: wrap; }
+  .live-undo { flex: 1 1 100%; }
+  .live-bottom-row .live-icon-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+}
 .live-color-msg { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--danger-bg); color: var(--danger); font-size: 0.8rem; font-weight: 600; }
 
 /* "Win by 2" once both teams reach one point short of the target */
@@ -717,7 +757,9 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .mm-stepper { display: inline-flex; align-items: center; width: fit-content; border-radius: 12px; background: var(--panel); }
 .mm-stepper button { width: 48px; height: 44px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.3rem; font-weight: 700; }
 .mm-stepper b { min-width: 34px; text-align: center; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; }
-#mm-mode button { font-size: 0.85rem; }
+#mm-mode button { flex: 1 1 auto; font-size: 0.85rem; } /* each as wide as its words, so none is cut off (Phase 28) */
+@media (max-width: 370px) { #mm-mode button { padding-left: 3px; padding-right: 3px; } }
+@media (max-width: 350px) { #mm-mode button { font-size: 0.72rem; } }
 #mm-mode-help { margin: 6px 0 0; }
 .mm-swap-hint { margin: 0 0 10px; color: var(--mist); font-size: 0.8rem; }
 .mm-swap-hint.active { color: var(--neon); font-weight: 700; }
@@ -733,7 +775,7 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .mm-name.picked { border-color: var(--neon); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pb-lime) 25%, transparent); }
 .mm-av { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 0.68rem; font-weight: 800; }
 .mm-team.side-a .mm-av { background: var(--cream); color: var(--night); }
-.mm-team.side-b .mm-av { background: var(--coral); color: #FFFFFF; }
+.mm-team.side-b .mm-av { background: var(--coral); color: var(--night); }
 .mm-vs { height: 6px; margin: 8px 2px; overflow: hidden; border-radius: 999px; background: var(--coral); }
 .mm-vs i { display: block; height: 100%; background: var(--cream); box-shadow: 2px 0 0 var(--panel); }
 .mm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
@@ -941,6 +983,7 @@ body.matchmaking-page header.top-bar h1 { font-size: clamp(1.4rem, 6.4vw, 2.1rem
 
 #bk-create-view h2 { margin: 0 0 12px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
 #bk-create-view .toggle-group button { font-size: 0.86rem; padding-left: 6px; padding-right: 6px; }
+@media (max-width: 350px) { #bk-create-view .toggle-group button { font-size: 0.74rem; padding-left: 3px; padding-right: 3px; } }
 .bk-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .bk-switch-row[hidden] { display: none; }
 .bk-switch-row span { display: flex; flex-direction: column; gap: 2px; }
@@ -1129,6 +1172,15 @@ body.staff-unlocked:not(.admin-unlocked) nav.tab-bar a.admin-nav-item { display:
 .data-source-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 640px; margin: 10px auto 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--pb-lime) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--pb-lime) 8%, transparent); color: var(--neon); font-size: 0.82rem; font-weight: 600; box-sizing: border-box; }
 .data-source-note button { flex: none; margin: 0; white-space: nowrap; }
 @media (max-width: 680px) { .data-source-note { margin-left: 20px; margin-right: 20px; } }
+/* Following along on a phone: the strip sits under the top row instead of
+   stretching the page to twice the phone's width (Phase 28). */
+@media (max-width: 760px) {
+  .tv-top:has(.data-source-note) { flex-wrap: wrap; }
+  .tv-top:has(.data-source-note) .tv-brand { display: contents; }
+  .tv-top:has(.data-source-note) #league-banner { flex: 1 1 0; }
+  .tv-top .data-source-note { order: 1; flex: 1 1 100%; box-sizing: border-box; margin: 0; }
+  .tv-top .data-source-note span { white-space: normal; letter-spacing: 0; text-transform: none; }
+}
 .team-sheet .live-share-card { max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .team-pick-players .player-grid { max-height: 32dvh; }
 

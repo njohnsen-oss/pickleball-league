@@ -7,7 +7,7 @@ const { routeFakeBackend } = require('../helpers/fake-backend');
   const browser = await launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
   await routeFakeBackend(ctx);
-  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+  await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   await p.goto('http://localhost:8765/log-game.html');

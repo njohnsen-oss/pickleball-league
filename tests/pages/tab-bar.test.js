@@ -8,7 +8,7 @@ const { routeFakeBackend } = require('../helpers/fake-backend');
   for (const [dev, unlocked] of [['iPhone SE', true], ['iPhone 13', true], ['iPhone 13', false]]) {
     const ctx = await browser.newContext({ ...devices[dev] });
     await routeFakeBackend(ctx);
-    if (unlocked) await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
+    if (unlocked) await ctx.addInitScript(() => localStorage.setItem('pickleballAdminPasscode:https://mock.backend/exec', 'mock-only'));
     const p = await ctx.newPage();
     await p.goto('http://localhost:8765/brackets.html');
     await p.waitForSelector('#bk-list-view:not([hidden])');
