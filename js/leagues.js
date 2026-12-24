@@ -158,10 +158,10 @@ const rank = (plan) => PLAN_ORDER.indexOf(plan);
 
 // What moving to another owner's plan means, in a sentence or two.
 function planChangeText(from, to, comped) {
-  if (comped) return 'It stays on ' + to.label + ', whoever owns it.';
-  if (rank(to.plan) < rank(from.plan)) return 'It moves from ' + from.label + ' to ' + to.label + ', so what ' + from.label + ' adds is paused until its owner upgrades. Nothing is deleted.';
-  if (rank(to.plan) > rank(from.plan)) return 'It moves up from ' + from.label + ' to ' + to.label + '.';
-  return 'It stays on ' + to.label + '.';
+  if (comped) return 'The league stays on ' + to.label + ', whoever owns it.';
+  if (rank(to.plan) < rank(from.plan)) return 'The league moves from ' + from.label + ' to ' + to.label + ', so what ' + from.label + ' adds is paused until its owner upgrades. Nothing is deleted.';
+  if (rank(to.plan) > rank(from.plan)) return 'The league moves up from ' + from.label + ' to ' + to.label + '.';
+  return 'The league stays on ' + to.label + '.';
 }
 
 function renderOffers(a) {

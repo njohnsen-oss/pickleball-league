@@ -496,7 +496,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   // The league goes onto the new owner's plan, unless it's comped itself.
 
   function nameOfMember(m) {
-    return m ? m.playerName || m.label || m.email || 'a member' : 'someone who left';
+    return m ? m.label || m.playerName || m.email || 'a member' : 'someone who left';
   }
 
   async function ownerOnly(league, user) {
