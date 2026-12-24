@@ -706,6 +706,20 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .live-color-chip .live-dot { width: 12px; height: 12px; margin-right: 0; }
 .live-color-chip-edit { margin-left: auto; color: var(--mist); font-weight: 600; }
 @media (max-width: 350px) { .live-color-chip { gap: 5px; padding: 0 6px; font-size: 0.7rem; } }
+/* Scoring on a phone: Undo, TV, Lineup and Discard were wider than the
+   screen together, so Discard hung over the edge and the page slid sideways
+   (Phase 28). On the smallest phones Undo takes a line of its own. */
+@media (max-width: 430px) {
+  .live-bottom-row { gap: 6px; }
+  .live-bottom-row .live-icon-btn { padding: 0 8px; }
+  .live-undo { min-width: 0; gap: 7px; padding: 9px 8px; }
+  .live-undo-icon { width: 26px; height: 26px; flex: none; }
+}
+@media (max-width: 350px) {
+  .live-bottom-row { flex-wrap: wrap; }
+  .live-undo { flex: 1 1 100%; }
+  .live-bottom-row .live-icon-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+}
 .live-color-msg { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--danger-bg); color: var(--danger); font-size: 0.8rem; font-weight: 600; }
 
 /* "Win by 2" once both teams reach one point short of the target */

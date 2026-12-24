@@ -47,6 +47,32 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
   await p.waitForSelector('#live-share-copy', { state: 'visible' });
   if ((await words('#live-share-copy')) < 4.5) out.readable.push('Copy on the TV link sheet');
 
+  // Scoring: Undo, TV, Lineup and Discard fit in one screen, before the first
+  // rally and after it, and "Undo" is never cut.
+  out.scoring = [];
+  await p.click('#live-share .live-share-card [data-close]');
+  for (const n of ['Jamie Cole', 'Nate Jordan', 'Sam Price', 'Leah Hale']) {
+    await p.click(`#live-player-grid .player-chip[data-player="${n}"]`);
+    await p.waitForTimeout(350);
+    if (await p.isVisible('#live-color-done')) { await p.click('#live-color-done'); await p.waitForTimeout(350); }
+  }
+  await p.click('#live-start');
+  await p.waitForFunction(() => document.getElementById('live-point').offsetParent && !document.querySelector('.live-btn.on-hold'), null, { timeout: 15000 });
+  for (const when of ['before the first rally', 'after one']) {
+    if (when !== 'before the first rally') { await p.click('#live-point'); await p.waitForTimeout(400); }
+    for (const w of WIDTHS) {
+      await p.setViewportSize({ width: w, height: 844 });
+      await p.waitForTimeout(100);
+      await wide('scoring, ' + when, w);
+      const past = await p.evaluate(() => { const row = document.querySelector('.live-bottom-row'); const edge = row.getBoundingClientRect().right + 1; const undo = document.querySelector('.live-undo-text b'); return Array.from(row.children).filter((el) => el.getBoundingClientRect().right > edge).map((el) => el.id).concat(undo.scrollWidth > document.querySelector('.live-undo-text').clientWidth + 1 ? ['Undo is cut'] : []); });
+      if (past.length) out.scoring.push(`${w} ${when}: ${past.join(', ')}`);
+    }
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  p.once('dialog', (d) => d.accept());
+  await p.click('#live-discard');
+  await p.waitForTimeout(500);
+
   await p.goto(BASE + 'matchmaking.html');
   await p.waitForSelector('#mm-mode button', { timeout: 30000 });
   await p.click('#mm-all');
@@ -117,5 +143,5 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
   await p.waitForSelector('.edit-card');
   out.noName.push(...await p.evaluate(() => Array.from(document.querySelectorAll('.edit-card input, .edit-card select')).filter((el) => el.offsetParent && !el.labels.length && !el.getAttribute('aria-label')).map((el) => 'history edit ' + el.className)));
   await browser.close();
-  verify('phone-fit', { ...out, errors }, { courtsButtons: 2, live: [], chips: [], modes: [], pageWide: [], strip: [], shareButton: true, readable: [], operator: [], noName: [], errors: [] });
+  verify('phone-fit', { ...out, errors }, { courtsButtons: 2, live: [], chips: [], modes: [], pageWide: [], strip: [], shareButton: true, readable: [], scoring: [], operator: [], noName: [], errors: [] });
 })().catch((e) => { console.error(e); process.exit(1); });
