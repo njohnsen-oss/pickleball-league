@@ -20,8 +20,8 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   const errors = [];
   const marks = (page, sel) => page.$$eval(sel, (els) => els.map((e) => e.innerText).filter((t) => /[.,:;!?…]/.test(t.replace(/(\d)[.,:](?=\d)/g, '$1'))));
 
-  async function phone(device, when = MONDAY, state) {
-    const ctx = await browser.newContext({ ...devices[device], ...(state ? { storageState: state } : {}) });
+  async function phone(device, when = MONDAY, state, viewport) {
+    const ctx = await browser.newContext({ ...devices[device], ...(viewport ? { viewport } : {}), ...(state ? { storageState: state } : {}) });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${device}: ${e.message}`));
     await page.clock.setFixedTime(new Date(when));
@@ -141,9 +141,11 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   }
 
   // ---- A small iPhone and a large one ----
-  for (const [device, label] of [['iPhone SE', 'small'], ['iPhone 14 Pro Max', 'large']]) {
-    const p = await phone(device, MONDAY, state);
-    for (const [q, name] of [['week=2026-12-21', 'week'], ['month=2026-11', 'month']]) {
+  // (375 by 548 is what Safari leaves of an iPhone SE between its own bars.)
+  const both = [['week=2026-12-21', 'week'], ['month=2026-11', 'month']];
+  for (const [device, label, stories, viewport] of [['iPhone SE', 'small', both], ['iPhone SE', 'small in Safari', both.slice(1), { width: 375, height: 548 }], ['iPhone 14 Pro Max', 'large', both]]) {
+    const p = await phone(device, MONDAY, state, viewport);
+    for (const [q, name] of stories) {
       await p.page.goto(B + 'wrapped.html?' + q);
       await tiles(p.page);
       await walk(p.page, await p.page.$eval('.wr-tile', (t) => t.dataset.who), `${label} ${name}`);

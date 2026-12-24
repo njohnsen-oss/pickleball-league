@@ -276,6 +276,7 @@ async function wrOpenStory(who) {
   story.hidden = false;
   document.body.classList.add('wr-open');
   ['.league-banner', 'header.top-bar', 'main', 'nav.tab-bar', '.league-switch', '.offline-strip'].forEach((q) => document.querySelectorAll(q).forEach((el) => { el.inert = true; }));
+  story.classList.toggle('is-recap', Boolean(wr.recap));
   story.setAttribute('aria-label', name ? `${name}: ${s.span.title}` : `The whole league: ${s.span.title}`);
 
   const draw = (keepFirst) => {
