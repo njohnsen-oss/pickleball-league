@@ -78,6 +78,7 @@ function showInvite(name, link, expiresAt, alreadyLinked) {
   input.readOnly = true;
   input.value = link;
   input.id = 'invite-link';
+  input.setAttribute('aria-label', 'Invite link');
   input.addEventListener('focus', () => input.select());
   const row = document.createElement('div');
   row.className = 'button-row';

@@ -185,7 +185,7 @@ async function signInAs(p, label) {
     await p.waitForSelector('#active-body tr', { timeout: 20000 });
     await p.fill('#name', 'Robin Twotap');
     await p.evaluate(() => { const b = document.getElementById('add-btn'); b.click(); b.click(); });
-    await p.waitForFunction(() => /Robin Twotap/.test(document.getElementById('active-body').textContent), null, { timeout: 15000 });
+    await p.waitForFunction(() => /Robin Twotap/.test(document.getElementById('active-body').textContent), null, { timeout: 6000 }).catch(() => {}); // the check below says what's wrong
     await p.waitForTimeout(600);
     out.addedOnce = [(await p.textContent('#status')).trim(), await p.locator('#active-body tr', { hasText: 'Robin Twotap' }).count()];
 

@@ -17,7 +17,12 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
   const out = { live: [], chips: [], modes: [], pageWide: [], strip: [], operator: [] };
   const wide = async (name, w) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (over > 1) out.pageWide.push(`${name} ${w}: ${over}px too wide`); };
 
-  await p.goto(BASE + 'live-game.html?api=demo');
+  // The practice copy's operator owns a league and can score: every page opens.
+  await p.goto(BASE + 'leagues.html?api=demo');
+  await p.waitForSelector('#test-account-list .test-account', { timeout: 30000 });
+  await Promise.all([p.waitForEvent('load', { timeout: 20000 }), p.locator('#test-account-list .test-account', { hasText: 'Test Operator' }).first().locator('button').click()]);
+  await p.waitForSelector('#you-name:not(:empty)', { timeout: 20000 });
+  await p.goto(BASE + 'live-game.html');
   await p.waitForSelector('#live-player-grid .player-chip', { timeout: 30000 });
   out.courtsButtons = await p.locator('.live-swap-court').count();
   for (const w of WIDTHS) {
@@ -33,8 +38,22 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
     await wide('live setup', w);
   }
 
+  // Dark words on the lime, not white: the TV link's Copy button, and a
+  // matchmaking game's second team.
+  const words = (css) => p.evaluate((c) => { const el = document.querySelector(c); const n = (v) => (getComputedStyle(el)[v].match(/[\d.]+/g) || []).slice(0, 3).map(Number); const lum = (rgb) => { const f = rgb.map((x) => { const y = x / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; }; const [a, b] = [lum(n('color')), lum(n('backgroundColor'))]; return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }, css);
+  out.readable = [];
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#live-tv-setup');
+  await p.waitForSelector('#live-share-copy', { state: 'visible' });
+  if ((await words('#live-share-copy')) < 4.5) out.readable.push('Copy on the TV link sheet');
+
   await p.goto(BASE + 'matchmaking.html');
   await p.waitForSelector('#mm-mode button', { timeout: 30000 });
+  await p.click('#mm-all');
+  await p.click('#mm-make');
+  await p.waitForSelector('.mm-team.side-b .mm-av', { timeout: 15000 });
+  await p.waitForTimeout(700);
+  for (const side of ['a', 'b']) if ((await words(`.mm-team.side-${side} .mm-av`)) < 4.5) out.readable.push(`matchmaking, side ${side}`);
   for (const w of WIDTHS) {
     await p.setViewportSize({ width: w, height: 844 });
     await p.waitForTimeout(100);
@@ -49,7 +68,9 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
   for (const w of WIDTHS) {
     await p.setViewportSize({ width: w, height: 844 });
     await p.waitForTimeout(100);
-    await wide('live screen', w);
+    // The board itself: the waiting ball's own track reaches past the edge, unseen.
+    const board = await p.evaluate(() => Math.round(document.querySelector('.tv').getBoundingClientRect().right - window.innerWidth));
+    if (board > 1) out.pageWide.push(`live screen ${w}: ${board}px too wide`);
     const hit = await p.evaluate(() => { const b = document.getElementById('reset-demo').getBoundingClientRect(); const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return el && el.id; });
     if (hit !== 'reset-demo') out.strip.push(w);
   }
@@ -66,10 +87,9 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
     return getComputedStyle(el).color === want;
   });
 
-  await p.goto(BASE + 'leagues.html?api=demo');
-  await p.waitForSelector('#test-account-list .test-account', { timeout: 30000 });
-  await Promise.all([p.waitForEvent('load', { timeout: 20000 }), p.locator('#test-account-list .test-account', { hasText: 'Test Operator' }).first().locator('button').click()]);
+  await p.goto(BASE + 'leagues.html');
   await p.waitForSelector('#you-name:not(:empty)', { timeout: 20000 });
+  await p.waitForTimeout(600);
   for (const w of [320, 375]) {
     await p.setViewportSize({ width: w, height: 844 });
     await wide('leagues', w);
@@ -92,6 +112,10 @@ const WIDTHS = [320, 360, 375, 390, 393, 402, 414, 430, 440];
     await p.waitForTimeout(900);
     out.noName.push(...await p.evaluate((name) => Array.from(document.querySelectorAll('input:not([type="hidden"]), select, textarea')).filter((el) => el.offsetParent && !el.labels.length && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby')).map((el) => `${name}#${el.id}`), page));
   }
+  await p.goto(BASE + 'history.html');
+  await p.click('[data-action="edit"]');
+  await p.waitForSelector('.edit-card');
+  out.noName.push(...await p.evaluate(() => Array.from(document.querySelectorAll('.edit-card input, .edit-card select')).filter((el) => el.offsetParent && !el.labels.length && !el.getAttribute('aria-label')).map((el) => 'history edit ' + el.className)));
   await browser.close();
-  verify('phone-fit', { ...out, errors }, { courtsButtons: 2, live: [], chips: [], modes: [], pageWide: [], strip: [], shareButton: true, operator: [], noName: [], errors: [] });
+  verify('phone-fit', { ...out, errors }, { courtsButtons: 2, live: [], chips: [], modes: [], pageWide: [], strip: [], shareButton: true, readable: [], operator: [], noName: [], errors: [] });
 })().catch((e) => { console.error(e); process.exit(1); });

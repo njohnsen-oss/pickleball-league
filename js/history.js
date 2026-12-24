@@ -127,7 +127,7 @@ function editForm(g) {
   return `
     <div class="game-card edit-card" data-gameid="${g.GameId}">
       <label>Date</label>
-      <input type="date" class="edit-date" value="${dateVal}" />
+      <input type="date" class="edit-date" aria-label="Date" value="${dateVal}" />
 
       <label>Format</label>
       <div class="toggle-group edit-format">
@@ -136,16 +136,16 @@ function editForm(g) {
       </div>
 
       <label>Side A</label>
-      <select class="edit-a1">${options(sideANames[0])}</select>
-      <select class="edit-a2" style="display:${isDoubles ? 'block' : 'none'};margin-top:8px;">${options(sideANames[1])}</select>
+      <select class="edit-a1" aria-label="Side A, player 1">${options(sideANames[0])}</select>
+      <select class="edit-a2" aria-label="Side A, player 2" style="display:${isDoubles ? 'block' : 'none'};margin-top:8px;">${options(sideANames[1])}</select>
 
       <label>Side B</label>
-      <select class="edit-b1">${options(sideBNames[0])}</select>
-      <select class="edit-b2" style="display:${isDoubles ? 'block' : 'none'};margin-top:8px;">${options(sideBNames[1])}</select>
+      <select class="edit-b1" aria-label="Side B, player 1">${options(sideBNames[0])}</select>
+      <select class="edit-b2" aria-label="Side B, player 2" style="display:${isDoubles ? 'block' : 'none'};margin-top:8px;">${options(sideBNames[1])}</select>
 
       <div class="score-row">
-        <div><label>Score A</label><input type="number" class="edit-scoreA" value="${g.ScoreA}" /></div>
-        <div><label>Score B</label><input type="number" class="edit-scoreB" value="${g.ScoreB}" /></div>
+        <div><label>Score A</label><input type="number" class="edit-scoreA" aria-label="Score A" value="${g.ScoreA}" /></div>
+        <div><label>Score B</label><input type="number" class="edit-scoreB" aria-label="Score B" value="${g.ScoreB}" /></div>
       </div>
 
       <div class="edit-status status" style="display:none;"></div>

@@ -609,7 +609,7 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .live-share-grip { background: var(--line); }
 .live-share-card h2 { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; }
 .live-share-qr { border-color: transparent; }
-.live-share-link button { background: var(--coral); }
+.live-share-link button { background: var(--coral); color: var(--night); }
 .live-share-status.ok { background: var(--success-bg); color: var(--success); }
 .live-share-status.error { background: var(--danger-bg); color: var(--danger); }
 .rally-log-toggle { background: transparent; border-color: var(--line); color: var(--coral-light); }
@@ -744,7 +744,7 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .mm-name.picked { border-color: var(--neon); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pb-lime) 25%, transparent); }
 .mm-av { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 0.68rem; font-weight: 800; }
 .mm-team.side-a .mm-av { background: var(--cream); color: var(--night); }
-.mm-team.side-b .mm-av { background: var(--coral); color: #FFFFFF; }
+.mm-team.side-b .mm-av { background: var(--coral); color: var(--night); }
 .mm-vs { height: 6px; margin: 8px 2px; overflow: hidden; border-radius: 999px; background: var(--coral); }
 .mm-vs i { display: block; height: 100%; background: var(--cream); box-shadow: 2px 0 0 var(--panel); }
 .mm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
