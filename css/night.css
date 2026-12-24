@@ -712,11 +712,15 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 @media (max-width: 350px) { .live-color-chip { gap: 5px; padding: 0 6px; font-size: 0.7rem; } }
 /* On the smallest phones a player's spot showed one letter of the name, and
    the longest color names were cut (Phase 28). */
-@media (max-width: 370px) { .live-lineup .slot-name { gap: 4px; padding-left: 4px; padding-right: 4px; } }
+@media (max-width: 370px) {
+  .live-lineup .slot-name { gap: 4px; padding-left: 4px; padding-right: 4px; }
+  .live-swatch { padding: 0 1px; }
+}
 @media (max-width: 350px) {
   .live-lineup .slot-name .live-avatar { width: 20px; height: 20px; font-size: 0.5rem; }
   .live-slot-name { font-size: 0.74rem; }
-  .live-swatch { padding: 0 1px; font-size: 0.62rem; }
+  .live-swatch { font-size: 0.62rem; }
+  .live-swatch.custom span { padding: 1px; font-size: 0.6rem; }
 }
 /* Scoring on a phone: Undo, TV, Lineup and Discard were wider than the
    screen together, so Discard hung over the edge and the page slid sideways
