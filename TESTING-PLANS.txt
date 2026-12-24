@@ -38,6 +38,9 @@ Leagues page > "Sign in as a test account". No email or password.
   Pro Scorer     Free account; scorer in the Pro league
   Pat Player     Free account; player in the Pro league
   New Person     Free account, in no league, trial never used
+  Downgraded Owner   had Pro, Free now; runs 3 leagues, so 1 is open and
+                 2 are read-only
+  Downgraded Player  had Pro, Free now; in 2 leagues, plays in 1
 "Switch test account" on the Leagues page changes who you are.
 
 
@@ -75,6 +78,48 @@ Leagues page > "Sign in as a test account". No email or password.
     is private" on its pages; the Lite league is public, so its
     leaderboard shows to anyone.
 
+15. Downgraded Owner > Leagues: a card to pick the league that stays open,
+    "Read-only" on the other two. Pick another and Save. Open a read-only
+    one: a note under the banner, everything still shows, nothing saves.
+16. Downgraded Player > Leagues: "Pick the league you play in"; the other
+    says "View only".
+17. Pro Owner > Leagues > Hand over this league: pick Pat Player and offer
+    it. Switch to Pat Player: a card asks them to accept. Accept, then
+    switch back: Pro Owner is an admin now and Pat owns the league, on
+    Pat's Free plan.
+18. Test Operator > Plan switcher: give Downgraded Owner Pro, and all three
+    leagues open again as they were.
+
+Leagues past a plan's limit (Phase 24)
+- When: an account's plan drops, or its trial ends. The league function
+  sorts the account's leagues out on the next visit; no job runs.
+- Which stay open: leagues with a comp plan of their own always (they use a
+  spot), then the owner's pick, then the last one played in, then the
+  oldest. During a trial the owner can pick ahead.
+- Read-only: leaderboard, history and Wrapped stay open; no new games,
+  players, polls, brackets or members. A live game going on can finish.
+  The owner can still change settings and members, and hand it over.
+- Past the limit, a pick can change once every 30 days (SWITCH_DAYS in
+  plans.js).
+- An upgrade, leaving a league or handing one over opens the rest again
+  by itself. Nothing is ever deleted.
+- FreightWise never closes: it's Club by itself, the function skips it by
+  name, and the database refuses to close a comped league.
+- Leagues you're only a member of: past "leagues you can be in" you can
+  see them all but log games only in the ones you keep. The open league
+  you run comes first.
+
+Handing a league over (Phase 24)
+- Only the owner, only to someone who is in the league with an account and
+  whose plan has a free spot to run it. They have 7 days to accept
+  (OFFER_DAYS in platform.js); one offer at a time; the owner can take it
+  back and the other person can turn it down.
+- The old owner stays on as an admin (paused if the new plan has no
+  roles) and can leave after that.
+- The league moves to the new owner's plan, unless it has its own.
+- Deleting an account hands its leagues to the longest-serving admin with
+  room; with none, the league waits for the operator to pick an owner.
+
 Plan table (Leagues page, bottom):
                   Free   Lite   Pro          Club
   Players          12     30     60           unlimited
@@ -94,9 +139,8 @@ Plan table (Leagues page, bottom):
   browser from the league's games (server-side Wrapped is plan Phase 6).
 - Weekly and monthly recaps: the Leagues page says they're included on
   Pro and Club; nothing is built or sent yet (Phase 6).
-- Downgrades: a league over its new player cap keeps everyone; extra
-  leagues are not frozen read-only yet (the switch exists, nothing sets it).
-- Ownership handover: only the operator can move an owner for now.
+- A league over its new player cap keeps everyone; nobody new can be added.
+- Trial reminders 3 days and 1 day before the end, by banner or notice.
 - The watch app, Shortcut and Slack post stay on FreightWise (no league
   named = FreightWise), as planned.
 - No prices, Stripe or checkout anywhere.
