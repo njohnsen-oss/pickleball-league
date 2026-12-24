@@ -54,7 +54,11 @@ const SESSION_ACTIONS = ['leagueInfo', 'myAccount', 'createLeague', 'joinLeague'
   // Phase 20: "Who's playing?" polls (your answer, and whether you can start one).
   'getPolls', 'createPoll', 'answerPoll', 'cancelPoll',
   // Phase 24: picking what stays open, and handing a league over.
-  'keepLeagues', 'handoverOptions', 'offerLeague', 'takeBackOffer', 'answerOffer'];
+  'keepLeagues', 'handoverOptions', 'offerLeague', 'takeBackOffer', 'answerOffer',
+  // Phase 25: closing a league and bringing it back, its web address, its
+  // activity, and (when signed in) whose phone this is, for notices about you.
+  'checkAddress', 'archiveLeague', 'openLeague', 'deleteLeague', 'restoreLeague', 'getActivity', 'opRestoreLeague',
+  'pushSubscribe', 'pushStatus'];
 const NO_SESSION_ACTIONS = ['refreshSignIn', 'sendSignInCode', 'verifySignInCode', 'passwordSignIn', 'testSignIn', 'testAccounts', 'getPlans', 'previewInvite'];
 
 function leagueOfRequest() {

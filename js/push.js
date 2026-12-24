@@ -1,6 +1,6 @@
 // Notifications (Phase 18d): the "Notifications" section in Settings.
 // A phone picks what it wants ("Who's playing?" polls, "A game is live",
-// "New results") and turns notifications on; the league backend (push.js in
+// "New results", and news for the person signed in) and turns notifications on; the league backend (push.js in
 // the Supabase function) sends them through the phone's own push service.
 // Nothing here needs a passcode or sign-in: the notices only repeat what the
 // site shows anyway.
@@ -83,7 +83,19 @@ function pushStatus(kind, text) {
 const PUSH_CHOICES = `
   <label class="push-choice"><input type="checkbox" name="push-kind" value="polls" checked /> “Who’s playing?” polls</label>
   <label class="push-choice needs-live"><input type="checkbox" name="push-kind" value="live" checked /> A game is live</label>
-  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>`;
+  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>
+  <label class="push-choice needs-account"><input type="checkbox" name="push-kind" value="mine" checked /> News for you: your Pro trial ending, or a league offered to you</label>`;
+
+// Phase 25: news for one person needs to know whose phone this is, so that
+// choice shows (and is sent) only while signed in. Without mineChoice the
+// backend leaves it on, ready for when they do sign in.
+function pushSignedIn() {
+  return typeof getSignIn === 'function' && Boolean(getSignIn());
+}
+
+function pushChoices(kinds) {
+  return { kinds, pollsChoice: true, ...(pushSignedIn() ? { mineChoice: true } : {}) };
+}
 
 function renderPushBody(state) {
   const body = document.getElementById('push-body');
@@ -165,7 +177,7 @@ async function subscribePhone(kinds) {
     sub = null;
   }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKeyToBytes(publicKey) });
-  await apiPost('pushSubscribe', { subscription: sub.toJSON(), kinds, pollsChoice: true });
+  await apiPost('pushSubscribe', { subscription: sub.toJSON(), ...pushChoices(kinds) });
   try { localStorage.setItem(PUSH_ENDPOINT_KEY, sub.endpoint); } catch (err) { /* private browsing */ }
   return 'on';
 }
@@ -192,7 +204,7 @@ async function savePushKinds() {
   try {
     const sub = await currentPushSubscription();
     if (!sub) { renderPushBody('off'); return; }
-    await apiPost('pushSubscribe', { subscription: sub.toJSON(), kinds, pollsChoice: true });
+    await apiPost('pushSubscribe', { subscription: sub.toJSON(), ...pushChoices(kinds) });
     pushStatus('success', 'Saved.');
   } catch (err) {
     pushStatus('error', 'Couldn’t save: ' + err.message);
@@ -235,7 +247,7 @@ async function refreshNotifyCard() {
     + `<p class="install-intro">Get a notification on this device for “Who’s playing?” polls${live ? ', live games' : ''} and new results. You can change it any time under Leagues.</p>`
     + '<div class="button-row"><button type="button" class="btn" id="notify-on" data-needs-connection>Turn on</button>'
     + '<button type="button" class="btn secondary" id="notify-later">Not now</button></div>';
-  card.dataset.kinds = live ? 'polls,live,results' : 'polls,results';
+  card.dataset.kinds = (live ? 'polls,live,results' : 'polls,results') + (pushSignedIn() ? ',mine' : '');
   card.hidden = false;
   if (typeof renderOfflineState === 'function') renderOfflineState();
 }

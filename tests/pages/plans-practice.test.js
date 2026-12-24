@@ -30,7 +30,7 @@ async function signInAs(p, label) {
   p.on('pageerror', (e) => errors.push(e.message));
   const seen = {};
 
-  // Signed out: eleven test accounts to pick from.
+  // Signed out: twelve test accounts to pick from.
   await p.goto(BASE + 'leagues.html?api=demo');
   await p.waitForSelector('#test-account-list .test-account', { timeout: 30000 });
   seen.accounts = await p.locator('#test-account-list .test-account').count();

@@ -15,7 +15,7 @@ import { createMemoryPlatformStore } from '../supabase/functions/league/platform
 import { PLAN_LIMITS, monthKey } from '../supabase/functions/league/plans.js';
 import { todayIn } from '../supabase/functions/league/polls.js';
 
-const STATE_KEY = 'pickleballDemo:v4'; // v4: Phase 24 downgraded accounts
+const STATE_KEY = 'pickleballDemo:v5'; // v5: Phase 25 closing leagues, invites, activity, a trial about to end
 const DEMO_CODE = '000000'; // the "emailed" code in the practice copy
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -112,13 +112,15 @@ const ACCOUNTS = [
   // Phase 24: both had Pro and are on Free now, with more leagues than it covers.
   { key: 'dropped', label: 'Downgraded Owner', email: 'downgraded.owner@example.com', comp: 'pro' },
   { key: 'droppedPlayer', label: 'Downgraded Player', email: 'downgraded.player@example.com', comp: 'pro' },
+  // Phase 25: their 14 days of Pro end in two days.
+  { key: 'trial', label: 'Trial Owner', email: 'trial.owner@example.com' },
 ];
 
 const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kai', 'Lane', 'Morgan', 'Noel', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sage', 'Tatum'];
 const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
 
 async function seed() {
-  const state = { version: 4, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
+  const state = { version: 5, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
   world = build(state);
   const { pstore, auth, handle } = world;
   const id = {};
@@ -214,6 +216,11 @@ async function seed() {
     await must({ action: 'myAccount', session: tok[k] }); // sorts their leagues out
   }
 
+  // Phase 25: a league started 12 days ago, so its owner's trial ends in two.
+  const trialLeague = await must({ action: 'createLeague', session: tok.trial, name: 'Trial Practice League', playerName: 'Terry Trial' });
+  for (const name of names('Trial', 5)) await must({ action: 'addPlayer', league: trialLeague.league.slug, session: tok.trial, name });
+  await pstore.saveAccount(id.trial, { trialStartedAt: new Date(Date.now() - 12 * DAY).toISOString(), trialEndsAt: new Date(Date.now() + 2 * DAY).toISOString() });
+
   // Phase 20: "Who's playing?" polls, two days out, with a few answers.
   // Pat Player and the owners haven't answered, so there's one to try.
   const inDays = (d) => todayIn(Date.now() + d * DAY, 'America/Chicago');
@@ -236,7 +243,7 @@ async function ready() {
   if (world) return world;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
-  if (saved && saved.version === 4) {
+  if (saved && saved.version === 5) {
     world = build(saved);
     return world;
   }

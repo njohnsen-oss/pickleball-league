@@ -1,6 +1,10 @@
 // leagues.html (Phase 19): your plan, your leagues (switch between them),
 // the league on screen (plan, features, invite code, settings, members and
 // roles), start a league, join one with its code, and the plan table.
+// Phase 25: the invite's QR code and its on/off and TV switches, time zone
+// and web address, activity, archiving, deleting and bringing back a league,
+// a trial in its last days, and people arriving with an invite signed out.
+// The invite link and QR code themselves are in js/invite.js.
 // Also signs in as a made-up test account where the backend allows it
 // (the practice copy, or the TEST project with test sign-in on).
 
@@ -32,6 +36,73 @@ function limitText(n) {
 
 function dateText(iso) {
   return iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+}
+
+function dayText(iso, timeZone) {
+  return iso ? new Date(iso).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric', ...(timeZone ? { timeZone } : {}) }) : '';
+}
+
+// Something to say after the page loads again.
+const FLASH_KEY = 'pickleballLeaguesFlash';
+function reloadWith(text) {
+  try { if (text) sessionStorage.setItem(FLASH_KEY, text); } catch (err) { /* private browsing */ }
+  // Coming back with the invite still in the address would ask to join again.
+  const url = new URL(window.location.href);
+  url.searchParams.delete('join');
+  window.history.replaceState({}, '', url.toString());
+  window.location.reload();
+}
+
+function showFlash() {
+  let text = '';
+  try { text = sessionStorage.getItem(FLASH_KEY) || ''; sessionStorage.removeItem(FLASH_KEY); } catch (err) { text = ''; }
+  if (text) showStatus(text, 'success');
+}
+
+// ---------- Time zones ----------
+
+const COMMON_ZONES = [
+  ['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'],
+  ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii'],
+];
+
+function zoneName(zone) {
+  const common = COMMON_ZONES.find(([z]) => z === zone);
+  return common ? common[1] + ' (' + zone.split('/').pop().replace(/_/g, ' ') + ')' : zone.replace(/_/g, ' ').replace(/\//g, ' / ');
+}
+
+function deviceZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago'; } catch (err) { return 'America/Chicago'; }
+}
+
+function fillZones(sel, chosen) {
+  let all = [];
+  try { all = Intl.supportedValuesOf('timeZone'); } catch (err) { all = []; } // older phones get the short list
+  const option = (z) => '<option value="' + esc(z) + '">' + esc(zoneName(z)) + '</option>';
+  const common = COMMON_ZONES.map(([z]) => z);
+  const mine = common.indexOf(chosen) === -1 ? [chosen] : [];
+  sel.innerHTML = '<optgroup label="Common">' + mine.concat(common).map(option).join('') + '</optgroup>'
+    + (all.length ? '<optgroup label="Everywhere">' + all.filter((z) => common.indexOf(z) === -1 && z !== chosen).map(option).join('') + '</optgroup>' : '');
+  sel.value = chosen;
+}
+
+// The link that opens a league's leaderboard.
+function leagueLink(slug) {
+  const url = new URL('index.html', window.location.href);
+  url.search = '';
+  url.hash = '';
+  if (slug && slug !== DEFAULT_LEAGUE_SLUG) url.searchParams.set('league', slug);
+  if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== DEFAULT_API_URL) url.searchParams.set('api', APPS_SCRIPT_URL);
+  return url.toString();
+}
+
+async function copyText(text, done) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showStatus(done, 'success');
+  } catch (err) {
+    showStatus(text, 'success');
+  }
 }
 
 // ---------- Plans table ----------
@@ -134,7 +205,7 @@ function renderAccount(a, me) {
     const row = document.createElement('div');
     row.className = 'league-row' + (l.slug === current ? ' current' : '');
     row.innerHTML = '<div><strong>' + esc(l.name) + '</strong> <span class="plan-badge plan-' + esc(l.plan) + '">' + esc(l.planLabel) + '</span>'
-      + (l.readOnly ? ' <span class="plan-badge plan-closed">Read-only</span>' : l.viewOnly ? ' <span class="plan-badge plan-closed">View only</span>' : '')
+      + (l.archived ? ' <span class="plan-badge plan-closed">Archived</span>' : l.readOnly ? ' <span class="plan-badge plan-closed">Read-only</span>' : l.viewOnly ? ' <span class="plan-badge plan-closed">View only</span>' : '')
       + '<div class="field-help">' + (l.visitor ? 'Visitor' : esc(ROLE_NAMES[l.role])) + (l.slug === current ? ' · showing now' : '') + '</div></div>';
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -148,8 +219,56 @@ function renderAccount(a, me) {
     list.appendChild(row);
   });
   $('my-leagues-empty').style.display = a.leagues.length ? 'none' : 'block';
+  renderTrial(a);
+  renderDeleted(a);
   renderOffers(a);
   renderPicks(a);
+}
+
+// ---------- Phase 25: a trial in its last days, and deleted leagues ----------
+
+const PAUSED_AFTER_TRIAL = { free: 'Live scoring, Wrapped, brackets, and scorer and admin roles pause', lite: 'Brackets, and scorer and admin roles, pause' };
+
+function renderTrial(a) {
+  const box = $('trial-card');
+  box.innerHTML = '';
+  const t = a.trialEnding;
+  if (!t) return;
+  const paused = PAUSED_AFTER_TRIAL[t.plan];
+  box.innerHTML = '<div class="signin-card offer-card" id="trial-ending"><div class="modal-kicker">Your Pro trial</div><h2>It ends ' + esc(dayText(t.endsAt)) + '</h2>'
+    + '<p>After that, the leagues you run are on ' + esc(t.planLabel) + '. ' + (paused ? paused + ' until you upgrade. ' : '') + 'Your games, players and history all stay, and nothing is deleted.</p>'
+    + '<a class="btn secondary" href="#plans">See what each plan includes</a></div>';
+}
+
+function renderDeleted(a) {
+  const list = $('deleted-list');
+  const gone = a.deleted || [];
+  $('deleted-leagues').style.display = gone.length ? 'block' : 'none';
+  list.innerHTML = '';
+  gone.forEach((l) => {
+    const row = document.createElement('div');
+    row.className = 'league-row';
+    row.innerHTML = '<div><strong>' + esc(l.name) + '</strong><div class="field-help">You can bring it back until ' + esc(dateText(l.goneAt)) + '</div></div>';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn small';
+    btn.textContent = 'Bring it back';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const res = await apiPost('restoreLeague', { slug: l.slug, league: '' });
+        setCurrentLeague(l.slug);
+        reloadWith(res.archived
+          ? l.name + ' is back, with everything in it. It’s archived, because your plan has no free spot for it right now.'
+          : l.name + ' is back, with everything in it.');
+      } catch (err) {
+        btn.disabled = false;
+        showError(err);
+      }
+    });
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
 }
 
 // ---------- Phase 24: a league offered to you ----------
@@ -313,7 +432,11 @@ async function renderThisLeague() {
   $('manage-league').style.display = manage ? 'block' : 'none';
   $('leave-league-btn').style.display = info.myRole && info.myRole !== 'owner' ? '' : 'none';
   if (!manage) return;
-  $('invite-code').textContent = info.inviteCode || '';
+  renderInvite();
+  fillZones($('league-time-zone'), info.timeZone || 'America/Chicago');
+  $('league-address').textContent = leagueLink(info.slug).replace(/^https?:\/\//, '').replace(/[?&]api=[^&]*/, '');
+  renderClose();
+  if ($('activity').open) renderActivity(true);
   $('league-public').checked = Boolean(info.isPublic);
   $('league-public').disabled = info.myRole !== 'owner';
   $('public-row').style.display = info.isDefault ? 'none' : '';
@@ -322,6 +445,101 @@ async function renderThisLeague() {
   $('rating-system-note').textContent = info.features.ratingChoice ? '' : 'Free leagues show the league rating. Lite and up can pick Pickle Rating or both.';
   await renderMembers();
   await renderHandover();
+}
+
+// Phase 25: the code, its QR code, and the two switches. A backend without
+// the switches yet (inviteOn missing) shows just the code, as before.
+function renderInvite() {
+  const code = info.inviteCode || '';
+  const works = info.inviteOn !== false;
+  const newer = info.inviteOn !== undefined;
+  $('invite-code').textContent = code;
+  $('invite-code').classList.toggle('is-off', !works);
+  $('invite-help').textContent = !code ? 'This league has no invite code yet. Make one, and anyone with it can join after signing in.'
+    : works ? 'Anyone with this code can join after signing in.'
+      : 'The invite is turned off, so nobody can join with this code, its link or its QR code.';
+  const qr = code && works ? inviteQrSvg(code, 'QR code to join ' + info.name) : '';
+  $('invite-qr').innerHTML = qr;
+  $('invite-qr').style.display = qr ? '' : 'none';
+  $('save-invite-btn').style.display = qr ? '' : 'none';
+  $('save-invite-btn').textContent = canShareFiles() ? 'Share the QR code' : 'Save the QR code';
+  $('copy-invite-btn').style.display = code && works ? '' : 'none';
+  $('new-invite-btn').textContent = code ? 'Make a new code' : 'Make a code';
+  $('invite-on').closest('label').style.display = newer && code ? '' : 'none';
+  $('invite-on').checked = works;
+  $('tv-invite').closest('label').style.display = newer ? '' : 'none';
+  $('tv-invite').checked = Boolean(info.tvInvite);
+  $('tv-invite').disabled = !works || info.readOnly;
+  $('tv-invite-note').textContent = !newer ? ''
+    : info.readOnly ? 'Not while the league is read-only, since nobody can join it.'
+      : !works ? 'Turn the invite on first.'
+        : info.tvInvite ? 'It’s on the TV screen now, next to the “Follow on your phone” code. It leaves the TV within a minute when you turn this off.'
+          : 'It goes next to the “Follow on your phone” code, between games and during them.';
+}
+
+function canShareFiles() {
+  try { return Boolean(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch (err) { return false; }
+}
+
+async function saveInvitePicture() {
+  const blob = await invitePicture(info.inviteCode, info.name);
+  if (!blob) { showStatus('Couldn’t make the picture. Copy the link instead.', 'error'); return; }
+  const name = 'join-' + info.slug + '.png';
+  if (canShareFiles()) {
+    try {
+      await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title: 'Join ' + info.name });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // closed the share sheet
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  showStatus('Saved the picture. Print it, post it or send it.', 'success');
+}
+
+// Phase 25: archive, open again, delete. Only an owner sees it, and never
+// for FreightWise (the backend says so in canClose, and refuses it too).
+function renderClose() {
+  const box = $('close-league');
+  box.style.display = info.canClose ? '' : 'none';
+  if (!info.canClose) return;
+  $('archive-help').textContent = info.archived
+    ? 'This league is archived: read-only for everyone, and not using a spot on your plan. Open it again to play in it.'
+    : 'Archiving makes it read-only for everyone: the leaderboard, history and Wrapped stay, and it doesn’t use a spot on your plan. Nothing is deleted, and you can open it again.';
+  $('archive-btn').textContent = info.archived ? 'Open this league again' : 'Archive this league';
+  $('delete-name-is').textContent = info.name;
+  $('delete-name').value = '';
+  $('delete-league-btn').disabled = true;
+}
+
+const sameName = (a, b) => String(a).trim().replace(/\s+/g, ' ').toLowerCase() === String(b).trim().replace(/\s+/g, ' ').toLowerCase();
+
+// ---------- Phase 25: who changed what ----------
+
+let activityLast = null;
+
+async function renderActivity(fresh) {
+  if (fresh) activityLast = null;
+  const list = $('activity-list');
+  let res;
+  try { res = await apiPost('getActivity', activityLast ? { before: activityLast } : {}); } catch (err) { $('activity-note').textContent = err.message; return; }
+  if (fresh) list.innerHTML = '';
+  const zone = info.timeZone;
+  res.lines.forEach((l) => {
+    const when = new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) });
+    const li = document.createElement('li');
+    li.innerHTML = '<strong>' + esc(l.text) + '</strong><span class="field-help">' + esc(l.actor) + ' · ' + esc(when) + '</span>';
+    list.appendChild(li);
+    activityLast = l.id;
+  });
+  $('activity-more-btn').style.display = res.more ? '' : 'none';
+  $('activity-note').textContent = list.children.length ? (res.more ? '' : 'That’s everything from the last year.') : 'Nothing yet. Games, players, polls, roles and settings show up here as they change.';
 }
 
 // Phase 24: the owner offers the league to a member, who has to accept.
@@ -406,20 +624,52 @@ async function renderMembers() {
 }
 
 function wireManage() {
-  $('copy-invite-btn').addEventListener('click', async () => {
-    const url = new URL('leagues.html', window.location.href);
-    url.search = '';
-    url.searchParams.set('join', info.inviteCode);
-    if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== DEFAULT_API_URL) url.searchParams.set('api', APPS_SCRIPT_URL);
+  $('copy-invite-btn').addEventListener('click', () => copyText(inviteLink(info.inviteCode), 'Invite link copied.'));
+  $('save-invite-btn').addEventListener('click', saveInvitePicture);
+  $('copy-address-btn').addEventListener('click', () => copyText(leagueLink(info.slug), info.isPublic ? 'Link copied. Anyone with it can see the leaderboard.' : 'Link copied. It opens for people in the league.'));
+  const setting = (id, patch, done) => $(id).addEventListener('change', async () => {
     try {
-      await navigator.clipboard.writeText(url.toString());
-      showStatus('Invite link copied.', 'success');
+      await apiPost('setLeagueSettings', patch());
+      await renderThisLeague();
+      showStatus(done(), 'success');
     } catch (err) {
-      showStatus('Invite link: ' + url.toString(), 'success');
+      showError(err);
+      renderThisLeague();
+    }
+  });
+  setting('invite-on', () => ({ inviteOn: $('invite-on').checked }), () => (info.inviteOn ? 'The invite works again, with the same code.' : 'The invite is off. Nobody new can join with it.'));
+  setting('tv-invite', () => ({ tvInvite: $('tv-invite').checked }), () => (info.tvInvite ? 'The TV screen shows the invite within a minute.' : 'The TV screen drops the invite within a minute.'));
+  setting('league-time-zone', () => ({ timeZone: $('league-time-zone').value }), () => 'Saved. The league goes by ' + zoneName(info.timeZone) + ' time.');
+  $('activity').addEventListener('toggle', () => { if ($('activity').open) renderActivity(true); });
+  $('activity-more-btn').addEventListener('click', () => renderActivity(false));
+  $('archive-btn').addEventListener('click', async () => {
+    const opening = info.archived;
+    if (!opening && !window.confirm('Archive ' + info.name + '? It turns read-only for everyone until you open it again.')) return;
+    $('archive-btn').disabled = true;
+    try {
+      await apiPost(opening ? 'openLeague' : 'archiveLeague', {});
+      invalidateAllCache();
+      reloadWith(opening ? info.name + ' is open again.' : info.name + ' is archived. Open it again here any time.');
+    } catch (err) {
+      $('archive-btn').disabled = false;
+      showError(err);
+    }
+  });
+  $('delete-name').addEventListener('input', () => { $('delete-league-btn').disabled = !sameName($('delete-name').value, info.name); });
+  $('delete-league-btn').addEventListener('click', async () => {
+    if (!window.confirm('Delete ' + info.name + ' for everyone? You can bring it back for 30 days.')) return;
+    $('delete-league-btn').disabled = true;
+    try {
+      const res = await apiPost('deleteLeague', { confirmName: $('delete-name').value });
+      setCurrentLeague('');
+      reloadWith(info.name + ' is deleted. You can bring it back for ' + res.days + ' days, under Your leagues.');
+    } catch (err) {
+      $('delete-league-btn').disabled = false;
+      showError(err);
     }
   });
   $('new-invite-btn').addEventListener('click', async () => {
-    if (!window.confirm('Make a new code? The old code and link stop working.')) return;
+    if (info.inviteCode && !window.confirm('Make a new code? The old code, link and QR code stop working.')) return;
     try { await apiPost('setLeagueSettings', { newInviteCode: true }); await renderThisLeague(); } catch (err) { showError(err); }
   });
   $('league-public').addEventListener('change', async () => {
@@ -433,9 +683,9 @@ function wireManage() {
     const who = handover.people.find((x) => x.userId === $('handover-to').value);
     if (!who || !window.confirm('Offer ' + info.name + ' to ' + who.name + '? They have ' + handover.offerDays + ' days to accept.')) return;
     try {
-      await apiPost('offerLeague', { userId: who.userId });
+      const res = await apiPost('offerLeague', { userId: who.userId });
       await renderHandover();
-      showStatus('Offered to ' + who.name + '. Tell them to open their Leagues page.', 'success');
+      showStatus('Offered to ' + who.name + '. ' + (res.told ? 'They got a notification, and' : 'Tell them:') + ' it’s waiting on their Leagues page.', 'success');
     } catch (err) { showError(err); }
   });
   $('handover-back-btn').addEventListener('click', async () => {
@@ -449,14 +699,50 @@ function wireManage() {
 
 // ---------- Start and join ----------
 
+// Phase 25: the web address fills itself in from the name until the owner
+// types one, and says at once whether it's free.
+let addressTyped = false;
+let addressAsk = 0;
+let addressTimer = null;
+
+function addressNote(html) { $('new-league-slug-note').innerHTML = html; }
+
+async function checkAddressNow() {
+  const typed = $('new-league-slug').value.trim();
+  const name = $('new-league-name').value.trim();
+  const ask = ++addressAsk;
+  if (addressTyped ? !typed : !name) { addressNote('Letters, numbers and dashes. It can’t be changed later.'); return; }
+  try {
+    const res = await apiPost('checkAddress', addressTyped ? { slug: typed, league: '' } : { name, league: '' });
+    if (ask !== addressAsk) return; // they kept typing
+    if (!addressTyped) $('new-league-slug').value = res.slug;
+    if (res.ok) {
+      addressNote('Free. The league’s link will end in <strong>?league=' + esc(res.slug) + '</strong>, and it can’t be changed later.');
+    } else {
+      addressNote('<strong>' + esc(res.slug) + '</strong> is taken. <button type="button" class="link-btn" id="use-suggestion">Use ' + esc(res.suggestion) + '</button>');
+      $('use-suggestion').addEventListener('click', () => { $('new-league-slug').value = res.suggestion; checkAddressNow(); });
+    }
+  } catch (err) {
+    if (ask === addressAsk) addressNote(esc(err.message));
+  }
+}
+
+function askAboutAddress() {
+  clearTimeout(addressTimer);
+  addressTimer = setTimeout(checkAddressNow, 450);
+}
+
 function wireStartJoin() {
+  fillZones($('new-league-zone'), deviceZone());
+  $('new-league-name').addEventListener('input', () => { if (!addressTyped) askAboutAddress(); });
+  $('new-league-slug').addEventListener('input', () => { addressTyped = Boolean($('new-league-slug').value.trim()); askAboutAddress(); });
   $('create-league-btn').addEventListener('click', async () => {
     const btn = $('create-league-btn');
     btn.disabled = true;
     try {
-      const res = await apiPost('createLeague', { name: $('new-league-name').value, playerName: $('new-league-player').value, isPublic: $('new-league-public').checked, league: '' });
+      const res = await apiPost('createLeague', { name: $('new-league-name').value, slug: $('new-league-slug').value.trim(), timeZone: $('new-league-zone').value, playerName: $('new-league-player').value, isPublic: $('new-league-public').checked, league: '' });
       setCurrentLeague(res.league.slug);
-      window.location.reload();
+      reloadWith(res.league.name + ' is ready. Invite people with the code or QR code below.');
     } catch (err) {
       showError(err);
       btn.disabled = false;
@@ -475,7 +761,7 @@ function wireStartJoin() {
       const claim = $('join-claim').value;
       const res = await apiPost('joinLeague', { code: $('join-code').value, claimPlayerId: claim, playerName: claim ? '' : $('join-player').value, league: '' });
       setCurrentLeague(res.league.slug);
-      window.location.reload();
+      reloadWith(res.already ? 'You’re already in ' + res.league.name + '.' : 'You’re in ' + res.league.name + '.');
     } catch (err) {
       showError(err);
       btn.disabled = false;
@@ -486,12 +772,32 @@ function wireStartJoin() {
 async function findLeague() {
   try {
     const res = await apiPost('previewInvite', { code: $('join-code').value, league: '' });
+    if (account && account.leagues.some((l) => l.slug === res.slug)) {
+      $('join-step').style.display = 'none';
+      showStatus('You’re already in ' + res.name + '. Switch to it under Your leagues.', 'success');
+      return;
+    }
     $('join-step').style.display = 'block';
     $('join-league-name').textContent = 'Joining ' + res.name + '.';
     const sel = $('join-claim');
     sel.innerHTML = '<option value="">I’m new here (add me)</option>' + res.unclaimed.map((p) => '<option value="' + esc(p.PlayerId) + '">' + esc(p.Name) + '</option>').join('');
     sel.dispatchEvent(new Event('change'));
   } catch (err) {
+    showError(err);
+  }
+}
+
+// Phase 25: opened an invite without being signed in. Say which league it's
+// for, and keep the code for right after they sign in.
+async function showInvited(code) {
+  try {
+    const res = await apiPost('previewInvite', { code, league: '' });
+    savePendingJoin(code);
+    $('invited-name').textContent = 'Join ' + res.name;
+    $('invited').style.display = 'block';
+    $('signed-out').style.display = 'none';
+  } catch (err) {
+    savePendingJoin('');
     showError(err);
   }
 }
@@ -508,7 +814,8 @@ async function start() {
     window.location.reload();
   });
   const params = new URLSearchParams(window.location.search);
-  if (params.get('join')) $('join-code').value = params.get('join');
+  const invite = cleanInviteCode(params.get('join'));
+  if (invite) $('join-code').value = invite;
   renderPlans();
   const signedIn = Boolean(getSignIn());
   await renderTestAccounts(false);
@@ -530,10 +837,15 @@ async function start() {
       }
       showError(err);
     }
-    if (params.get('join')) findLeague();
+    savePendingJoin('');
+    if (invite) await findLeague();
+  } else if (invite) {
+    await showInvited(invite);
   }
   try { await renderThisLeague(); } catch (err) { showError(err); }
+  showFlash();
   if (window.location.hash === '#plans') $('plans').scrollIntoView();
+  else if (invite && signedIn && $('join-step').style.display !== 'none') $('join-code').closest('.signin-card').scrollIntoView();
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

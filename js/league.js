@@ -55,6 +55,7 @@ function applyLeagueInfo(info) {
   body.classList.toggle('league-locked', Boolean(info && info.locked));
   body.classList.toggle('league-read-only', Boolean(info && info.readOnly));
   renderClosedStrip(info);
+  renderNoticeStrips(info);
   // A spot marked data-plan-gate="<feature>" shows the upgrade card when the
   // league's plan lacks that feature (and is empty otherwise).
   document.querySelectorAll('[data-plan-gate]').forEach((el) => {
@@ -73,6 +74,11 @@ function applyLeagueInfo(info) {
 // Phase 24: a league waiting read-only because its owner runs more than their
 // plan covers, or one you can only look at because you're in more than yours.
 function closedLeagueText(info) {
+  if (info.archived) {
+    return info.myRole === 'owner'
+      ? 'You archived this league, so it’s read-only. Everything is still here. Open it again from the Leagues page.'
+      : 'This league’s owner archived it, so it’s read-only. The leaderboard, history and Wrapped are still here.';
+  }
   if (info.readOnly) {
     return info.myRole === 'owner'
       ? 'This league is read-only: you run more leagues than your plan covers. Everything is still here. Pick which one stays open, hand one over, or upgrade.'
@@ -94,6 +100,35 @@ function renderClosedStrip(info) {
   strip.href = 'leagues.html';
   strip.textContent = closedLeagueText(info);
   (document.getElementById('league-switch') || banner).insertAdjacentElement('afterend', strip);
+}
+
+// Phase 25: news for this person, whichever league is on screen: a league
+// someone offers them, or their Pro trial about to end. Each has its own
+// strip on every page; the Leagues page has full cards for both, and the TV
+// board stays as it is.
+function noticeLines(info) {
+  const n = (info && info.notices) || {};
+  const lines = (n.offers || []).map((o) => `${o.from} wants to hand you ${o.name}. Tap to answer.`);
+  if (n.trial && Date.parse(n.trial.endsAt) > Date.now()) {
+    const day = new Date(n.trial.endsAt).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+    lines.push(`Your Pro trial ends ${day}. After that your leagues are on ${n.trial.planLabel}, and nothing is deleted.`);
+  }
+  return lines;
+}
+
+function renderNoticeStrips(info) {
+  document.querySelectorAll('.league-notice').forEach((el) => el.remove());
+  const banner = document.getElementById('league-banner');
+  if (!banner || /(^|\/)(live-view|leagues)\.html$/.test(window.location.pathname)) return;
+  let after = document.getElementById('league-closed') || document.getElementById('league-switch') || banner;
+  noticeLines(info).forEach((text) => {
+    const strip = document.createElement('a');
+    strip.className = 'league-closed league-notice';
+    strip.href = 'leagues.html';
+    strip.textContent = text;
+    after.insertAdjacentElement('afterend', strip);
+    after = strip;
+  });
 }
 
 let leagueInfoLoad = null;

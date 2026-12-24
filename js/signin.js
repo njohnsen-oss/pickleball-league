@@ -109,6 +109,15 @@ function renderCheckIn(me) {
     : 'Tap when you get to the courts, so whoever runs matchmaking can add you.';
 }
 
+// Phase 25: they opened a league's invite before signing in, so go back to
+// it now. A player link to finish on this page comes first.
+function backToInvite() {
+  const code = pendingJoin();
+  if (!code || pendingClaim()) return false;
+  window.location.replace(inviteLink(code));
+  return true;
+}
+
 async function claimIfPending() {
   const code = pendingClaim();
   if (!code) return null;
@@ -226,6 +235,7 @@ async function verifyCode() {
     } else {
       showStatus('You’re signed in.', 'success');
     }
+    backToInvite();
   } catch (err) {
     showStatus(err.message, 'error');
   } finally {
@@ -263,6 +273,7 @@ async function passwordSignIn() {
     } else {
       showStatus('You’re signed in.', 'success');
     }
+    backToInvite();
   } catch (err) {
     showStatus(err.message, 'error');
   } finally {
@@ -370,9 +381,10 @@ apiGet('signInStatus')
   .catch(() => {});
 
 readClaimFromUrl();
-readSessionFromHash();
+const signedInByLink = readSessionFromHash();
 setPendingClaim(pendingClaim());
-loadAccount();
+$('join-note').style.display = pendingJoin() && !getSignIn() ? 'block' : 'none';
+loadAccount().then(() => { if (signedInByLink && getSignIn()) backToInvite(); });
 
 // Phase 19: on the practice copy (and on TEST with test sign-in on), point
 // to the made-up test accounts on the Leagues page.

@@ -441,7 +441,8 @@ showWrappedTeaser(new Date());
 function showNightTeaser(games, now) {
   const link = document.getElementById('wrapped-night');
   if (!link) return;
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const league = typeof cachedLeagueInfo === 'function' ? cachedLeagueInfo() : null;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: (league && league.timeZone) || 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
   const counts = {};
   (games || []).forEach((g) => { const d = new Date(g.Date); if (!isNaN(d) && now - d >= 0) { const k = day.format(d); counts[k] = (counts[k] || 0) + 1; } });
   const last = Object.keys(counts).filter((k) => counts[k] >= 3).sort().pop();

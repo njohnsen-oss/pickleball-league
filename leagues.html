@@ -54,6 +54,14 @@
   <main class="signin-page leagues-page">
     <div id="leagues-status" class="status" role="status" aria-live="polite" style="display: none"></div>
 
+    <!-- Phase 25: someone opened a league's invite before signing in -->
+    <section id="invited" class="signin-card offer-card" style="display: none">
+      <div class="modal-kicker">You’re invited</div>
+      <h2 id="invited-name"></h2>
+      <p class="field-help">Sign in and you’ll come right back here to join. It’s free, and a code sent to your email is all it takes.</p>
+      <a class="btn" href="signin.html">Sign in to join</a>
+    </section>
+
     <section id="signed-out" style="display: none">
       <div class="signin-card">
         <h2>Start or join a league</h2>
@@ -72,6 +80,8 @@
     <p class="leagues-notices"><a class="btn secondary" href="settings.html#push-section" id="notices-link">Notifications</a></p>
 
     <section id="signed-in" style="display: none">
+      <!-- Phase 25: the Pro trial is in its last days -->
+      <div id="trial-card"></div>
       <!-- Phase 24: a league someone offers you, and which leagues stay open past your plan's limit -->
       <div id="offer-cards"></div>
       <div id="pick-cards"></div>
@@ -91,6 +101,11 @@
         <h2>Your leagues</h2>
         <div id="my-leagues" class="league-list"></div>
         <p class="field-help" id="my-leagues-empty" style="display: none">You’re not in a league yet. Start one or join one below.</p>
+        <!-- Phase 25: leagues you deleted in the last 30 days -->
+        <div id="deleted-leagues" style="display: none">
+          <h3>Recently deleted</h3>
+          <div id="deleted-list" class="league-list"></div>
+        </div>
       </div>
     </section>
 
@@ -105,12 +120,17 @@
       <a class="btn secondary" href="polls.html" id="polls-link">Who’s playing? polls</a>
       <div id="manage-league" style="display: none">
         <h3>Invite</h3>
-        <p class="field-help">Anyone with this code can join after signing in.</p>
+        <p class="field-help" id="invite-help">Anyone with this code can join after signing in.</p>
         <p class="invite-code" id="invite-code"></p>
+        <div class="invite-qr" id="invite-qr" style="display: none"></div>
         <div class="button-row">
           <button type="button" class="btn secondary" id="copy-invite-btn">Copy invite link</button>
+          <button type="button" class="btn secondary" id="save-invite-btn" style="display: none">Share the QR code</button>
           <button type="button" class="btn secondary" id="new-invite-btn">Make a new code</button>
         </div>
+        <label class="check-row"><input type="checkbox" id="invite-on" data-needs-connection /> The invite works: people can join with the code, link or QR code</label>
+        <label class="check-row"><input type="checkbox" id="tv-invite" data-needs-connection /> Show the invite QR code on the live TV screen</label>
+        <p class="field-help" id="tv-invite-note"></p>
         <h3>Settings</h3>
         <label class="check-row" id="public-row"><input type="checkbox" id="league-public" /> Public: anyone with the link sees the leaderboard</label>
         <label for="rating-system">Leaderboard rating</label>
@@ -120,6 +140,11 @@
           <option value="both">Both</option>
         </select>
         <p class="field-help" id="rating-system-note"></p>
+        <label for="league-time-zone">Time zone</label>
+        <select id="league-time-zone" data-needs-connection></select>
+        <p class="field-help">Polls, tonight’s check-ins and game nights go by this clock.</p>
+        <p class="field-help">Web address: <span id="league-address" class="league-address"></span></p>
+        <button type="button" class="btn secondary" id="copy-address-btn">Copy the league’s link</button>
         <h3>Members</h3>
         <p class="field-help" id="members-note"></p>
         <div id="members-list" class="member-list"></div>
@@ -134,6 +159,23 @@
           </div>
           <button type="button" class="btn secondary" id="handover-back-btn" style="display: none" data-needs-connection>Take the offer back</button>
         </div>
+        <!-- Phase 25: who changed what, for the owner and admins -->
+        <details id="activity" class="league-fold">
+          <summary>Activity: who changed what</summary>
+          <ol id="activity-list" class="activity-list"></ol>
+          <p class="field-help" id="activity-note"></p>
+          <button type="button" class="btn secondary" id="activity-more-btn" style="display: none">Show more</button>
+        </details>
+        <!-- Phase 25: closing a league. Never shown for FreightWise. -->
+        <details id="close-league" class="league-fold" style="display: none">
+          <summary>Archive or delete this league</summary>
+          <p class="field-help" id="archive-help">Archiving makes it read-only for everyone: the leaderboard, history and Wrapped stay, and it doesn’t use a spot on your plan. Nothing is deleted, and you can open it again.</p>
+          <button type="button" class="btn secondary" id="archive-btn" data-needs-connection>Archive this league</button>
+          <label for="delete-name">To delete it, type its name: <strong id="delete-name-is"></strong></label>
+          <input type="text" id="delete-name" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          <p class="field-help">It goes away for everyone at once, with its players, games and history. You can bring it back for 30 days. After that it’s gone for good.</p>
+          <button type="button" class="btn secondary danger-text" id="delete-league-btn" disabled>Delete this league</button>
+        </details>
       </div>
       <button type="button" class="btn secondary danger-text" id="leave-league-btn" style="display: none">Leave this league</button>
     </section>
@@ -144,6 +186,11 @@
         <p class="field-help" id="start-help">Your first league comes with 14 days of Pro, no card needed.</p>
         <label for="new-league-name">League name</label>
         <input type="text" id="new-league-name" maxlength="60" placeholder="Tuesday Dinkers" />
+        <label for="new-league-slug">Web address</label>
+        <input type="text" id="new-league-slug" maxlength="30" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="tuesday-dinkers" />
+        <p class="field-help" id="new-league-slug-note" role="status">Letters, numbers and dashes. It can’t be changed later.</p>
+        <label for="new-league-zone">Time zone</label>
+        <select id="new-league-zone"></select>
         <label for="new-league-player">Your name on the leaderboard (optional)</label>
         <input type="text" id="new-league-player" maxlength="60" placeholder="Leave empty if you won’t play" />
         <label class="check-row"><input type="checkbox" id="new-league-public" /> Public (private is the default)</label>
@@ -206,6 +253,8 @@
   <script src="js/league.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/vendor/qrcode.min.js"></script>
+  <script src="js/invite.js"></script>
   <script src="js/leagues.js"></script>
 </body>
 </html>
