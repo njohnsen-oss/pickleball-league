@@ -64,16 +64,18 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
     const missed = [];
     for (const id of ids) {
       await page.click(`.rules-jump a[href="#${id}"]`);
-      await page.waitForTimeout(120);
-      const at = await page.evaluate((i) => {
+      const lands = (i) => {
         const bar = document.getElementById('rules-jump'); const b = bar.getBoundingClientRect();
         const h = document.querySelector('#' + i + ' h2').getBoundingClientRect();
         const tabs = document.querySelector('nav.tab-bar').getBoundingClientRect();
         const floor = tabs.width > window.innerWidth / 2 ? tabs.top : window.innerHeight;
         const lit = [...bar.querySelectorAll('[aria-current]')]; const l = lit.length === 1 ? lit[0].getBoundingClientRect() : null;
         return { barAtTop: Math.abs(b.top) < 2, seen: h.top >= b.bottom - 1 && h.bottom <= floor, lit: lit.map((a) => a.hash.slice(1)).join(), litSeen: Boolean(l && l.left >= -1 && l.right <= window.innerWidth + 1), tap: Math.min(...[...bar.querySelectorAll('a')].map((a) => a.getBoundingClientRect().height)) };
-      }, id);
-      if (!at.barAtTop || !at.seen || at.lit !== id || !at.litSeen || at.tap < 44) missed.push({ id, ...at });
+      };
+      const good = (at) => at.barAtTop && at.seen && at.lit === id && at.litSeen && at.tap >= 44;
+      let at = null;
+      for (let t = 0; t < 20; t += 1) { at = await page.evaluate(lands, id); if (good(at)) break; await page.waitForTimeout(100); }
+      if (!good(at)) missed.push({ id, ...at });
     }
     check(R, `${name}: every jump link lands on its section`, ids.length === 12 && missed.length === 0, missed.slice(0, 3));
     await ctx.close();
@@ -97,7 +99,7 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
   // The ways in.
   await page.goto(B + 'index.html'); await page.waitForSelector('.podium-spot');
   await page.click('a.rules-link'); await page.waitForSelector('#quick');
-  check(R, 'Leaderboard opens it', /rules\.html$/.test(page.url()), page.url());
+  check(R, 'Leaderboard opens it', new URL(page.url()).pathname === '/rules.html', page.url());
   await page.goto(B + 'live-game.html');
   check(R, 'Live links to it before unlocking', await page.isVisible('.admin-required-card a[href="rules.html"]'));
   await page.evaluate(() => localStorage.setItem('pickleballAdminPasscode', 'mock-only'));
@@ -115,12 +117,16 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
   for (let i = 0; i < 3 && await g.isVisible('#live-color-done'); i += 1) { await g.click('#live-color-done'); await g.waitForTimeout(500); }
   await g.click('#live-start');
   await g.waitForSelector('#live-scoring', { state: 'visible' });
-  await g.waitForTimeout(3500); // "Get ready" hold
-  await g.click('#live-point'); await g.waitForTimeout(700);
+  // Point and Fault wait ("Get ready") while the TV shows the start.
+  await g.waitForTimeout(600);
+  await g.waitForFunction(() => !document.getElementById('live-point').classList.contains('on-hold'), null, { timeout: 12000 });
+  await g.click('#live-point');
+  await g.waitForFunction(() => /1/.test(document.getElementById('live-call').textContent), null, { timeout: 8000 }).catch(() => {});
   const before = await g.textContent('#live-call');
   await g.click('#live-scoring a[href="rules.html#quick"]'); await g.waitForSelector('#rules-back:not([hidden])');
-  check(R, 'mid-game: opens at the quick answers', await g.evaluate(() => { const t = document.querySelector('#quick h2').getBoundingClientRect().top; return t > 0 && t < window.innerHeight / 2; }));
+  check(R, 'mid-game: opens at the quick answers', await g.waitForFunction(() => { const t = document.querySelector('#quick h2').getBoundingClientRect().top; return t > 0 && t < window.innerHeight / 2; }, null, { timeout: 5000 }).then(() => true, () => false));
   await g.click('#rules-back'); await g.waitForSelector('#live-scoring', { state: 'visible' });
+  await g.waitForFunction((c) => document.getElementById('live-call').textContent === c, before, { timeout: 8000 }).catch(() => {});
   check(R, 'mid-game: back to the same score', before === await g.textContent('#live-call') && /1/.test(before), before);
   await game.close();
 
@@ -142,11 +148,11 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
   await o.goto(B + 'index.html'); await o.waitForSelector('.podium-spot');
   await o.evaluate(() => navigator.serviceWorker.ready); await o.reload(); await o.waitForSelector('.podium-spot');
   await off.setOffline(true);
-  await o.goto(B + 'rules.html'); await o.waitForTimeout(800);
+  await o.goto(B + 'rules.html'); await o.waitForSelector('#offline-strip', { timeout: 8000 }).catch(() => {});
   check(R, 'offline: opens', /Rules/.test(await o.textContent('header.top-bar h1')) && await o.isVisible('#offline-strip'));
   check(R, 'offline: its look is saved too', await o.evaluate(() => getComputedStyle(document.getElementById('rules-jump')).position === 'sticky'));
-  await o.click('.rules-jump a[href="#kitchen"]'); await o.waitForTimeout(200);
-  check(R, 'offline: jump links work', await o.evaluate(() => { const t = document.querySelector('#kitchen h2').getBoundingClientRect().top; return t > 0 && t < 200; }));
+  await o.click('.rules-jump a[href="#kitchen"]');
+  check(R, 'offline: jump links work', await o.waitForFunction(() => { const t = document.querySelector('#kitchen h2').getBoundingClientRect().top; return t > 0 && t < 200; }, null, { timeout: 5000 }).then(() => true, () => false));
   await off.close();
 
   await browser.close();
