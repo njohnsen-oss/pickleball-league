@@ -57,7 +57,7 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
     await page.waitForTimeout(300);
     const bad = await page.evaluate(layoutProblems);
     check(R, `${name}: everything fits`, bad.length === 0, bad.slice(0, 6));
-    check(R, `${name}: no link lit at the top`, (await page.$$('.rules-jump a[aria-current]')).length === 0);
+    check(R, `${name}: starts at the quick answers`, await page.evaluate(() => { const lit = [...document.querySelectorAll('.rules-jump [aria-current]')].map((a) => a.hash); return window.scrollY === 0 && (lit.length === 0 || lit.join() === '#quick'); }));
     if (process.env.SHOTS) await page.screenshot({ path: `rules-${width}.png`, fullPage: true });
 
     const ids = await page.$$eval('.rules-jump a', (as) => as.map((a) => a.hash.slice(1)));
