@@ -20,8 +20,9 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   const errors = [];
   const marks = (page, sel) => page.$$eval(sel, (els) => els.map((e) => e.innerText).filter((t) => /[.,:;!?…]/.test(t.replace(/(\d)[.,:](?=\d)/g, '$1'))));
 
-  async function phone(device, when = MONDAY, state, viewport) {
-    const ctx = await browser.newContext({ ...devices[device], ...(viewport ? { viewport } : {}), ...(state ? { storageState: state } : {}) });
+  // `calm` turns motion off: the cards come at once, so the sizes get checked fast.
+  async function phone(device, when = MONDAY, state, { viewport, calm } = {}) {
+    const ctx = await browser.newContext({ ...devices[device], ...(viewport ? { viewport } : {}), ...(calm ? { reducedMotion: 'reduce' } : {}), ...(state ? { storageState: state } : {}) });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${device}: ${e.message}`));
     await page.clock.setFixedTime(new Date(when));
@@ -33,11 +34,11 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   const text = (page, k, sel) => page.$eval(`.wr-card[data-key="${k}"] ${sel}`, (el) => el.textContent);
 
   // Opens a story from its tile: three taps on the ball, then every card.
-  async function walk(page, who, label) {
+  async function walk(page, who, label, calm = false) {
     await page.click(`.wr-tile[data-who="${who}"]`);
     if (who !== '__league__') {
       await page.waitForSelector('.wr-bigball');
-      for (let i = 0; i < 3; i += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(80); }
+      for (let i = 0; i < (calm ? 1 : 3); i += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(80); }
     }
     check(R, `${label}: the story opens`, await unlocked(page));
     const n = await page.evaluate(() => wr.cards.length);
@@ -45,7 +46,7 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
     for (let i = 0; i < n; i += 1) {
       if (i) await page.keyboard.press('ArrowRight');
       if (!await at(page, i)) { check(R, `${label}: reached card ${i + 1}`, false); break; }
-      await page.waitForTimeout(i ? 450 : 250);
+      await page.waitForTimeout(calm ? 40 : i ? 450 : 250);
       // Nothing sticks out sideways, and the whole card fits without scrolling.
       const seen = await page.evaluate(() => {
         const card = document.querySelectorAll('.wr-card')[wr.index];
@@ -144,13 +145,13 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   // (375 by 548 is what Safari leaves of an iPhone SE between its own bars.)
   const both = [['week=2026-12-21', 'week'], ['month=2026-11', 'month']];
   for (const [device, label, stories, viewport] of [['iPhone SE', 'small', both], ['iPhone SE', 'small in Safari', both.slice(1), { width: 375, height: 548 }], ['iPhone 14 Pro Max', 'large', both]]) {
-    const p = await phone(device, MONDAY, state, viewport);
+    const p = await phone(device, MONDAY, state, { viewport, calm: true });
     for (const [q, name] of stories) {
       await p.page.goto(B + 'wrapped.html?' + q);
       await tiles(p.page);
-      await walk(p.page, await p.page.$eval('.wr-tile', (t) => t.dataset.who), `${label} ${name}`);
+      await walk(p.page, await p.page.$eval('.wr-tile', (t) => t.dataset.who), `${label} ${name}`, true);
       await p.page.keyboard.press('Escape');
-      await walk(p.page, '__league__', `${label} whole ${name}`);
+      await walk(p.page, '__league__', `${label} whole ${name}`, true);
     }
     await p.ctx.close();
   }
