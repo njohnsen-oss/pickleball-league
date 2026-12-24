@@ -362,6 +362,22 @@ body.wr-open { overflow: hidden; }
 .wr-change-bars i { height: 6px; border-radius: 3px; background: var(--fg); opacity: .36; transform-origin: left; }
 .wr-change-bars i.on { height: 16px; border-radius: 5px; opacity: 1; }
 
+/* A small iPhone in Safari has about 550px: the fuller recap cards pull in so
+   nothing needs scrolling. Years and nights keep their spacing. */
+@media (max-height: 600px) {
+  .wr-story.is-recap .wr-stack { gap: 11px; }
+  .wr-change { gap: 9px; }
+  .wr-change li { row-gap: 3px; }
+  .wr-change-values b { font-size: 1.3rem; }
+  .wr-change-bars { gap: 2px; }
+  .wr-change-bars i { height: 4px; }
+  .wr-change-bars i.on { height: 11px; }
+  .wr-calendar { gap: 2px 4px; }
+  .wr-calendar li { max-width: 38px; max-height: 38px; }
+  .wr-story.is-recap .wr-net ul { gap: 6px; }
+  .wr-story.is-recap .wr-net-half { height: 17px; }
+}
+
 /* ---------- The ball on the court: three taps and it bursts ---------- */
 
 .wr-unwrap { position: absolute; inset: 0; z-index: 4; overflow: hidden; color: var(--pb-chrome-hi); background:

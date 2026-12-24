@@ -20,8 +20,8 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   const errors = [];
   const marks = (page, sel) => page.$$eval(sel, (els) => els.map((e) => e.innerText).filter((t) => /[.,:;!?…]/.test(t.replace(/(\d)[.,:](?=\d)/g, '$1'))));
 
-  async function phone(device, when = MONDAY, state) {
-    const ctx = await browser.newContext({ ...devices[device], ...(state ? { storageState: state } : {}) });
+  async function phone(device, when = MONDAY, state, viewport) {
+    const ctx = await browser.newContext({ ...devices[device], ...(viewport ? { viewport } : {}), ...(state ? { storageState: state } : {}) });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${device}: ${e.message}`));
     await page.clock.setFixedTime(new Date(when));
@@ -98,8 +98,13 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   check(R, 'opened balls are kept apart from the night’s', nights[0] !== nights[1], nights);
 
   // ---- A month, from a link ----
+  // (A phone that has opened many recaps keeps only a few of them.)
+  await page.evaluate(() => { for (let i = 1; i < 8; i += 1) localStorage.setItem(`pickleballCache:x:getRecap:{"kind":"week","key":"2026-0${i}-01"}`, '{}'); });
   await page.goto(B + 'wrapped.html?month=2026-11');
   await tiles(page);
+  await page.waitForFunction(() => Object.keys(localStorage).filter((k) => k.includes(':getRecap:')).length === 1, null, { timeout: 8000 }).catch(() => {});
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes(':getRecap:')));
+  check(R, 'old recaps don’t pile up on the phone', kept.length === 1 && kept[0].includes('2026-11'), kept);
   check(R, 'a link opens the month', (await page.textContent('#wr-hero')) === 'Your November wrapped' && /in November 2026\nTap your name$/.test(await page.textContent('#wr-lede')), await page.textContent('#wr-lede'));
   const month = await walk(page, await page.$eval('.wr-tile', (t) => t.dataset.who), 'month');
   check(R, 'a player’s month', month[1] === 'games' && ['winrate', 'rating', 'grid'].every((k) => month.includes(k)) && (await page.$$('.wr-card[data-key="games"] .wr-calendar li')).length === 37, month);
@@ -136,9 +141,11 @@ const check = (R, name, ok, detail) => R.push({ name, ok: Boolean(ok), detail })
   }
 
   // ---- A small iPhone and a large one ----
-  for (const [device, label] of [['iPhone SE', 'small'], ['iPhone 14 Pro Max', 'large']]) {
-    const p = await phone(device, MONDAY, state);
-    for (const [q, name] of [['week=2026-12-21', 'week'], ['month=2026-11', 'month']]) {
+  // (375 by 548 is what Safari leaves of an iPhone SE between its own bars.)
+  const both = [['week=2026-12-21', 'week'], ['month=2026-11', 'month']];
+  for (const [device, label, stories, viewport] of [['iPhone SE', 'small', both], ['iPhone SE', 'small in Safari', both.slice(1), { width: 375, height: 548 }], ['iPhone 14 Pro Max', 'large', both]]) {
+    const p = await phone(device, MONDAY, state, viewport);
+    for (const [q, name] of stories) {
       await p.page.goto(B + 'wrapped.html?' + q);
       await tiles(p.page);
       await walk(p.page, await p.page.$eval('.wr-tile', (t) => t.dataset.who), `${label} ${name}`);

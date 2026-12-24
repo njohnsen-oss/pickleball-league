@@ -974,9 +974,12 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     return { built: built.map((r) => r.kind + ' ' + r.key), sent };
   }
 
+  // Newest first: the one that ended last, the month before a week that ended
+  // with it.
   async function getRecaps(league) {
     const rows = await store.recaps(league.id);
-    return { on: PL.limitsOf(await planOfLeague(league)).recaps, recaps: rows.filter((r) => r.games > 0).sort((a, b) => (a.key < b.key ? 1 : -1)) };
+    const ends = (r) => RC.recapSpan(r.kind, r.key).end;
+    return { on: PL.limitsOf(await planOfLeague(league)).recaps, recaps: rows.filter((r) => r.games > 0).sort((a, b) => ends(b) - ends(a) || (a.kind < b.kind ? -1 : 1)) };
   }
 
   // The saved one, unless a game in it was fixed, removed or added since:
