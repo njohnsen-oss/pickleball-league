@@ -65,8 +65,8 @@ begin
         values (lg, 'g' || n, n, now() - make_interval(days => 13 - i * 3 - n), 'Doubles', p[1], p[2], p[3], p[4], 11, 4 + n, 'A', now() - make_interval(days => 13 - i * 3 - n));
     end loop;
     -- What the league function would have saved with those games.
-    update league.players set games_played = 3, wins = 3, rating =  where id in (p[1], p[2]);
-    update league.players set games_played = 3, losses = 3, rating =  where id in (p[3], p[4]);
+    update league.players set games_played = 3, wins = 3, rating = 1090 where id in (p[1], p[2]);
+    update league.players set games_played = 3, losses = 3, rating = 910 where id in (p[3], p[4]);
   end loop;
 
   -- The player is in two leagues other people run.
