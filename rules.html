@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Rules — Pickleball</title>
+  <meta name="description" content="The rules of play, how to keep and call the score, and how the app rates games." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FreightWise Pickleballers" />
+  <meta property="og:title" content="Rules · FreightWise Pickleballers" />
+  <meta property="og:description" content="The rules of play, how to keep and call the score, and how the app rates games." />
+  <meta property="og:url" content="https://njohnsen-oss.github.io/pickleball-league/rules.html" />
+  <meta property="og:image" content="https://njohnsen-oss.github.io/pickleball-league/icons/social-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Pickleballers crest and wordmark in chrome under arena lights" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" />
+  <link rel="preload" href="theme/fonts/graduate-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="theme/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="theme/css/pickleballers-theme.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/night.css" />
+  <link rel="stylesheet" href="css/arena.css" />
+  <link rel="stylesheet" href="css/rules.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Pickleballers" />
+  <!-- iPhone launch screens (Phase 18): one per screen size, made from the crest. -->
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1320x2868.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1260x2736.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1206x2622.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1290x2796.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1179x2556.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1284x2778.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1170x2532.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1242x2688.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1125x2436.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1242x2208.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-828x1792.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-750x1334.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-640x1136.png" />
+</head>
+<body class="rules-page">
+  <div class="league-banner" id="league-banner"></div>
+  <header class="top-bar"><h1>Rules</h1><button id="settings-btn" class="settings-link" title="Change data source">⚙</button></header>
+  <main>
+    <a class="rules-back" id="rules-back" href="live-game.html" hidden>Your game is still open. Back to scoring</a>
+    <p class="rules-lead">How to play, keep score and settle a call, and how this app scores and rates games.</p>
+
+    <nav class="rules-jump" id="rules-jump" aria-label="Jump to">
+      <a href="#quick">Quick answers</a>
+      <a href="#scoring">Scoring</a>
+      <a href="#serving">Serving</a>
+      <a href="#order">Who serves</a>
+      <a href="#kitchen">Kitchen</a>
+      <a href="#lines">Line calls</a>
+      <a href="#faults">Faults</a>
+      <a href="#breaks">Breaks</a>
+      <a href="#app">In the app</a>
+      <a href="#ratings">Ratings</a>
+      <a href="#formats">Brackets</a>
+      <a href="#new">New for 2027</a>
+    </nav>
+
+    <section class="rules-section" id="quick">
+      <h2>Quick answers</h2>
+      <p>A fault means that side loses the rally.</p>
+      <div class="rules-board">
+        <h3>On the serve</h3>
+        <dl>
+          <div><dt>Clips the net and lands in the correct box</dt><dd class="ok">Play on</dd></div>
+          <div><dt>Lands on the kitchen line</dt><dd class="bad">Fault</dd></div>
+          <div><dt>Lands on any other line of the box</dt><dd class="ok">In</dd></div>
+          <div><dt>Receiver hits it before it bounces</dt><dd class="bad">Fault</dd></div>
+          <div><dt>Hits the receiver or their partner before it bounces</dt><dd class="ok">Point</dd></div>
+        </dl>
+        <h3>In the rally</h3>
+        <dl>
+          <div><dt>You volley with a toe on the kitchen line</dt><dd class="bad">Fault</dd></div>
+          <div><dt>A volley carries you into the kitchen</dt><dd class="bad">Fault</dd></div>
+          <div><dt>You stand in the kitchen and hit a ball that bounced</dt><dd class="ok">Play on</dd></div>
+          <div><dt>Ball hits you or your clothes, even if it was going out</dt><dd class="bad">Fault</dd></div>
+          <div><dt>Ball hits your paddle hand, below the wrist</dt><dd class="ok">Play on</dd></div>
+          <div><dt>You or your paddle touch the net</dt><dd class="bad">Fault</dd></div>
+          <div><dt>Ball goes around the outside of the net post and lands in</dt><dd class="ok">Play on</dd></div>
+          <div><dt>Your shot hits the ceiling, a light or a fence before it bounces</dt><dd class="bad">Fault</dd></div>
+          <div><dt>A ball rolls in from another court<small>Call it before the rally ends</small></dt><dd class="redo">Replay</dd></div>
+        </dl>
+        <h3>At the lines</h3>
+        <dl>
+          <div><dt>Ball touches any part of a line in a rally</dt><dd class="ok">In</dd></div>
+          <div><dt>Nobody is sure if it was out</dt><dd class="ok">In</dd></div>
+          <div><dt>You and your partner disagree</dt><dd class="ok">In</dd></div>
+        </dl>
+        <h3>Mix-ups</h3>
+        <dl>
+          <div><dt>Wrong player served, or someone stood on the wrong side<small>Only if you stop before the return is hit. After that, the rally counts</small></dt><dd class="redo">Replay</dd></div>
+          <div><dt>Wrong score called, or no score called<small>Same limit: stop before the return is hit</small></dt><dd class="redo">Replay</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="rules-section" id="scoring">
+      <h2>Scoring</h2>
+      <div class="rules-call" role="img" aria-label="An example call in doubles: 6, 4, 2. The serving side has 6, the other side has 4, and it is the second server.">
+        <span><b>6</b><i>Serving side</i></span>
+        <span><b>4</b><i>Other side</i></span>
+        <span><b>2</b><i>1st or 2nd server</i></span>
+      </div>
+      <ul>
+        <li><b>Only the serving side scores.</b> Win a rally on your serve and you get a point. Win one on theirs and nobody scores, but their server’s turn is over.</li>
+        <li><b>Games go to 11, win by 2.</b> At <span class="rules-score">10-10</span> you keep going until one side leads by two. Some games go to 15 or 21.</li>
+        <li><b>Call the score before every serve,</b> then serve within 10 seconds. Doubles calls three numbers. Singles calls two, the server’s first.</li>
+        <li><b>Doubles starts at <span class="rules-score">0-0-2</span>.</b> The side that serves first gets only one server on its first turn, so it starts on “2”.</li>
+        <li><b>Who serves first?</b> Decide it any fair way, like a coin flip.</li>
+      </ul>
+    </section>
+
+    <section class="rules-section" id="serving">
+      <h2>Serving</h2>
+      <figure class="rules-figure">
+        <svg class="rules-court" viewBox="0 0 340 180" role="img" aria-label="A court from above. The server stands behind the baseline on their right and serves diagonally over the kitchen into the opposite box.">
+          <defs><marker id="rules-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="rules-arrow" d="M0 0 L10 5 L0 10 z"></path></marker></defs>
+          <rect class="live-court-surround" x="0" y="0" width="340" height="180" rx="16"></rect>
+          <rect class="live-court-surface" x="26" y="15" width="288" height="150"></rect>
+          <rect class="live-court-kitchen" x="124" y="15" width="92" height="150"></rect>
+          <rect class="rules-target" x="216" y="15" width="98" height="75"></rect>
+          <g class="live-court-lines"><rect x="26" y="15" width="288" height="150"></rect><line x1="124" y1="15" x2="124" y2="165"></line><line x1="216" y1="15" x2="216" y2="165"></line><line x1="26" y1="90" x2="124" y2="90"></line><line x1="216" y1="90" x2="314" y2="90"></line></g>
+          <line class="live-court-net" x1="170" y1="7" x2="170" y2="173"></line><circle class="live-court-post" cx="170" cy="7" r="4"></circle><circle class="live-court-post" cx="170" cy="173" r="4"></circle>
+          <line class="rules-path" x1="26" y1="125" x2="243" y2="60" marker-end="url(#rules-arrow)"></line>
+          <circle class="rules-dot you" cx="13" cy="129" r="9"></circle>
+          <text class="rules-label" x="75" y="150">Right box</text>
+          <text class="rules-label" x="75" y="42">Left box</text>
+          <text class="rules-label" x="265" y="36">Lands here</text>
+          <text class="rules-label" transform="translate(147 128) rotate(-90)">Kitchen</text>
+          <text class="rules-label" transform="translate(197 128) rotate(-90)">Kitchen</text>
+        </svg>
+      </figure>
+      <ul>
+        <li><b>Feet:</b> stand behind the baseline, in line with your box. Keep at least one foot on the ground as you hit, and neither foot on the line or in the court.</li>
+        <li><b>Volley serve:</b> hit it out of the air with an upward swing, below your waist, with the paddle head no higher than your wrist.</li>
+        <li><b>Drop serve:</b> let the ball fall from your hand or paddle without throwing it, let it bounce, then hit it. The volley serve’s swing limits don’t apply.</li>
+        <li><b>No spin from your fingers.</b> Let go of the ball cleanly. Spin off the paddle is fine.</li>
+        <li><b>Where it goes:</b> into the box diagonally across from you, past the kitchen and its line. Touching the net on the way is fine. You get one try.</li>
+        <li><b>Two bounces first:</b> the serve has to bounce, and so does the return. After that you can hit the ball out of the air.</li>
+      </ul>
+    </section>
+
+    <section class="rules-section" id="order">
+      <h2>Who serves, and from where</h2>
+      <ol>
+        <li>When your side gets the serve, the player on the right serves first.</li>
+        <li>Win the rally and you score. Swap sides with your partner, and the same player serves again.</li>
+        <li>Lose it and your partner serves, from where they’re standing.</li>
+        <li>Lose again and it’s a side out. The other team serves.</li>
+      </ol>
+      <p>The receiving side stays put. If you lose track, your own score tells you where to stand:</p>
+      <div class="rules-stand">
+        <figure class="rules-figure">
+          <svg class="rules-court" viewBox="0 0 160 180" role="img" aria-label="Even score: the player who started the game on the right is on the right.">
+            <rect class="live-court-surround" x="0" y="0" width="160" height="180" rx="16"></rect>
+            <rect class="live-court-surface" x="15" y="18" width="130" height="146"></rect>
+            <rect class="live-court-kitchen" x="15" y="18" width="130" height="46"></rect>
+            <g class="live-court-lines"><rect x="15" y="18" width="130" height="146"></rect><line x1="15" y1="64" x2="145" y2="64"></line><line x1="80" y1="64" x2="80" y2="164"></line></g>
+            <line class="live-court-net" x1="7" y1="18" x2="153" y2="18"></line>
+            <text class="rules-label" x="80" y="46">Kitchen</text>
+            <circle class="rules-dot" cx="47" cy="114" r="18"></circle><text class="rules-dot-text" x="47" y="119">L</text>
+            <circle class="rules-dot you" cx="113" cy="114" r="18"></circle><text class="rules-dot-text you" x="113" y="119">R</text>
+          </svg>
+          <figcaption><b>Even</b> 0, 2, 4, 6, 8, 10</figcaption>
+        </figure>
+        <figure class="rules-figure">
+          <svg class="rules-court" viewBox="0 0 160 180" role="img" aria-label="Odd score: the player who started the game on the right is on the left.">
+            <rect class="live-court-surround" x="0" y="0" width="160" height="180" rx="16"></rect>
+            <rect class="live-court-surface" x="15" y="18" width="130" height="146"></rect>
+            <rect class="live-court-kitchen" x="15" y="18" width="130" height="46"></rect>
+            <g class="live-court-lines"><rect x="15" y="18" width="130" height="146"></rect><line x1="15" y1="64" x2="145" y2="64"></line><line x1="80" y1="64" x2="80" y2="164"></line></g>
+            <line class="live-court-net" x1="7" y1="18" x2="153" y2="18"></line>
+            <text class="rules-label" x="80" y="46">Kitchen</text>
+            <circle class="rules-dot you" cx="47" cy="114" r="18"></circle><text class="rules-dot-text you" x="47" y="119">R</text>
+            <circle class="rules-dot" cx="113" cy="114" r="18"></circle><text class="rules-dot-text" x="113" y="119">L</text>
+          </svg>
+          <figcaption><b>Odd</b> 1, 3, 5, 7, 9</figcaption>
+        </figure>
+      </div>
+      <p class="rules-note">You’re facing the net. R started the game on the right, L on the left.</p>
+      <p><b>Singles:</b> serve from the right when your score is even and from the left when it’s odd. The receiver stands diagonally across from you.</p>
+    </section>
+
+    <section class="rules-section" id="kitchen">
+      <h2>The kitchen</h2>
+      <p>The kitchen, or non-volley zone, is the first 7 feet on each side of the net. Its lines count as kitchen.</p>
+      <ul>
+        <li><b>No volleys in it.</b> Don’t hit a ball out of the air while you, or anything you’re wearing or holding, touch the kitchen or its line.</li>
+        <li><b>Momentum counts.</b> If a volley carries you in, it’s a fault, even if the rally is already over.</li>
+        <li><b>Reset both feet.</b> After you’ve been in, get both feet back outside before you volley.</li>
+        <li><b>Otherwise, go in any time.</b> Step in for a ball that bounces, and stay as long as you like.</li>
+      </ul>
+    </section>
+
+    <section class="rules-section" id="lines">
+      <h2>Line calls</h2>
+      <ul>
+        <li><b>Call your own side.</b> You and your partner call the balls that land on your side. The other team calls theirs.</li>
+        <li><b>Out needs a gap.</b> Only call it out if you clearly saw space between the ball and the line.</li>
+        <li><b>In doubt, it’s in.</b></li>
+        <li><b>Call it right away,</b> out loud or with a hand signal. An out call stops play.</li>
+        <li><b>You can ask the other team.</b> If they clearly saw it, their answer stands.</li>
+      </ul>
+    </section>
+
+    <section class="rules-section" id="faults">
+      <h2>Faults</h2>
+      <p>A side loses the rally when it does any of these:</p>
+      <ul>
+        <li>Hits the ball out, or doesn’t get it over the net</li>
+        <li>Lets it bounce twice<small>Players in a wheelchair get two bounces</small></li>
+        <li>Hits it out of the air before the serve and the return have both bounced</li>
+        <li>Breaks a kitchen or serving rule</li>
+        <li>Touches the net or a post while the ball is in play</li>
+        <li>Hits the ball before it has crossed to their side<small>Following through over the net is fine</small></li>
+        <li>Catches or carries the ball, or both partners hit it<small>Two touches in one smooth swing are fine</small></li>
+      </ul>
+      <p><b>Lands in, then hits a wall?</b> If your shot bounces in and hits a wall or fence before they return it, you win the rally.</p>
+      <p><b>Call your own faults,</b> and your partner’s, as soon as you see them. On the other team you can only call kitchen faults and foot faults on the serve. If they disagree, replay the rally.</p>
+    </section>
+
+    <section class="rules-section" id="breaks">
+      <h2>Breaks and switching ends</h2>
+      <p>These are the tournament rules. For a casual game, agree on your own. The app doesn’t track either one.</p>
+      <table class="rules-table">
+        <thead><tr><th scope="col">Game to</th><th scope="col">Time-outs a side</th><th scope="col">Switch ends at</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">11</th><td>2</td><td>6</td></tr>
+          <tr><th scope="row">15</th><td>2</td><td>8</td></tr>
+          <tr><th scope="row">21</th><td>3</td><td>11</td></tr>
+        </tbody>
+      </table>
+      <p>A time-out lasts up to a minute and has to be called before the next serve. You switch ends partway through a one-game match or a deciding game.</p>
+    </section>
+
+    <section class="rules-section" id="app">
+      <h2>In the app</h2>
+      <div class="needs-live">
+        <h3>Live scoring</h3>
+        <ul>
+          <li><b>Point</b> means the serving side won the rally. <b>Fault</b> means it lost it, for any reason.</li>
+          <li>From those two taps the app works out the score, the server, where everyone stands and the call.</li>
+          <li>Games go to 11, 15 or 21, win by 2, and only the serving side scores.</li>
+          <li>Set who starts on the right with <b>Courts</b> before you start. Tapped wrong? <b>Undo</b> goes back one rally at a time.</li>
+        </ul>
+      </div>
+      <h3>Log Game</h3>
+      <ul>
+        <li>It takes any final score up to 99 that isn’t a tie. It doesn’t check for 11 or win by 2, so agree on the score first.</li>
+        <li>An admin can fix or delete a game on <a href="history.html">History</a>.</li>
+      </ul>
+      <h3>Rally scoring</h3>
+      <p>Some games give a point on every rally, whoever served. It’s an option in the official rulebook, but the app doesn’t keep score that way. Count it yourselves and put the final score in Log Game.</p>
+    </section>
+
+    <section class="rules-section" id="ratings">
+      <h2>Ratings</h2>
+      <p>Singles and doubles both count. In doubles a team is the average of its two players, and both partners get the same result.</p>
+      <dl class="rules-terms">
+        <div class="elo-only"><dt>Rating</dt><dd>Everyone starts at 1000. It weighs every league game at once by who beat whom, so the order they were logged in doesn’t matter. A bigger win counts a little more, up to 28% more for a win by 9 or more.</dd></div>
+        <div class="dupr-only"><dt><span class="when-freightwise">DUPR est.</span><span class="when-other-league">Pickle Rating</span></dt><dd>A number from 2.0 to 8.0, from points scored against the score it expected. A close loss to a stronger team can raise it. Newer games count more: one from six months before the latest counts half. It’s an estimate from this league’s games, not an official DUPR.</dd></div>
+        <div><dt>Win %</dt><dd>Games won out of games played.</dd></div>
+        <div><dt>+/−</dt><dd>The average points you win or lose by.</dd></div>
+        <div><dt>P</dt><dd>Provisional. You get a rank after 8 games with enough different partners and opponents. Singles games get you there faster.</dd></div>
+      </dl>
+      <p><a href="index.html#how-ratings">More about ratings on the Leaderboard</a></p>
+    </section>
+
+    <section class="rules-section" id="formats">
+      <h2>Brackets and matchmaking</h2>
+      <dl class="rules-terms">
+        <div class="needs-brackets"><dt>Single elimination</dt><dd>Lose a match and you’re out. Up to 32 teams. Top seeds skip round one when there aren’t enough teams to fill it.</dd></div>
+        <div class="needs-brackets"><dt>Round robin</dt><dd>Everyone plays everyone once, up to 12 teams. Most match wins takes it. If two teams tie, the one that won their match is ahead. If more tie, it goes to points won minus points lost.</dd></div>
+        <div class="needs-brackets"><dt>Bracket games</dt><dd>To 11, 15 or 21, win by 2, as one game or best of 3. Here the app only takes a finished score. Whoever sets up the bracket picks whether it counts toward ratings.</dd></div>
+        <div><dt>Matchmaking</dt><dd>It makes games from whoever is there: closest ratings, a random mix or a new partner every round. When someone has to sit, it’s whoever has sat out the least that night, then whoever has played the most games in a row.</dd></div>
+      </dl>
+    </section>
+
+    <section class="rules-section" id="new">
+      <h2>New for 2027</h2>
+      <p>USA Pickleball changed these from January 1, 2027. They’re already in the rules above.</p>
+      <ul>
+        <li>You can only stop play for a wrong server or a wrong position before the return is hit.</li>
+        <li>If nobody called the score, stop before the return is hit and replay. After that the rally counts.</li>
+        <li>Fix a line call or a fault before the next score is called, not the next serve.</li>
+        <li>From the kitchen, blowing on the ball or waving something at it is a fault.</li>
+        <li>You can pick up your partner’s dropped paddle and hand it back during a rally.</li>
+      </ul>
+    </section>
+
+    <p class="rules-source">This page puts the rules in plain words. If it ever matters, the <a href="https://usapickleball.org/rules/" target="_blank" rel="noopener">official USA Pickleball rulebook</a> decides. Your league can agree on house rules of its own.</p>
+  </main>
+
+  <nav class="tab-bar">
+    <a href="index.html">
+      <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M17 5h2a2 2 0 0 1-2 2M7 5H5a2 2 0 0 0 2 2M7 3h10v6a5 5 0 0 1-10 0V3Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Leaderboard
+    </a>
+    <a href="log-game.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8" stroke-linecap="round"/></svg>
+      Log Game
+    </a>
+    <a href="live-game.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5M12 2.5V5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Live
+    </a>
+    <a href="brackets.html">
+      <svg viewBox="0 0 24 24"><path d="M2 4h5v4H2M2 16h5v4H2M7 6h3v12H7M10 12h6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="12" r="2.5"/></svg>
+      Brackets
+    </a>
+    <a href="history.html">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      History
+    </a>
+    <a href="players.html">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2 20c0-3.3 3-6 7-6s7 2.7 7 6M16 8a3 3 0 1 0 0-6M22 20c0-2.7-2-5-5-5.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Players
+    </a>
+  </nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/league.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/rules.js"></script>
+</body>
+</html>
