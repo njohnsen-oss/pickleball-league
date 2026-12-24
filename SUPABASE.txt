@@ -180,7 +180,8 @@ commits. If that happens, Actions > Health has an "Enable workflow" button.
 ---------------------------------
 Phones turn on notifications in Settings > Notifications and pick "Who's
 playing?" polls, "A game is live" (not on Free leagues, which have no live
-scoring) and "New results". Players get there from the "Get notified" card on
+scoring), "New results" and "Weekly and monthly recaps" (Pro and Club, part
+14). Players get there from the "Get notified" card on
 the Leaderboard or the Notifications button on Leagues (the Settings gear is
 for admins only). The league function sends them itself, with
 the standard web push encryption (supabase/functions/league/push.js), to
@@ -191,6 +192,7 @@ When   "A game is live": a phone starts a new live game (pushLive, no
        rallies yet). "New result": any saved game (Log Game, a player's own
        game, the live scorer, the watch's Save). Each game is announced once.
        "Who's playing?": the owner or an admin sends a poll (part 11).
+       "Your week is wrapped": Monday at 9 AM, or the 1st for a month (part 14).
 Table  league.push_subscriptions (migrations phase18d_push and
        phase22_push_polls): the browser's push address and keys plus the
        kinds picked, one row per phone and league, and since phase25 whose
@@ -232,7 +234,8 @@ Words   Phase 22b: each notice reads like a sentence, with no line breaks,
        no periods and no "Tap to".
        Poll: "Can you play Sunday, Dec 27 from 2 to 4 PM?", then the owner's
        note. Live: "Watch Avery & Blake take on Casey & Drew". Result:
-       "Avery beat Casey 11-4".
+       "Avery beat Casey 11-4". Recap: "The league played 24 games last week
+       and your recap is ready".
        iPhones add "from Pickleballers" under the title by themselves.
 
 
@@ -358,3 +361,52 @@ Order to ship (TEST first, then live only when Noah says):
   6. merge the pull request, so the pages come after the server
 To undo: point the function back at the last release. The new columns and
 tables can stay; the function before this one doesn't read them.
+
+14. WEEKLY AND MONTHLY RECAPS (PHASE 27)
+----------------------------------------
+Pro and Club leagues get a recap of every week (Monday to Sunday) and every
+month in the Wrapped look. What people see and how to test it:
+TESTING-PLANS.txt part 3.
+When    Monday at 9 AM for last week and the 1st at 9 AM for last month, by
+        the league's clock. An hour that fails tries again until 8 PM, and
+        after that quietly, with no notice. A week or month with fewer than
+        3 games gets none (RECAP_MIN_GAMES in recaps.js, and the same 3 in
+        recaps_due()). When a Monday is also the 1st, one notice covers both.
+Table   league.recaps: one row per league, kind (week or month) and key
+        (the week's Monday, or YYYY-MM), with the finished stories as data
+        and a mark of the games they were made from. A game added, edited or
+        deleted later changes the mark, and the recap is made again the next
+        time someone opens it.
+Actions GET getRecaps (the list) and getRecap {kind, key} (one recap), with
+        the same check as the league's games: a private league's are for its
+        players only. A league that leaves Pro or Club keeps the ones it has.
+Notice  the kind 'recaps' in push_subscriptions. The migration gives it to
+        phones that already have notices on; Settings > Notifications turns
+        it off. Only the run that first makes a recap sends one, so nobody
+        gets it twice.
+Job     league-hourly-recaps, 2 past the hour: run_recaps(). It asks
+        recaps_due() which leagues are owed one and only then calls the
+        league function (runJob "recaps"), a call per league, 100 an hour at
+        most, each with a token that works once.
+        See what's owed: select * from league.recaps_due(now());
+        Stop it: select cron.unschedule('league-hourly-recaps');
+Backups take_snapshot() keeps the list of recaps without their stories; a
+        restored league makes them again when they're opened.
+Fix     The same migration mends tidy_up(): a league deleted 30 days ago
+        that had live-scored games stopped the whole nightly tidy with an
+        error. Its rally logs now go first.
+Code    recaps.js picks and words the cards. It shares js/wrapped-core.js
+        with the Wrapped page, so the function's bundle takes that file along
+        from the repo. RECAP_VERSION in recaps.js: raise it when a card
+        changes and older recaps should be made again.
+Order to ship (TEST first, then live only when Noah says):
+  1. select league.take_snapshot();
+  2. apply migration phase27_recaps (today's function works with it: it
+     answers the new job with an error, and the job asks again next hour)
+  3. deploy the league function, right after
+  4. check: select league.run_recaps(); then select kind, key, games, players
+     from league.recaps;   Between 9 AM and 8 PM on a Monday or the 1st this
+     also sends the notices.
+  5. merge the pull request, so the pages come after the server
+To undo: unschedule the job, then point the function back at the last
+release. The table can stay.

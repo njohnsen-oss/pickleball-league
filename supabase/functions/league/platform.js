@@ -19,7 +19,8 @@
 //   auth           the same Supabase Auth helper handler.js uses
 //   notifyLeague   (slug, message) -> { sent, skipped } sends a push notice to
 //                  every phone that turned on that league's notifications
-//                  (Phase 20 polls). Left out: no notices (tests, practice copy).
+//                  (Phase 20 polls, Phase 27 recaps). Left out: no notices
+//                  (tests, practice copy).
 //   notifyPerson   (userId, message) -> the same, to one person's phones
 //                  (Phase 25: a trial ending, a league offered to them).
 // returns handle({ method, params, body, client, session })
@@ -29,6 +30,7 @@
 import * as PL from './plans.js';
 import * as PO from './polls.js';
 import * as LG from './leagues.js';
+import * as RC from './recaps.js';
 import { describe } from './activity.js';
 import { ACTOR } from './handler.js';
 
@@ -45,8 +47,8 @@ const OFFER_DAYS = 7; // how long an offer to hand over a league waits (Phase 24
 // be in" keeps everything else in a league they can only look at.
 const RECORD_ACTIONS = ['logGame', 'pushLive', 'liveTap', 'liveSave', 'liveRematch'];
 
-// The reminder job runs every hour; notices go out only in these hours, by
-// the clock of a league the person runs (Phase 25).
+// The jobs run every hour; notices go out only in these hours, by the clock
+// of the league they're about (Phase 25).
 const NOTICE_HOURS = [9, 20];
 
 // Reads a player who isn't staff may still make, plus the account actions
@@ -923,8 +925,78 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   // just made, so there's no key to keep anywhere.
   async function runJob(body) {
     const job = await store.useJobToken(String(body.token || ''));
-    if (job !== 'reminders') fail('That job isn’t open.');
-    return { ok: true, ...(await remindTrials()) };
+    if (job === 'reminders') return { ok: true, ...(await remindTrials()) };
+    if (job === 'recaps') return { ok: true, ...(await buildRecaps(body.league)) };
+    return fail('That job isn’t open.');
+  }
+
+  // ---- Weekly and monthly recaps (Phase 27, recaps.js) ----
+  // Pro and Club. Built once, on the Monday after the week or on the 1st,
+  // and kept in league.recaps. After a downgrade the ones already built can
+  // still be opened; new ones stop.
+
+  async function leagueGames(league) {
+    const games = await leagueHandler(league.slug)({ method: 'GET', params: { action: 'getGames' } });
+    if (!Array.isArray(games)) fail((games && games.error) || 'The league’s games couldn’t be read.');
+    return games;
+  }
+
+  async function makeRecap(league, picked) {
+    const logs = await leagueHandler(league.slug).rallyLogs(RC.liveGameIds(picked));
+    const data = RC.buildRecap(picked, logs, league.name);
+    return { kind: picked.span.kind, key: picked.span.key, games: data ? data.games : 0, players: data ? data.players.length : 0, mark: RC.recapMark(picked), data };
+  }
+
+  // One league's turn: the database's hourly job calls once for each league
+  // that has one to build. Only the run that saves a recap sends its notice,
+  // and only on the day it comes out; one built late just shows in the app.
+  async function buildRecaps(slug) {
+    const league = await freshLeague(slug);
+    if (isClosed(league) || !PL.limitsOf(await planOfLeague(league)).recaps) return { built: [], sent: 0 };
+    const t = nowMs();
+    const built = [];
+    let games = null;
+    for (const next of RC.latestRecaps(t, league.timeZone)) {
+      if (await store.recap(league.id, next.kind, next.key)) continue;
+      games = games || (await leagueGames(league));
+      const picked = RC.recapGames(games, next.kind, next.key, league.timeZone);
+      if (picked.now.length < RC.RECAP_MIN_GAMES) continue;
+      const row = await makeRecap(league, picked);
+      if (await store.addRecap(league.id, row)) built.push({ kind: row.kind, key: row.key, games: row.games, outToday: next.outToday });
+    }
+    const hour = LG.hourIn(t, league.timeZone);
+    const out = built.filter((r) => r.outToday && hour >= NOTICE_HOURS[0] && hour < NOTICE_HOURS[1]);
+    let sent = 0;
+    if (out.length && notifyLeague) {
+      try {
+        sent = ((await notifyLeague(league.slug, RC.recapMessage(out))) || {}).sent || 0;
+      } catch (err) {
+        console.error('recap push failed: ' + (err && err.message ? err.message : 'error'));
+      }
+    }
+    return { built: built.map((r) => r.kind + ' ' + r.key), sent };
+  }
+
+  // Newest first: the one that ended last, the month before a week that ended
+  // with it.
+  async function getRecaps(league) {
+    const rows = await store.recaps(league.id);
+    const ends = (r) => RC.recapSpan(r.kind, r.key).end;
+    return { on: PL.limitsOf(await planOfLeague(league)).recaps, recaps: rows.filter((r) => r.games > 0).sort((a, b) => ends(b) - ends(a) || (a.kind < b.kind ? -1 : 1)) };
+  }
+
+  // The saved one, unless a game in it was fixed, removed or added since:
+  // then it's built again, once.
+  async function getRecap(league, params) {
+    const kind = String(params.kind || '');
+    const key = String(params.key || '');
+    const row = RC.recapSpan(kind, key) ? await store.recap(league.id, kind, key) : null;
+    if (!row) return { recap: null };
+    const picked = RC.recapGames(await leagueGames(league), kind, key, league.timeZone);
+    if (row.data && row.mark === RC.recapMark(picked)) return { recap: row.data };
+    const fresh = await makeRecap(league, picked);
+    await store.saveRecap(league.id, fresh);
+    return { recap: fresh.data };
   }
 
   // ---- The operator's plan switcher ----
@@ -1193,6 +1265,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       if (!allowed) fail(PRIVATE_LEAGUE, { privateLeague: true });
     }
     if (params.action === 'getTvInvite') return tvInviteOf(league);
+    if (params.action === 'getRecaps') return getRecaps(league);
+    if (params.action === 'getRecap') return getRecap(league, params);
     return leagueHandler(league.slug)({ method: 'GET', params, timeZone: league.timeZone });
   }
 

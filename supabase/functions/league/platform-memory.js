@@ -20,6 +20,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     handovers: [], // Phase 24: { id, leagueId, fromUserId, toUserId, createdAt, expiresAt, closedAt, accepted }
     activity: [], // Phase 25: { id, leagueId, userId, actor, kind, text, at }
     jobTokens: {}, // Phase 25: token -> job
+    recaps: [], // Phase 27: { leagueId, kind, key, games, players, mark, data, builtAt }
   };
 
   const league = (id) => db.leagues.find((l) => l.id === id);
@@ -246,6 +247,23 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
       const job = db.jobTokens[token] || null;
       delete db.jobTokens[token];
       return job;
+    },
+
+    // ---- Phase 27: weekly and monthly recaps ----
+    async recaps(leagueId) {
+      return db.recaps.filter((r) => r.leagueId === leagueId).map((r) => ({ kind: r.kind, key: r.key, games: r.games, players: r.players, builtAt: r.builtAt }));
+    },
+    async recap(leagueId, kind, key) {
+      return clone(db.recaps.find((r) => r.leagueId === leagueId && r.kind === kind && r.key === key) || null);
+    },
+    async addRecap(leagueId, row) {
+      if (db.recaps.some((r) => r.leagueId === leagueId && r.kind === row.kind && r.key === row.key)) return false;
+      db.recaps.push({ leagueId, builtAt: now().toISOString(), ...clone(row) });
+      return true;
+    },
+    async saveRecap(leagueId, row) {
+      const r = db.recaps.find((x) => x.leagueId === leagueId && x.kind === row.kind && x.key === row.key);
+      if (r) Object.assign(r, clone(row));
     },
 
     // ---- Phase 20: "Who's playing?" polls ----

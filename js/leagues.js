@@ -414,6 +414,18 @@ const NEEDS = { liveScoring: 'Lite', ratingChoice: 'Lite', wrapped: 'Lite', reca
 
 let info = null;
 
+// Phase 27: when recaps come out, and the way to the newest one.
+async function renderRecaps() {
+  const box = $('recaps-card');
+  box.textContent = info.features.recaps && !info.readOnly
+    ? 'A recap of each week comes out on Monday at 9 AM, and one of each month on the 1st, when the league played 3 games or more.'
+    : '';
+  const list = await apiGet('getRecaps').catch(() => null);
+  const newest = list && list.recaps && list.recaps[0];
+  $('recaps-link').style.display = newest ? '' : 'none';
+  if (newest) $('recaps-link').href = 'wrapped.html?' + newest.kind + '=' + newest.key;
+}
+
 async function renderThisLeague() {
   info = await loadLeagueInfo(true);
   const box = $('this-league');
@@ -438,9 +450,7 @@ async function renderThisLeague() {
   let usage = '<li>' + u.players + ' of ' + esc(limitText(u.maxPlayers)) + ' players</li>';
   if (u.bracketsPerMonth) usage += '<li>' + (u.bracketsThisMonth || 0) + ' of ' + u.bracketsPerMonth + ' brackets used this month (the owner’s, across their leagues)</li>';
   $('this-league-usage').innerHTML = usage;
-  $('recaps-card').textContent = info.features.recaps
-    ? 'Weekly and monthly recaps are part of this plan. They’re built in a later phase, so nothing is sent yet.'
-    : '';
+  renderRecaps();
 
   const manage = info.myRole === 'owner' || info.myStaffRole === 'admin';
   $('manage-league').style.display = manage ? 'block' : 'none';

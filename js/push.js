@@ -1,6 +1,6 @@
 // Notifications (Phase 18d): the "Notifications" section in Settings.
 // A phone picks what it wants ("Who's playing?" polls, "A game is live",
-// "New results", and news for the person signed in) and turns notifications on; the league backend (push.js in
+// "New results", weekly and monthly recaps, and news for the person signed in) and turns notifications on; the league backend (push.js in
 // the Supabase function) sends them through the phone's own push service.
 // Nothing here needs a passcode or sign-in: the notices only repeat what the
 // site shows anyway.
@@ -78,12 +78,14 @@ function pushStatus(kind, text) {
   el.style.display = text ? 'block' : 'none';
 }
 
-// "A game is live" needs live scoring, which starts at the Lite plan
-// (js/league.js hides .needs-live on a league without it).
+// "A game is live" needs live scoring, which starts at the Lite plan, and
+// recaps (Phase 27) start at Pro (js/league.js hides .needs-live and
+// .needs-recaps on a league without them).
 const PUSH_CHOICES = `
   <label class="push-choice"><input type="checkbox" name="push-kind" value="polls" checked /> “Who’s playing?” polls</label>
   <label class="push-choice needs-live"><input type="checkbox" name="push-kind" value="live" checked /> A game is live</label>
-  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>`;
+  <label class="push-choice"><input type="checkbox" name="push-kind" value="results" checked /> New results</label>
+  <label class="push-choice needs-recaps"><input type="checkbox" name="push-kind" value="recaps" checked /> Weekly and monthly recaps</label>`;
 const PUSH_CHOICE_MINE = `
   <label class="push-choice"><input type="checkbox" name="push-kind" value="mine" checked /> News for you: your Pro trial ending, or a league offered to you</label>`;
 
@@ -95,7 +97,11 @@ function pushSignedIn() {
 }
 
 function pushChoices(kinds) {
-  return { kinds, pollsChoice: true, ...(pushSignedIn() ? { mineChoice: true } : {}) };
+  return { kinds, pollsChoice: true, ...(pushHasRecaps() ? { recapsChoice: true } : {}), ...(pushSignedIn() ? { mineChoice: true } : {}) };
+}
+
+function pushHasRecaps() {
+  return typeof leagueHas !== 'function' || leagueHas('recaps');
 }
 
 function renderPushBody(state) {
@@ -245,10 +251,10 @@ async function refreshNotifyCard() {
   if ((await pushState()) !== 'off') return;
   const live = typeof leagueHas !== 'function' || leagueHas('liveScoring');
   card.innerHTML = '<strong class="install-title">Get notified</strong>'
-    + `<p class="install-intro">Get a notification on this device for “Who’s playing?” polls${live ? ', live games' : ''} and new results. You can change it any time under Leagues.</p>`
+    + `<p class="install-intro">Get a notification on this device for “Who’s playing?” polls${live ? ', live games' : ''}${pushHasRecaps() ? ', new results and recaps' : ' and new results'}. You can change it any time under Leagues.</p>`
     + '<div class="button-row"><button type="button" class="btn" id="notify-on" data-needs-connection>Turn on</button>'
     + '<button type="button" class="btn secondary" id="notify-later">Not now</button></div>';
-  card.dataset.kinds = (live ? 'polls,live,results' : 'polls,results') + (pushSignedIn() ? ',mine' : '');
+  card.dataset.kinds = (live ? 'polls,live,results' : 'polls,results') + (pushHasRecaps() ? ',recaps' : '') + (pushSignedIn() ? ',mine' : '');
   card.hidden = false;
   if (typeof renderOfflineState === 'function') renderOfflineState();
 }

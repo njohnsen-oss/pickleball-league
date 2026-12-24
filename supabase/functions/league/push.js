@@ -69,7 +69,8 @@ export function checkSubscription(sub) {
 
 // 'polls' (Phase 22) is the "Who's playing?" polls. 'mine' (Phase 25) is news
 // for one person: their trial is about to end, or someone offers them a league.
-export const PUSH_KINDS = ['polls', 'live', 'results', 'mine'];
+// 'recaps' (Phase 27) is the weekly or monthly recap, when one comes out.
+export const PUSH_KINDS = ['polls', 'live', 'results', 'recaps', 'mine'];
 
 export function cleanKinds(kinds) {
   const list = Array.isArray(kinds) ? kinds.map(String) : [];

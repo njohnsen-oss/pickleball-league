@@ -3,7 +3,7 @@
 // per data source and league, so pages draw at once), then:
 //   - body classes: plan-free|lite|pro|club, lacks-<feature> for each
 //     feature the league's plan doesn't have (live, brackets, wrapped,
-//     rating-choice), rating-elo|pickle (one-system leagues), other-league (not FreightWise),
+//     recaps, rating-choice), rating-elo|pickle (one-system leagues), other-league (not FreightWise),
 //     league-locked (a private league you aren't in)
 //   - the "Leagues" link under the banner
 //   - a 'leagueinfochange' event (js/admin.js re-checks member roles)
@@ -47,6 +47,7 @@ function applyLeagueInfo(info) {
   body.classList.toggle('lacks-live', f.liveScoring === false);
   body.classList.toggle('lacks-brackets', f.brackets === false);
   body.classList.toggle('lacks-wrapped', f.wrapped === false);
+  body.classList.toggle('lacks-recaps', f.recaps === false);
   body.classList.toggle('lacks-rating-choice', f.ratingChoice === false);
   // Only a one-system league hides the other rating; "both" needs no class.
   const rating = (info && info.ratingSystem) || (isDefaultLeague() ? 'both' : 'elo');

@@ -1,35 +1,44 @@
 // Pickleballers Wrapped page (Phase 13, rebuilt in Phase 21).
-// A home screen of player tiles for one year or one league night; tapping a
-// tile opens that player's story full screen. The first time, it starts as a
+// A home screen of player tiles for one year, one league night, or a weekly or
+// monthly recap (Phase 27); tapping a tile opens that player's story full
+// screen. The first time, it starts as a
 // ball on the court: three taps and it bursts open.
 //
 // Numbers: js/wrapped-core.js. Drawing: js/wrapped-cards.js. This file loads
 // the games, moves between screens and runs the taps and swipes. No writes.
-// Links: ?year=2026 or ?night=2026-12-22, plus &player=Name or &view=league.
+// Years and nights are worked out here from the league's games. A week or a
+// month comes from the league's server already built (getRecap), because it
+// belongs to the Pro and Club plans.
+// Links: ?year=2026, ?month=2026-12, ?week=2026-12-14 (its Monday) or
+// ?night=2026-12-22, plus &player=Name or &view=league.
 
 const wr = {
   games: null, sig: '', span: null, stats: null, nicks: {}, tones: {}, league: '',
   who: undefined, cards: [], index: 0, observer: null, tapBall: null, loading: 0, returnTo: null,
+  recaps: [], recap: null,
 };
 const WR_ALL = '__league__'; // stands in for "the whole league" where a name goes
 const wrReduced = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const wrEl = (id) => document.getElementById(id);
+const WR_SPANS = { year: (k) => wrappedYearSpan(Number(k)), month: wrappedMonthSpan, week: wrappedWeekSpan, night: wrappedNightSpan };
+const wrIsRecap = (span) => span.kind === 'week' || span.kind === 'month';
+const wrSameSpan = (a, b) => a.kind === b.kind && a.key === b.key; // a week and its Monday night share a date
 
 // ---------- Address bar ----------
 
 function wrParams() {
   const q = new URLSearchParams(window.location.search);
   const year = Number(q.get('year'));
-  const night = wrappedNightSpan(q.get('night'));
-  const span = night || (Number.isInteger(year) && year > 2000 ? wrappedYearSpan(year) : null);
+  const span = wrappedNightSpan(q.get('night')) || wrappedWeekSpan(q.get('week')) || wrappedMonthSpan(q.get('month'))
+    || (Number.isInteger(year) && year > 2000 ? wrappedYearSpan(year) : null);
   const who = q.get('player') || (q.get('view') === 'league' ? WR_ALL : null);
   return { span, who };
 }
 
 function wrAddress(span, who) {
   const q = new URLSearchParams(window.location.search);
-  ['year', 'night', 'player', 'view'].forEach((k) => q.delete(k));
-  q.set(span.kind === 'year' ? 'year' : 'night', span.key);
+  ['year', 'month', 'week', 'night', 'player', 'view'].forEach((k) => q.delete(k));
+  q.set(span.kind, span.key);
   if (who === WR_ALL) q.set('view', 'league');
   else if (who) q.set('player', who);
   return `${window.location.pathname}?${q}`;
@@ -74,11 +83,11 @@ async function wrLoadRallies(stats, ids, patienceMs) {
   return out;
 }
 
-// ---------- Home: pick a year or a night, then a name ----------
+// ---------- Home: pick a year, a month, a week or a night, then a name ----------
 
 function wrOpenedKey() {
   const league = typeof currentLeagueSlug === 'function' ? currentLeagueSlug() : '';
-  return `pickleballWrappedOpened:${league}:${wr.span.key}`;
+  return `pickleballWrappedOpened:${league}:${wrIsRecap(wr.span) ? wr.span.kind + '-' : ''}${wr.span.key}`;
 }
 
 function wrOpened() {
@@ -96,19 +105,35 @@ function wrMe() {
   return me && me.player ? me.player.Name : null;
 }
 
+// Does this league's plan have Wrapped? Without it (Free), only recaps built
+// while it was on a bigger plan can be opened.
+function wrHasWrapped() {
+  return typeof leagueHas !== 'function' || leagueHas('wrapped');
+}
+
+// The years, then everything else newest first: each night, with the week
+// and the month it belongs to right before it.
 function wrFillWhen() {
-  const chips = wrappedYears(wr.games).map((y) => ({ span: wrappedYearSpan(y), top: 'Year', main: String(y) }))
-    .concat(wrappedNights(wr.games).map((n) => ({
-      span: wrappedNightSpan(n.key), top: n.date.toLocaleDateString('en-US', { weekday: 'short' }), main: wrappedShortDate(n.date),
-    })));
+  const nights = wrappedNights(wr.games).map((n) => ({
+    span: wrappedNightSpan(n.key), top: n.date.toLocaleDateString('en-US', { weekday: 'short' }), main: wrappedShortDate(n.date),
+  }));
+  const recaps = wr.recaps.map((r) => WR_SPANS[r.kind](r.key)).filter(Boolean)
+    .map((span) => ({ span, top: span.kind === 'week' ? 'Week' : 'Month', main: span.short }));
+  const long = { month: 2, week: 1, night: 0 };
+  const chips = wrHasWrapped()
+    ? wrappedYears(wr.games).map((y) => ({ span: wrappedYearSpan(y), top: 'Year', main: String(y) }))
+      .concat(nights.concat(recaps).sort((x, y) => y.span.end - x.span.end || long[y.span.kind] - long[x.span.kind]))
+    : recaps.sort((x, y) => y.span.end - x.span.end || long[y.span.kind] - long[x.span.kind]);
+  document.body.classList.toggle('has-recaps', recaps.length > 0);
   const box = wrEl('wr-when');
   box.innerHTML = chips.map((c) => {
-    const on = c.span.key === wr.span.key;
-    return `<button type="button" class="wr-chip" data-kind="${c.span.kind}" data-key="${wrEscape(c.span.key)}" aria-pressed="${on}"><span>${wrEscape(c.top)}</span><strong>${wrEscape(c.main)}</strong></button>`;
+    const on = wrSameSpan(c.span, wr.span);
+    return `<button type="button" class="wr-chip${wrIsRecap(c.span) ? ' is-recap' : ''}" data-kind="${c.span.kind}" data-key="${wrEscape(c.span.key)}" aria-pressed="${on}"><span>${wrEscape(c.top)}</span><strong>${wrEscape(c.main)}</strong></button>`;
   }).join('');
   box.hidden = chips.length < 2;
   const on = box.querySelector('[aria-pressed="true"]');
-  if (on) box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
+  // (Both offsets are from the page's edge: on a computer the row starts further in.)
+  if (on) box.scrollLeft = Math.max(0, on.offsetLeft - box.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2);
 }
 
 function wrTileHtml(name, opened, me) {
@@ -124,24 +149,27 @@ function wrTileHtml(name, opened, me) {
 function wrHero(span) {
   const night = span.kind === 'night';
   document.title = `${night ? span.title : span.title + ' Wrapped'} — Pickleball`;
+  if (wrIsRecap(span)) { wrEl('wr-hero').textContent = `Your ${span.kind === 'week' ? 'week' : span.short} wrapped`; return; }
   wrEl('wr-hero').textContent = night ? `${span.start.toLocaleDateString('en-US', { weekday: 'long' })}${span.noun === 'night' ? ' night' : ''} wrapped` : 'Your year wrapped';
 }
 
 function wrRenderHome() {
   const s = wr.stats;
-  const night = wr.span.kind === 'night';
+  const { kind } = wr.span;
+  const night = kind === 'night';
   const tiles = wrEl('wr-tiles');
   if (!s.games) {
     wrEl('wr-lede').textContent = night ? `No games on ${s.span.title}\nPick another date above` : `No games in ${wr.span.title} yet\nLog a game and the recap fills in`;
     tiles.innerHTML = '';
     return;
   }
-  wrEl('wr-lede').textContent = `${wrappedCount(s.games, 'game')} and ${wrappedCount(s.roster.length, 'player')}${night ? ` on ${wrappedShortDate(s.span.start)}` : ` in ${wr.span.title}`}\nTap your name`;
+  const when = night ? `on ${wrappedShortDate(s.span.start)}` : kind === 'week' ? `from ${s.span.title}` : `in ${s.span.title}`;
+  wrEl('wr-lede').textContent = `${wrappedCount(s.games, 'game')} and ${wrappedCount(s.roster.length, 'player')} ${when}\nTap your name`;
   const me = wrMe();
   const opened = wrOpened();
   const names = s.roster.slice().sort((x, y) => (y.name === me) - (x.name === me) || y.games - x.games || y.wins - x.wins || x.name.localeCompare(y.name)).map((p) => p.name);
   tiles.innerHTML = names.map((n) => wrTileHtml(n, opened, me)).join('')
-    + `<li class="is-wide"><button type="button" class="wr-tile wr-tile-league" data-who="${WR_ALL}"><img src="theme/logos/crest-transparent.svg" alt="" /><span><span class="wr-tile-name">The whole ${night ? s.span.noun : 'league'}</span>`
+    + `<li class="is-wide"><button type="button" class="wr-tile wr-tile-league" data-who="${WR_ALL}"><img src="theme/logos/crest-transparent.svg" alt="" /><span><span class="wr-tile-name">The whole ${kind === 'year' ? 'league' : s.span.noun}</span>`
     + `<span class="wr-tile-line">${wrappedCount(s.games, 'game')} and ${wrappedCount(s.points, 'point')}</span></span></button></li>`;
 }
 
@@ -155,7 +183,9 @@ function wrMessage(text) {
 async function wrLoadSpan(span, who) {
   const turn = wr.loading += 1;
   wr.span = span;
+  if (wrIsRecap(span)) { await wrLoadRecap(span, who, turn); return; }
   const stats = wrappedStats(wr.games, span);
+  wr.recap = null;
   wrFillWhen();
   wrHero(stats.span);
   // A night is told rally by rally, so its logs come first. A year fetches
@@ -172,6 +202,59 @@ async function wrLoadSpan(span, who) {
   wrRenderHome();
   if (who) wrOpenStory(who);
   else wrCloseStory();
+}
+
+// Each saved recap is up to 70 KB. This keeps a few, so opening a year of them
+// can't fill the storage the phone also needs for a game being scored.
+function wrKeepFewRecaps(span) {
+  try {
+    const saved = Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX) && k.includes(':getRecap:') && !k.includes(`"${span.key}"`));
+    if (saved.length > 3) saved.forEach((k) => localStorage.removeItem(k));
+  } catch (e) { /* private browsing */ }
+}
+
+// A week or a month, built by the league's server: who played and every card.
+// Shown at once when this phone has opened it before, then checked for changes.
+async function wrLoadRecap(span, who, turn) {
+  wr.stats = null;
+  wr.recap = null;
+  wrFillWhen();
+  wrHero(span);
+  wrCloseStory();
+  wrMessage(`Opening the ${span.noun}`);
+  let shown = '';
+  const show = (res) => {
+    const sig = JSON.stringify(res && res.recap);
+    if (turn !== wr.loading || sig === shown) return;
+    if (shown && wr.who !== undefined) return; // halfway through a story: it can wait
+    const again = Boolean(shown);
+    shown = sig;
+    const r = res && res.recap;
+    if (!r) { wrMessage(wr.recaps.length ? `No recap for ${span.title}\nPick another date above` : `No recap for ${span.title}\nWeekly and monthly recaps come with Pro and Club`); return; }
+    const players = {};
+    const short = {};
+    wr.nicks = {};
+    r.players.forEach((p) => { players[p.name] = p; short[p.name] = p.short; wr.nicks[p.name] = p.nick; });
+    wr.recap = r;
+    wr.stats = { span, games: r.games, points: r.points, players, roster: r.players, short };
+    wrRenderHome();
+    if (who && !again) wrOpenStory(who);
+  };
+  wrKeepFewRecaps(span);
+  try {
+    await apiGetCached('getRecap', { kind: span.kind, key: span.key }, show);
+  } catch (err) {
+    if (turn === wr.loading && !wr.recap) wrMessage(`Couldn’t open this recap\n${String(err.message).replace(/\.$/, '')}`);
+  }
+}
+
+// The cards of one story. A recap's come from the server; the rating ones
+// stay out of leagues that don't show that rating.
+function wrStoryCards(name) {
+  const rating = !document.body.classList.contains('rating-pickle');
+  if (!wr.recap) return wrappedStory(wr.stats, name, { league: wr.league, rating });
+  const cards = name ? wr.recap.stories[name] || [] : wr.recap.league;
+  return rating ? cards : cards.filter((c) => c.key !== 'rating' && c.key !== 'climber');
 }
 
 // ---------- Story ----------
@@ -194,11 +277,11 @@ async function wrOpenStory(who) {
   story.hidden = false;
   document.body.classList.add('wr-open');
   ['.league-banner', 'header.top-bar', 'main', 'nav.tab-bar', '.league-switch', '.offline-strip'].forEach((q) => document.querySelectorAll(q).forEach((el) => { el.inert = true; }));
+  story.classList.toggle('is-recap', Boolean(wr.recap));
   story.setAttribute('aria-label', name ? `${name}: ${s.span.title}` : `The whole league: ${s.span.title}`);
 
   const draw = (keepFirst) => {
-    const opts = { league: wr.league, rating: !document.body.classList.contains('rating-pickle') };
-    wr.cards = wrappedStory(s, name, opts);
+    wr.cards = wrStoryCards(name);
     const colors = wr.cards.map((c) => (c.star && wr.tones[c.star] ? { neon: wr.tones[c.star].neon, flip: tone.flip } : tone));
     const html = wr.cards.map((c, i) => wrCard(c, i, wr.cards.length, colors[i], c.kind === 'end' ? wrActions(name) : ''));
     const deck = wrEl('wr-deck');
@@ -234,7 +317,7 @@ function wrActions(name) {
   if (!name) return '<button type="button" class="wr-btn is-solid" data-close="1">Pick a player</button>';
   const order = Array.from(wrEl('wr-tiles').querySelectorAll('[data-who]')).map((b) => b.dataset.who).filter((w) => w !== WR_ALL);
   const next = order.length > 1 ? order[(order.indexOf(name) + 1) % order.length] : null;
-  return `<button type="button" class="wr-btn is-solid" data-who="${WR_ALL}">The whole ${s.span.kind === 'night' ? s.span.noun : 'league'}</button>`
+  return `<button type="button" class="wr-btn is-solid" data-who="${WR_ALL}">The whole ${s.span.kind === 'year' ? 'league' : s.span.noun}</button>`
     + (next ? `<button type="button" class="wr-btn" data-who="${wrEscape(next)}">Next up is ${wrEscape(s.short[next])}</button>` : '')
     + '<button type="button" class="wr-btn" data-close="1">All players</button>';
 }
@@ -438,7 +521,7 @@ function wrWire() {
   wrEl('wr-when').addEventListener('click', (e) => {
     const chip = e.target.closest('.wr-chip');
     if (!chip || chip.getAttribute('aria-pressed') === 'true') return;
-    const span = chip.dataset.kind === 'year' ? wrappedYearSpan(Number(chip.dataset.key)) : wrappedNightSpan(chip.dataset.key);
+    const span = WR_SPANS[chip.dataset.kind](chip.dataset.key);
     wrGoTo(span, null, false);
     wrLoadSpan(span, null).then(() => {
       const on = wrEl('wr-when').querySelector('[aria-pressed="true"]');
@@ -481,14 +564,41 @@ function wrWire() {
   window.addEventListener('popstate', () => {
     if (!wr.games) return;
     const { span, who } = wrParams();
-    if (span && span.key !== wr.span.key) wrLoadSpan(span, who);
+    if (span && !wrSameSpan(span, wr.span)) wrLoadSpan(span, who);
     else if (who) wrOpenStory(who);
     else wrCloseStory();
   });
 }
 
+// Where a league without Wrapped opens: its newest recap, if it has one.
+function wrLatestRecap() {
+  const newest = wr.recaps[0];
+  return !wrHasWrapped() && newest ? WR_SPANS[newest.kind](newest.key) : null;
+}
+
+// The weeks and months that can be opened. A league that has none, or a
+// server that doesn't know about them yet, just shows no chips for them.
+function wrLoadRecapList() {
+  return apiGetCached('getRecaps', null, (d) => {
+    wr.recaps = (d && d.recaps) || [];
+    wrRecapsChanged();
+  }).catch(() => {});
+}
+
+function wrRecapsChanged() {
+  if (!wr.games || !wr.span) return;
+  const latest = wrLatestRecap();
+  if (latest && !wrIsRecap(wr.span)) {
+    wrGoTo(latest, null, false);
+    wrLoadSpan(latest, null);
+  } else wrFillWhen();
+}
+// The league's plan can arrive after its games did.
+document.addEventListener('leagueinfochange', wrRecapsChanged);
+
 function wrLoad() {
   wrWire();
+  wrLoadRecapList();
   apiGetCached('getLeagueName', null, (d) => { wr.league = (d && d.name) || ''; }).catch(() => {});
   apiGetCached('getGames', null, (games) => {
     // Called twice when cached: skip the second draw if nothing changed, so
@@ -502,7 +612,7 @@ function wrLoad() {
     wr.tones = wrappedTones(wr.games);
     if (again && wr.who !== undefined) return; // new games show once the story is closed and reopened
     const start = wrParams();
-    const span = start.span || wrappedYearSpan(wrappedDefaultYear(wr.games, new Date(wrappedWallClock([{ Date: new Date() }])[0].Date)));
+    const span = start.span || wrLatestRecap() || wrappedYearSpan(wrappedDefaultYear(wr.games, new Date(wrappedWallClock([{ Date: new Date() }])[0].Date)));
     if (!start.span) wrGoTo(span, start.who, false);
     wrLoadSpan(span, start.who);
   }).catch((err) => {

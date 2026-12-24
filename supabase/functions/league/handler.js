@@ -854,11 +854,13 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   // phone still on the older page was told polls come to everyone, so it
   // gets them. mineChoice (Phase 25): the same for news about your own
   // leagues, which only reaches a phone whose player was signed in (userId).
+  // recapsChoice (Phase 27): the same for the weekly and monthly recaps,
+  // which only leagues on Pro and Club get.
   async function pushSubscribe(body) {
     const kinds = body.kinds;
     if (!pushPublicKey()) C.fail('Notifications aren’t turned on for this league yet.');
     const sub = P.checkSubscription(body.subscription);
-    const older = Array.isArray(kinds) && kinds.length ? [body.pollsChoice === true ? '' : 'polls', body.mineChoice === true ? '' : 'mine'].filter(Boolean) : [];
+    const older = Array.isArray(kinds) && kinds.length ? [['pollsChoice', 'polls'], ['recapsChoice', 'recaps'], ['mineChoice', 'mine']].filter(([k]) => body[k] !== true).map(([, kind]) => kind) : [];
     const picked = P.cleanKinds(older.length ? kinds.concat(older) : kinds);
     const userId = await phoneUser(body.session);
     return store.write(async (tx) => {
@@ -1072,6 +1074,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       return { error: message };
     }
   }
+  // Rally logs for the recaps (Phase 27): for platform.js only, not a request.
+  handle.rallyLogs = (gameIds) => store.read((tx) => tx.rallyLogs(gameIds));
   handle.about = (result) => (result && typeof result === 'object' ? facts.get(result) || null : null);
   return handle;
 }

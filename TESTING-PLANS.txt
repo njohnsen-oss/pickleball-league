@@ -167,6 +167,22 @@ Notices for one person (Phase 25)
   Notifications > "News for you" turns them off.
 - 9 AM to 8 PM by the league's clock. Each trial reminder goes out once.
 
+Weekly and monthly recaps (Phase 27, Pro and Club)
+- In the practice copy, open Practice FreightWise > Wrapped: last week and
+  last month are chips with a lime edge among the league nights. Tap one,
+  then a name, then the ball three times. "The whole week" is the league's.
+- Straight there: wrapped.html?api=demo&week=2026-12-14 (a Monday) or
+  &month=2026-11. The practice copy keeps its recent games close to today.
+- A week needs 3 games and is out Monday at 9 AM by the league's clock; a
+  month is out on the 1st. The Leaderboard links to last week's Monday to
+  Wednesday, and to last month's on the 1st to the 3rd.
+- Leagues page > Recaps: Pro and Club see when the next comes out and a
+  button to the newest. Free and Lite see which plans have them.
+- A league that drops to Lite keeps the recaps it has and gets no new ones.
+- Change a score in a week that's out: open its recap again and it's right.
+- Notice: Settings > Notifications > "Weekly and monthly recaps". On the
+  TEST project only, never on the live league to try it out.
+
 Plan table (Leagues page, bottom):
                   Free   Lite   Pro          Club
   Players          12     30     60           unlimited
@@ -175,7 +191,7 @@ Plan table (Leagues page, bottom):
   Live scoring     no     yes    yes          yes
   Rating           league Pickle Rating or pick (same for Pro, Club)
   Wrapped          no     yearly yearly       yearly
-  Recaps           no     no     yes (stub)   yes (stub)
+  Recaps           no     no     yes          yes
   Scorer/admin     no     no     yes          yes
   Brackets         no     no     2 a month    unlimited
 
@@ -184,8 +200,6 @@ Plan table (Leagues page, bottom):
 ---------------------------------
 - Wrapped: gated by plan (upgrade card on Free), but still built in the
   browser from the league's games (server-side Wrapped is plan Phase 6).
-- Weekly and monthly recaps: the Leagues page says they're included on
-  Pro and Club; nothing is built or sent yet (Phase 6).
 - A league over its new player cap keeps everyone; nobody new can be added.
 - The watch app, Shortcut and Slack post stay on FreightWise (no league
   named = FreightWise), as planned.

@@ -102,6 +102,23 @@ export function createPgStore(sql, leagueSlug) {
         }));
       },
 
+      // Several games' rallies in one go, for the recaps (Phase 27).
+      async rallyLogs(gameIds) {
+        const L = await league();
+        const out = {};
+        if (!gameIds.length) return out;
+        const rows = await q`
+          select g.legacy_id, r.elapsed_sec, r.serving_side, p.name server, r.result
+          from league.rallies r
+          join league.games g on g.id = r.game_id
+          join league.players p on p.id = r.server_id
+          where g.league_id = ${L} and g.legacy_id = any(${gameIds}) order by g.legacy_id, r.seq`;
+        rows.forEach((r) => {
+          (out[r.legacy_id] = out[r.legacy_id] || []).push({ ElapsedSec: r.elapsed_sec, ServingSide: r.serving_side, Server: r.server, Result: r.result });
+        });
+        return out;
+      },
+
       async teams() {
         const L = await league();
         const rows = await q`

@@ -1,8 +1,11 @@
 // Pickleballers Wrapped, the numbers (Phase 13, rebuilt in Phase 21).
-// Works out a recap of any stretch of time (a "span": a year, or one league
-// night) from getGames, plus the rally logs of live-scored games when the
-// page has them. Pure functions only: no page, no network, so they also load
-// in Node for tests and can move to the server later.
+// Works out a recap of any stretch of time (a "span": a year, a month, a week
+// or one league night) from getGames, plus the rally logs of live-scored
+// games when there are any. Pure functions only: no page, no network.
+//
+// Three places load this one file: the Wrapped page (years and nights), the
+// tests, and the league function, which builds the weekly and monthly recaps
+// with it (Phase 27, supabase/functions/league/recaps.js).
 //
 // Nothing here knows what a card looks like. A card is plain data with a
 // `kind` ('balls', 'rank', 'tape', ...) and js/wrapped-cards.js draws it.
@@ -69,7 +72,7 @@ function wrappedShortNames(names) {
   return out;
 }
 
-// ---------- Spans: a year, or one league night ----------
+// ---------- Spans: a year, a month, a week, or one league night ----------
 
 // Games carry one exact moment; a recap goes by the clock on the league's
 // wall, so everyone sees the same nights wherever their phone is. Returns
@@ -98,6 +101,26 @@ function wrappedNightSpan(dayKey) {
   if (isNaN(start) || wrappedDayKey(start) !== dayKey) return null;
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
   return { kind: 'night', key: dayKey, title: start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).replace(',', ''), noun: 'night', start, end };
+}
+
+// Phase 27. A week runs Monday to Sunday and is named by its Monday.
+function wrappedWeekSpan(mondayKey) {
+  const night = wrappedNightSpan(mondayKey);
+  if (!night || night.start.getDay() !== 1) return null;
+  const { start } = night;
+  const day = (n) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + n);
+  // "Dec 14 to 20", or "Nov 30 to Dec 6" when it runs into the next month.
+  const last = day(6).getMonth() === start.getMonth() ? String(day(6).getDate()) : wrappedShortDate(day(6));
+  return { kind: 'week', key: mondayKey, title: `${wrappedShortDate(start)} to ${last}`, short: `${wrappedShortDate(start)}–${last}`, noun: 'week', start, end: day(7) };
+}
+
+// A month is named "2026-12".
+function wrappedMonthSpan(key) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(key || ''));
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return null;
+  const start = new Date(Number(m[1]), Number(m[2]) - 1, 1);
+  const short = start.toLocaleDateString('en-US', { month: 'long' });
+  return { kind: 'month', key, title: `${short} ${m[1]}`, short, noun: 'month', start, end: new Date(start.getFullYear(), start.getMonth() + 1, 1) };
 }
 
 function wrappedSpan(spanOrYear) {
@@ -251,7 +274,9 @@ function wrappedStats(games, spanOrYear) {
   const roster = Object.values(players);
   roster.forEach((p) => { p.losses = p.games - p.wins; });
   const maxGames = roster.reduce((m, p) => Math.max(m, p.games), 0);
-  const minGames = span.kind === 'year' ? Math.max(3, Math.min(10, Math.ceil(maxGames / 3))) : 2;
+  // Games to be ranked by record: more of them over a longer stretch.
+  const third = Math.ceil(maxGames / 3);
+  const minGames = { year: Math.max(3, Math.min(10, third)), month: Math.max(3, Math.min(6, third)), week: Math.max(2, Math.min(4, third)) }[span.kind] || 2;
   const byRecord = (x, y) => (y.wins / y.games) - (x.wins / x.games) || y.wins - x.wins || y.margin - x.margin || x.name.localeCompare(y.name);
   return {
     span, rows, games: rows.length, points, players, roster, maxGames, minGames,
@@ -371,7 +396,9 @@ function wrappedNicknames(s) {
     const last = p.log.slice(-10).filter((x) => x.won).length;
     return Math.round((last / 10 - (p.wins - last) / (p.games - 10)) * 100);
   };
-  const titles = s.span.kind === 'year' ? [
+  // A month has enough games for the year's titles; a week goes by the night's.
+  const long = s.span.kind === 'year' || s.span.kind === 'month';
+  const titles = long ? [
     { title: 'The one to beat', icon: 'crown', value: (p) => (p === top ? 1 : 0), min: 1 },
     { title: 'Always on court', icon: 'clock', value: (p) => p.games, min: 5 },
     { title: 'The climber', icon: 'peak', value: (p) => (p.hasDelta ? p.delta : 0), min: 10 },
@@ -404,7 +431,7 @@ function wrappedNicknames(s) {
   s.roster.forEach((p) => {
     if (out[p.name]) return;
     const pct = p.wins / p.games;
-    if (s.span.kind === 'year' && p.games < s.minGames) out[p.name] = { title: 'Special guest', icon: 'star' };
+    if (long && p.games < s.minGames) out[p.name] = { title: 'Special guest', icon: 'star' };
     else if (pct > 0.5) out[p.name] = { title: 'Hard to beat', icon: 'spark' };
     else if (pct === 0.5) out[p.name] = { title: 'Dead even', icon: 'even' };
     else out[p.name] = { title: 'Kept swinging', icon: 'paddle' };
@@ -469,8 +496,9 @@ function wrappedTapeCard(s, tape, me) {
     head = row.margin <= 2 ? `Lost by ${row.margin}\n${mine}–${theirs}` : `It ended ${mine}–${theirs}`;
     if (best.n >= 3) text = `You scored ${best.n} straight on one serve`;
   }
-  const when = s.span.kind === 'year' ? wrappedShortDate(row.date) : wrappedTime(row.date);
-  const kicker = me ? `${when} ${mates.length ? `with ${mates[0]}` : 'in singles'}` : `${you} ${s.span.kind === 'year' ? 'on' : 'at'} ${when}`;
+  const oneNight = s.span.kind === 'night';
+  const when = oneNight ? wrappedTime(row.date) : wrappedShortDate(row.date);
+  const kicker = me ? `${when} ${mates.length ? `with ${mates[0]}` : 'in singles'}` : `${you} ${oneNight ? 'at' : 'on'} ${when}`;
   return {
     key: 'tape', kind: 'tape', kicker, head, text,
     tape: {
@@ -493,7 +521,7 @@ function wrappedScoreRow(s, row, me) {
   const other = side === 'A' ? 'B' : 'A';
   return {
     mine: row.score[side], theirs: row.score[other], won: row.winner === side,
-    when: s.span.kind === 'year' ? wrappedShortDate(row.date) : row.live ? wrappedTime(row.date) : '',
+    when: s.span.kind !== 'night' ? wrappedShortDate(row.date) : row.live ? wrappedTime(row.date) : '',
     who: `${wrappedTeam(s, row.sides[side], me)} ${row.winner === side ? 'over' : 'lost to'} ${wrappedTeam(s, row.sides[other], null)}`,
   };
 }
@@ -536,6 +564,57 @@ function wrappedEndCard(s, name) {
     : { key: 'end', kind: 'end', kicker: `That was the ${s.span.noun}`, head: 'Now find yours', player: null };
 }
 
+// ---------- Cards about one player ----------
+
+// Who you beat most and who beat you most, on either side of the net.
+function wrappedRivalsCard(s, p, minGames) {
+  const opps = Object.values(p.opps).filter((o) => o.games >= minGames);
+  const nemesis = opps.filter((o) => o.wins * 2 < o.games)
+    .sort((x, y) => (x.wins / x.games) - (y.wins / y.games) || (y.games - y.wins) - (x.games - x.wins) || x.name.localeCompare(y.name))[0];
+  const edge = opps.filter((o) => o.wins * 2 > o.games)
+    .sort((x, y) => (y.wins / y.games) - (x.wins / x.games) || y.wins - x.wins || x.name.localeCompare(y.name))[0];
+  if (!nemesis && !edge) return null;
+  const rows = opps.slice().sort((x, y) => y.games - x.games || x.name.localeCompare(y.name)).slice(0, 5);
+  [edge, nemesis].forEach((must) => { if (must && !rows.includes(must)) rows[rows.map((r) => r !== edge && r !== nemesis).lastIndexOf(true)] = must; });
+  rows.sort((x, y) => (y.wins / y.games) - (x.wins / x.games) || y.games - x.games);
+  return { key: 'rivals', kind: 'net', kicker: 'Across the net',
+    rows: rows.map((o) => ({ label: s.short[o.name], mine: o.wins, theirs: o.games - o.wins })),
+    head: nemesis ? `${s.short[nemesis.name]} took ${nemesis.games - nemesis.wins} of ${nemesis.games} from you` : `You took ${edge.wins} of ${edge.games} from ${s.short[edge.name]}`,
+    text: nemesis && edge ? `You took ${edge.wins} of ${edge.games} from ${s.short[edge.name]}` : '' };
+}
+
+// The rating across the span: a line from where they started to where they are.
+function wrappedRatingPathCard(p) {
+  if (!p.hasDelta || Math.round(p.delta) === 0) return null;
+  const peak = p.path.reduce((m, x) => (x.value > m.value ? x : m), { value: 0, date: null });
+  return { key: 'rating', kind: 'path', kicker: 'Your rating', big: { n: Math.abs(Math.round(p.delta)), pre: p.delta > 0 ? '+' : '−' }, unit: 'points',
+    path: [0].concat(p.path.map((x) => x.value)), from: wrappedShortDate(p.path[0].date), to: wrappedShortDate(p.path[p.path.length - 1].date),
+    text: peak.date && Math.round(peak.value) > Math.round(p.delta) ? `Your high point was ${wrappedSigned(peak.value)} on ${wrappedShortDate(peak.date)}` : p.delta > 0 ? 'You finished at your high point' : 'Every game from here is a way back up' };
+}
+
+// Doubles, singles and close games, side by side.
+function wrappedWhereYouWinCard(p) {
+  const rings = [['Doubles', p.doubles, 'Strongest in doubles'], ['Singles', p.singles, 'Strongest in singles'], ['Decided by 2', p.close, 'Strongest when it’s close']]
+    .filter((r) => r[1].games >= WRAPPED_MIN_PAIR);
+  if (rings.length < 2) return null;
+  const top = rings.slice().sort((x, y) => (y[1].wins / y[1].games) - (x[1].wins / x[1].games))[0];
+  return { key: 'rings', kind: 'rings', kicker: 'Where you win', head: top[2],
+    rings: rings.map(([label, r]) => ({ label, pct: r.wins / r.games, note: `${r.wins} of ${r.games}` })) };
+}
+
+function wrappedBestRunCard(p, atLeast) {
+  if (p.best < atLeast) return null;
+  return { key: 'streak', kind: 'balls', kicker: 'Your best run', big: { n: p.best }, unit: 'straight wins', size: 'large',
+    balls: Array(p.best).fill('on'), alt: `${p.best} wins in a row`, text: wrappedDateRange(p.bestStart, p.bestEnd) };
+}
+
+function wrappedBiggestDayCard(p) {
+  const day = Object.values(p.days).sort((x, y) => y.games - x.games || y.wins - x.wins || x.date - y.date)[0];
+  if (!day || day.games < 3 || day.wins === 0) return null;
+  return { key: 'day', kind: 'strip', kicker: 'Your biggest day', head: `${day.games} games on ${wrappedShortDate(day.date)}`,
+    slots: day.results.map((r) => ({ result: r })), text: `${wrappedCount(day.wins, 'win')} and ${wrappedCount(day.games - day.wins, 'loss', 'losses')} in one day` };
+}
+
 // ---------- One player's story ----------
 
 function wrappedPlayerYear(s, p, nick, opts) {
@@ -557,46 +636,15 @@ function wrappedPlayerYear(s, p, nick, opts) {
   const partners = wrappedPartnerCard(s, p, WRAPPED_MIN_PAIR);
   if (partners) cards.push(partners);
 
-  const opps = Object.values(p.opps).filter((o) => o.games >= WRAPPED_MIN_PAIR);
-  const nemesis = opps.filter((o) => o.wins * 2 < o.games)
-    .sort((x, y) => (x.wins / x.games) - (y.wins / y.games) || (y.games - y.wins) - (x.games - x.wins) || x.name.localeCompare(y.name))[0];
-  const edge = opps.filter((o) => o.wins * 2 > o.games)
-    .sort((x, y) => (y.wins / y.games) - (x.wins / x.games) || y.wins - x.wins || x.name.localeCompare(y.name))[0];
-  if (nemesis || edge) {
-    const rows = opps.slice().sort((x, y) => y.games - x.games || x.name.localeCompare(y.name)).slice(0, 5);
-    [edge, nemesis].forEach((must) => { if (must && !rows.includes(must)) rows[rows.map((r) => r !== edge && r !== nemesis).lastIndexOf(true)] = must; });
-    rows.sort((x, y) => (y.wins / y.games) - (x.wins / x.games) || y.games - x.games);
-    cards.push({ key: 'rivals', kind: 'net', kicker: 'Across the net',
-      rows: rows.map((o) => ({ label: s.short[o.name], mine: o.wins, theirs: o.games - o.wins })),
-      head: nemesis ? `${s.short[nemesis.name]} took ${nemesis.games - nemesis.wins} of ${nemesis.games} from you` : `You took ${edge.wins} of ${edge.games} from ${s.short[edge.name]}`,
-      text: nemesis && edge ? `You took ${edge.wins} of ${edge.games} from ${s.short[edge.name]}` : '' });
+  const rivals = wrappedRivalsCard(s, p, WRAPPED_MIN_PAIR);
+  if (rivals) cards.push(rivals);
+
+  if (opts.rating !== false) {
+    const rating = wrappedRatingPathCard(p);
+    if (rating) cards.push(rating);
   }
 
-  if (opts.rating !== false && p.hasDelta && Math.round(p.delta) !== 0) {
-    const peak = p.path.reduce((m, x) => (x.value > m.value ? x : m), { value: 0, date: null });
-    cards.push({ key: 'rating', kind: 'path', kicker: 'Your rating', big: { n: Math.abs(Math.round(p.delta)), pre: p.delta > 0 ? '+' : '−' }, unit: 'points',
-      path: [0].concat(p.path.map((x) => x.value)), from: wrappedShortDate(p.path[0].date), to: wrappedShortDate(p.path[p.path.length - 1].date),
-      text: peak.date && Math.round(peak.value) > Math.round(p.delta) ? `Your high point was ${wrappedSigned(peak.value)} on ${wrappedShortDate(peak.date)}` : p.delta > 0 ? 'You finished at your high point' : 'Every game from here is a way back up' });
-  }
-
-  const rings = [['Doubles', p.doubles, 'Strongest in doubles'], ['Singles', p.singles, 'Strongest in singles'], ['Decided by 2', p.close, 'Strongest when it’s close']]
-    .filter((r) => r[1].games >= WRAPPED_MIN_PAIR);
-  if (rings.length >= 2) {
-    const top = rings.slice().sort((x, y) => (y[1].wins / y[1].games) - (x[1].wins / x[1].games))[0];
-    cards.push({ key: 'rings', kind: 'rings', kicker: 'Where you win', head: top[2],
-      rings: rings.map(([label, r]) => ({ label, pct: r.wins / r.games, note: `${r.wins} of ${r.games}` })) });
-  }
-
-  if (p.best >= 2) {
-    cards.push({ key: 'streak', kind: 'balls', kicker: 'Your best run', big: { n: p.best }, unit: 'straight wins', size: 'large',
-      balls: Array(p.best).fill('on'), alt: `${p.best} wins in a row`, text: wrappedDateRange(p.bestStart, p.bestEnd) });
-  }
-
-  const day = Object.values(p.days).sort((x, y) => y.games - x.games || y.wins - x.wins || x.date - y.date)[0];
-  if (day && day.games >= 3 && day.wins > 0) {
-    cards.push({ key: 'day', kind: 'strip', kicker: 'Your biggest day', head: `${day.games} games on ${wrappedShortDate(day.date)}`,
-      slots: day.results.map((r) => ({ result: r })), text: `${wrappedCount(day.wins, 'win')} and ${wrappedCount(day.games - day.wins, 'loss', 'losses')} in one day` });
-  }
+  [wrappedWhereYouWinCard(p), wrappedBestRunCard(p, 2), wrappedBiggestDayCard(p)].filter(Boolean).forEach((c) => cards.push(c));
 
   const featured = wrappedTightest(s, me, true);
   const tape = featured && s.live ? s.live.tapes[featured.id] : null;
@@ -634,6 +682,39 @@ function wrappedNightRanks(s) {
   return ranks;
 }
 
+// This player's live-scored games, the best story first.
+function wrappedPlayerTapes(s, p) {
+  if (!s.live) return [];
+  return p.log.filter((x) => s.live.tapes[x.row.id]).map((x) => ({ tape: s.live.tapes[x.row.id], drama: wrappedDrama(s.live.tapes[x.row.id], x.side) }))
+    .sort((x, y) => y.drama - x.drama || y.tape.row.index - x.tape.row.index);
+}
+
+// The two rankings this player comes out best in.
+function wrappedBestRankCards(s, p) {
+  const me = p.name;
+  return wrappedNightRanks(s).map((k) => {
+    const rows = wrappedRankRows(s, s.roster, k.value, k.format);
+    const mine = rows.find((x) => x.name === me);
+    const ahead = rows.filter((x) => x.value > mine.value).length;
+    const tied = rows.filter((x) => x.value === mine.value).length > 1;
+    return { k, rows, value: mine.value, place: ahead + 1, tied };
+  }).filter((x) => x.value >= x.k.min).sort((x, y) => x.place - y.place || Number(x.tied) - Number(y.tied)).slice(0, 2)
+    .map((x) => ({ key: `rank-${x.k.key}`, kind: 'rank', kicker: x.k.kicker, me, rows: wrappedTrimRows(x.rows, me, 9), party: x.place === 1 && !x.tied,
+      head: x.place === 1 && !x.tied ? x.k.brag(x.value) : x.k.rest(x.value, x.place), text: '' }));
+}
+
+function wrappedYourScoresCard(s, p) {
+  const rows = p.log.slice().sort((x, y) => Number(y.won) - Number(x.won) || y.row.margin - x.row.margin).slice(0, 5).map((x) => wrappedScoreRow(s, x.row, p.name));
+  return { key: 'scores', kind: 'scores', kicker: 'Your scores', head: rows[0].won ? `Biggest win\n${rows[0].mine}–${rows[0].theirs}` : 'The scores', rows };
+}
+
+// How far the rating moved, next to everyone else's move.
+function wrappedRatingShiftCard(s, p) {
+  if (!p.hasDelta || Math.round(p.delta) === 0) return null;
+  return { key: 'rating', kind: 'shift', kicker: 'Your rating', big: { n: Math.abs(Math.round(p.delta)), pre: p.delta > 0 ? '+' : '−' }, unit: `points that ${s.span.noun}`,
+    value: p.delta, others: s.roster.filter((x) => x !== p && x.hasDelta).map((x) => x.delta), text: 'The faint dots are everyone else who played' };
+}
+
 function wrappedPlayerNight(s, p, nick, opts) {
   const me = p.name;
   const { noun } = s.span;
@@ -649,21 +730,11 @@ function wrappedPlayerNight(s, p, nick, opts) {
     head: `${p.games === s.games ? `All ${s.games}` : `${p.games} of ${s.games}`} games\n${wrappedRecord(p.wins, p.games)} and ${p.margin ? wrappedSigned(p.margin) : 'even'}`,
     text: timed && p.seconds >= 60 ? `${wrappedCount(Math.round(p.seconds / 60), 'minute')} on court` : '' });
 
-  const tapes = s.live ? p.log.filter((x) => s.live.tapes[x.row.id]).map((x) => ({ tape: s.live.tapes[x.row.id], drama: wrappedDrama(s.live.tapes[x.row.id], x.side) }))
-    .sort((x, y) => y.drama - x.drama || y.tape.row.index - x.tape.row.index) : [];
+  const tapes = wrappedPlayerTapes(s, p);
   if (tapes[0]) cards.push(wrappedTapeCard(s, tapes[0].tape, me));
 
-  // The two rankings this player comes out best in.
-  const ranks = wrappedNightRanks(s).map((k) => {
-    const rows = wrappedRankRows(s, s.roster, k.value, k.format);
-    const mineRow = rows.find((x) => x.name === me);
-    const ahead = rows.filter((x) => x.value > mineRow.value).length;
-    const tied = rows.filter((x) => x.value === mineRow.value).length > 1;
-    return { k, rows, value: mineRow.value, place: ahead + 1, tied };
-  }).filter((x) => x.value >= x.k.min).sort((x, y) => x.place - y.place || Number(x.tied) - Number(y.tied)).slice(0, 2);
-  const rankCard = (x) => ({ key: `rank-${x.k.key}`, kind: 'rank', kicker: x.k.kicker, me, rows: wrappedTrimRows(x.rows, me, 9), party: x.place === 1 && !x.tied,
-    head: x.place === 1 && !x.tied ? x.k.brag(x.value) : x.k.rest(x.value, x.place), text: '' });
-  if (ranks[0]) cards.push(rankCard(ranks[0]));
+  const ranks = wrappedBestRankCards(s, p);
+  if (ranks[0]) cards.push(ranks[0]);
 
   const partners = wrappedPartnerCard(s, p, 1);
   if (partners) cards.push(partners);
@@ -674,21 +745,18 @@ function wrappedPlayerNight(s, p, nick, opts) {
       text: `${(r.points / r.turns).toFixed(2)} points every time you got the ball` });
   }
   if (tapes[1] && tapes[1].drama >= 11) cards.push({ ...wrappedTapeCard(s, tapes[1].tape, me), key: 'tape-2' });
-  if (ranks[1]) cards.push(rankCard(ranks[1]));
+  if (ranks[1]) cards.push(ranks[1]);
   if (r && r.serving.games >= 10 && r.returning.games >= 10) {
     const a = r.serving.wins / r.serving.games;
     const b = r.returning.wins / r.returning.games;
     cards.push({ key: 'rings', kind: 'rings', kicker: 'Rallies your side won', head: b > a ? 'Better on the return' : a > b ? 'Better on the serve' : 'Even on both ends',
       rings: [{ label: 'Serving', pct: a, note: `${r.serving.wins} of ${r.serving.games}` }, { label: 'Returning', pct: b, note: `${r.returning.wins} of ${r.returning.games}` }] });
   }
-  if (!tapes.length) {
-    const rows = p.log.slice().sort((x, y) => Number(y.won) - Number(x.won) || y.row.margin - x.row.margin).slice(0, 5).map((x) => wrappedScoreRow(s, x.row, me));
-    cards.push({ key: 'scores', kind: 'scores', kicker: 'Your scores', head: rows[0].won ? `Biggest win\n${rows[0].mine}–${rows[0].theirs}` : 'The scores', rows });
-  }
+  if (!tapes.length) cards.push(wrappedYourScoresCard(s, p));
 
-  if (opts.rating !== false && p.hasDelta && Math.round(p.delta) !== 0) {
-    cards.push({ key: 'rating', kind: 'shift', kicker: 'Your rating', big: { n: Math.abs(Math.round(p.delta)), pre: p.delta > 0 ? '+' : '−' }, unit: `points that ${noun}`,
-      value: p.delta, others: s.roster.filter((x) => x !== p && x.hasDelta).map((x) => x.delta), text: 'The faint dots are everyone else who played' });
+  if (opts.rating !== false) {
+    const rating = wrappedRatingShiftCard(s, p);
+    if (rating) cards.push(rating);
   }
 
   const cells = [['Games', String(p.games)], ['Record', wrappedRecord(p.wins, p.games)], ['Plus/minus', wrappedSigned(p.margin)]];
@@ -715,8 +783,56 @@ function wrappedDuoCard(s, minGames) {
   return { key: 'duo', kind: 'pairs', kicker: 'The duo to beat', star: top.names[0], head: `${s.short[top.names[0]]} & ${s.short[top.names[1]]}\n${wrappedRecord(top.wins, top.games)}`, rows: wrappedPairRows(s, duos, 5), text: '' };
 }
 
+function wrappedMostGamesCard(s) {
+  if (s.roster.length < 3) return null;
+  const rows = wrappedRankRows(s, s.roster, (p) => p.games, String, 8);
+  const top = rows.filter((r) => r.value === rows[0].value);
+  return { key: 'most-games', kind: 'rank', kicker: 'Most games', rows, me: top.length === 1 ? top[0].name : null, star: rows[0].name,
+    head: top.length === 1 ? `${rows[0].label} played ${rows[0].value}` : `${top.slice(0, 3).map((r) => r.label).join(' & ')}\n${rows[0].value} each`, text: '' };
+}
+
+function wrappedBestRecordCard(s) {
+  const best = s.regulars[0];
+  if (!best || s.regulars.length < 2) return null;
+  return { key: 'best-record', kind: 'rank', kicker: 'Best record', me: best.name, star: best.name, party: true,
+    rows: s.regulars.slice(0, 8).map((p) => ({ name: p.name, label: s.short[p.name], value: p.wins / p.games, text: wrappedPct(p.wins, p.games) + '%' })),
+    head: `${s.short[best.name]} won ${wrappedPct(best.wins, best.games)}%`, text: `${wrappedRecord(best.wins, best.games)}\nEveryone with ${s.minGames} games or more` };
+}
+
+function wrappedClimberCard(s, text, atLeast) {
+  const climbers = s.roster.filter((p) => p.hasDelta && Math.round(p.delta) > 0);
+  if (climbers.length < (atLeast || 1)) return null;
+  const rows = wrappedRankRows(s, climbers, (p) => p.delta, wrappedSigned, 6);
+  return { key: 'climber', kind: 'rank', kicker: 'Biggest climb', rows, me: rows[0].name, star: rows[0].name, head: `${rows[0].label} rose ${Math.round(rows[0].value)} points`, text };
+}
+
+// A rivalry is close: the trailing player won at least 30% of meetings.
+function wrappedRivalryCard(s) {
+  const trailing = (r) => Math.min(r.wins[r.names[0]], r.wins[r.names[1]]);
+  const rivalry = s.rivals.filter((r) => r.games >= WRAPPED_MIN_RIVALRY && trailing(r) >= 0.3 * r.games)
+    .sort((x, y) => y.games - x.games
+      || Math.abs(x.wins[x.names[0]] - x.wins[x.names[1]]) - Math.abs(y.wins[y.names[0]] - y.wins[y.names[1]])
+      || x.names.join().localeCompare(y.names.join()))[0];
+  if (!rivalry) return null;
+  const [p, q] = rivalry.names.slice().sort((x, y) => rivalry.wins[y] - rivalry.wins[x]);
+  return { key: 'rivalry', kind: 'split', kicker: `The rivalry of the ${s.span.noun}`, star: p, head: `${s.short[p]} vs ${s.short[q]}`,
+    a: { n: rivalry.wins[p], label: s.short[p] }, b: { n: rivalry.wins[q], label: s.short[q] }, text: `On opposite sides ${rivalry.games} times` };
+}
+
+function wrappedHotStreakCard(s) {
+  const streak = s.roster.slice().sort((x, y) => y.best - x.best || (x.bestEnd || 0) - (y.bestEnd || 0))[0];
+  if (!streak || streak.best < WRAPPED_MIN_STREAK) return null;
+  return { key: 'streak', kind: 'balls', kicker: 'The hottest streak', big: { n: streak.best }, unit: `straight for ${s.short[streak.name]}`, size: 'large', star: streak.name,
+    balls: Array(streak.best).fill('on'), alt: `${streak.best} wins in a row`, text: wrappedDateRange(streak.bestStart, streak.bestEnd) };
+}
+
+function wrappedCloseCard(s) {
+  if (!s.close) return null;
+  const rows = s.rows.filter((r) => r.margin <= 2).sort((x, y) => y.total - x.total || y.index - x.index).slice(0, 4);
+  return { key: 'close', kind: 'scores', kicker: 'Decided by just 2 points', head: s.close === 1 ? '1 game was that close' : `${s.close} games were that close`, rows: rows.map((r) => wrappedScoreRow(s, r, null)), text: '' };
+}
+
 function wrappedLeagueYear(s, opts) {
-  const S = (n) => s.short[n];
   const cards = [{ key: 'title', kind: 'title', kicker: opts.league || 'The league', name: s.span.title, persona: 'The whole league', icon: 'ball' }];
   cards.push({ key: 'games', kind: 'stat', kicker: `In ${s.span.title} the league played`, big: { n: s.games }, unit: s.games === 1 ? 'game' : 'games',
     text: `${wrappedCount(s.points, 'point')} and ${wrappedCount(s.roster.length, 'player')}` });
@@ -730,56 +846,27 @@ function wrappedLeagueYear(s, opts) {
     cards.push({ key: 'busiest', kind: 'columns', kicker: 'The busiest day', head: `${busiest.games} games on ${wrappedShortDate(busiest.date)}`, bars, text: `Month by month over ${wrappedCount(s.days.length, 'day')}` });
   }
 
-  if (s.roster.length >= 3) {
-    const rows = wrappedRankRows(s, s.roster, (p) => p.games, String, 8);
-    const top = rows.filter((r) => r.value === rows[0].value);
-    cards.push({ key: 'most-games', kind: 'rank', kicker: 'Most games', rows, me: top.length === 1 ? top[0].name : null, star: rows[0].name,
-      head: top.length === 1 ? `${rows[0].label} played ${rows[0].value}` : `${top.slice(0, 3).map((r) => r.label).join(' & ')}\n${rows[0].value} each`, text: '' });
-  }
-
-  const best = s.regulars[0];
-  if (best && s.regulars.length >= 2) {
-    cards.push({ key: 'best-record', kind: 'rank', kicker: 'Best record', me: best.name, star: best.name, party: true,
-      rows: s.regulars.slice(0, 8).map((p) => ({ name: p.name, label: S(p.name), value: p.wins / p.games, text: wrappedPct(p.wins, p.games) + '%' })),
-      head: `${S(best.name)} won ${wrappedPct(best.wins, best.games)}%`, text: `${wrappedRecord(best.wins, best.games)}\nEveryone with ${s.minGames} games or more` });
-  }
-
-  const climbers = opts.rating === false ? [] : s.roster.filter((p) => p.hasDelta && Math.round(p.delta) > 0);
-  if (climbers.length) {
-    const rows = wrappedRankRows(s, climbers, (p) => p.delta, wrappedSigned, 6);
-    cards.push({ key: 'climber', kind: 'rank', kicker: 'Biggest climb', rows, me: rows[0].name, star: rows[0].name, head: `${rows[0].label} rose ${Math.round(rows[0].value)} points`, text: 'League rating from the start of the year to now' });
-  }
-
-  const duo = wrappedDuoCard(s, WRAPPED_MIN_PAIR);
-  if (duo) cards.push(duo);
-
-  // A rivalry is close: the trailing player won at least 30% of meetings.
-  const trailing = (r) => Math.min(r.wins[r.names[0]], r.wins[r.names[1]]);
-  const rivalry = s.rivals.filter((r) => r.games >= WRAPPED_MIN_RIVALRY && trailing(r) >= 0.3 * r.games)
-    .sort((x, y) => y.games - x.games
-      || Math.abs(x.wins[x.names[0]] - x.wins[x.names[1]]) - Math.abs(y.wins[y.names[0]] - y.wins[y.names[1]])
-      || x.names.join().localeCompare(y.names.join()))[0];
-  if (rivalry) {
-    const [p, q] = rivalry.names.slice().sort((x, y) => rivalry.wins[y] - rivalry.wins[x]);
-    cards.push({ key: 'rivalry', kind: 'split', kicker: 'The rivalry of the year', star: p, head: `${S(p)} vs ${S(q)}`,
-      a: { n: rivalry.wins[p], label: S(p) }, b: { n: rivalry.wins[q], label: S(q) }, text: `On opposite sides ${rivalry.games} times` });
-  }
-
-  const streak = s.roster.slice().sort((x, y) => y.best - x.best || (x.bestEnd || 0) - (y.bestEnd || 0))[0];
-  if (streak && streak.best >= WRAPPED_MIN_STREAK) {
-    cards.push({ key: 'streak', kind: 'balls', kicker: 'The hottest streak', big: { n: streak.best }, unit: `straight for ${S(streak.name)}`, size: 'large', star: streak.name,
-      balls: Array(streak.best).fill('on'), alt: `${streak.best} wins in a row`, text: wrappedDateRange(streak.bestStart, streak.bestEnd) });
-  }
-
-  if (s.close > 0) {
-    const rows = s.rows.filter((r) => r.margin <= 2).sort((x, y) => y.total - x.total || y.index - x.index).slice(0, 4);
-    cards.push({ key: 'close', kind: 'scores', kicker: 'Decided by just 2 points', head: s.close === 1 ? '1 game was that close' : `${s.close} games were that close`, rows: rows.map((r) => wrappedScoreRow(s, r, null)), text: '' });
-  }
+  const shared = [wrappedMostGamesCard(s), wrappedBestRecordCard(s),
+    opts.rating === false ? null : wrappedClimberCard(s, 'League rating from the start of the year to now'),
+    wrappedDuoCard(s, WRAPPED_MIN_PAIR), wrappedRivalryCard(s), wrappedHotStreakCard(s), wrappedCloseCard(s)];
+  shared.filter(Boolean).forEach((c) => cards.push(c));
 
   const featured = wrappedTightest(s, null, true);
   if (featured && s.live && s.live.tapes[featured.id]) cards.push(wrappedTapeCard(s, s.live.tapes[featured.id], null));
   cards.push(wrappedEndCard(s, null));
   return cards;
+}
+
+function wrappedMarginCard(s) {
+  const rows = wrappedRankRows(s, s.roster, (p) => p.margin, wrappedSigned);
+  if (rows.length < 3 || rows[0].value <= 0) return null;
+  return { key: 'margin', kind: 'rank', kicker: 'Plus/minus', me: rows[0].name, star: rows[0].name, party: true, rows: rows.slice(0, 9), head: `${rows[0].label} finished ${rows[0].text}`, text: 'Points scored minus points allowed' };
+}
+
+// The game with the best story: a comeback, or a nail-biter.
+function wrappedBestGameCard(s) {
+  const tape = s.live ? Object.values(s.live.tapes).sort((x, y) => wrappedDrama(y, y.row.winner) - wrappedDrama(x, x.row.winner) || y.row.index - x.row.index)[0] : null;
+  return tape ? { ...wrappedTapeCard(s, tape, null), kicker: `Game of the ${s.span.noun} for ${wrappedTeam(s, tape.row.sides[tape.row.winner], null)}` } : null;
 }
 
 function wrappedLeagueNight(s, opts) {
@@ -794,22 +881,17 @@ function wrappedLeagueNight(s, opts) {
       a: { n: s.live.scored, label: 'Points on serve' }, b: { n: s.live.returned, label: 'Won by the return' }, text: `From ${wrappedCount(s.live.games, 'live scored game')}` });
   }
 
-  const rows = wrappedRankRows(s, s.roster, (p) => p.margin, wrappedSigned);
-  if (rows.length >= 3 && rows[0].value > 0) {
-    cards.push({ key: 'margin', kind: 'rank', kicker: 'Plus/minus', me: rows[0].name, star: rows[0].name, party: true, rows: rows.slice(0, 9), head: `${rows[0].label} finished ${rows[0].text}`, text: 'Points scored minus points allowed' });
-  }
+  const margin = wrappedMarginCard(s);
+  if (margin) cards.push(margin);
 
-  const tape = s.live ? Object.values(s.live.tapes).sort((x, y) => wrappedDrama(y, y.row.winner) - wrappedDrama(x, x.row.winner) || y.row.index - x.row.index)[0] : null;
-  if (tape) cards.push({ ...wrappedTapeCard(s, tape, null), kicker: `Game of the ${noun} for ${wrappedTeam(s, tape.row.sides[tape.row.winner], null)}` });
+  const best = wrappedBestGameCard(s);
+  if (best) cards.push(best);
 
   const duo = wrappedDuoCard(s, 2);
   if (duo && s.duos.length > 1) cards.push(duo);
 
-  const climbers = opts.rating === false ? [] : s.roster.filter((p) => p.hasDelta && Math.round(p.delta) > 0);
-  if (climbers.length >= 2) {
-    const up = wrappedRankRows(s, climbers, (p) => p.delta, wrappedSigned, 6);
-    cards.push({ key: 'climber', kind: 'rank', kicker: 'Biggest climb', rows: up, me: up[0].name, star: up[0].name, head: `${up[0].label} rose ${Math.round(up[0].value)} points`, text: '' });
-  }
+  const climber = opts.rating === false ? null : wrappedClimberCard(s, '', 2);
+  if (climber) cards.push(climber);
 
   const show = s.games <= 9 ? s.rows : s.rows.slice().sort((x, y) => x.margin - y.margin || y.total - x.total).slice(0, 8).sort((x, y) => x.index - y.index);
   cards.push({ key: 'scores', kind: 'scores', kicker: s.games <= 9 ? 'Game by game' : 'The closest games', head: '', rows: show.map((r) => wrappedScoreRow(s, r, null)), text: '' });
@@ -831,9 +913,16 @@ function wrappedStory(s, name, opts) {
   return s.span.kind === 'year' ? wrappedPlayerYear(s, p, nick, o) : wrappedPlayerNight(s, p, nick, o);
 }
 
-if (typeof module !== 'undefined') {
-  module.exports = {
-    wrappedWallClock, wrappedYears, wrappedDefaultYear, wrappedNights, wrappedYearSpan, wrappedNightSpan, wrappedStats, wrappedAddRallies, wrappedRallyIds,
-    wrappedSqueeze, wrappedTape, wrappedTarget, wrappedNicknames, wrappedStory, wrappedShortNames, wrappedSigned, wrappedOrdinal, wrappedPct, wrappedDayKey,
-  };
-}
+const WrappedCore = {
+  wrappedWallClock, wrappedYears, wrappedDefaultYear, wrappedNights, wrappedYearSpan, wrappedMonthSpan, wrappedWeekSpan, wrappedNightSpan, wrappedStats, wrappedAddRallies, wrappedRallyIds,
+  wrappedSqueeze, wrappedTape, wrappedTarget, wrappedNicknames, wrappedStory, wrappedShortNames, wrappedShortDate, wrappedSigned, wrappedOrdinal, wrappedPct, wrappedDayKey, wrappedCount, wrappedRecord,
+  // Cards the weekly and monthly recaps share with the year and the night.
+  wrappedTitleCard, wrappedEndCard, wrappedTapeCard, wrappedPlayerTapes, wrappedBestRankCards, wrappedYourScoresCard, wrappedRatingShiftCard, wrappedRatingPathCard,
+  wrappedPartnerCard, wrappedRivalsCard, wrappedWhereYouWinCard, wrappedBestRunCard, wrappedBiggestDayCard, wrappedRankRows, wrappedTrimRows,
+  wrappedMostGamesCard, wrappedBestRecordCard, wrappedMarginCard, wrappedClimberCard, wrappedDuoCard, wrappedRivalryCard, wrappedHotStreakCard, wrappedBestGameCard, wrappedCloseCard,
+  WRAPPED_MIN_NIGHT,
+};
+// The page reads the functions above as they are; Node and the league
+// function (an ES module, which can't see them) read this one name.
+globalThis.WrappedCore = WrappedCore;
+if (typeof module !== 'undefined') module.exports = WrappedCore;
