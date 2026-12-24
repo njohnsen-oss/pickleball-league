@@ -512,7 +512,7 @@ button[data-offline-disabled] { opacity: 0.45; }
 .league-closed { display: block; box-sizing: border-box; width: min(640px, calc(100% - 40px)); margin: 8px auto 0; padding: 10px 14px; border: 1px solid #f6b44b; border-radius: 14px; background: color-mix(in srgb, #f6b44b 9%, transparent); color: var(--pb-text, var(--text)); font-size: 0.86rem; line-height: 1.4; text-align: center; text-decoration: none; }
 .closed-note { padding: 10px 14px; border: 1px solid #f6b44b; border-radius: 12px; font-size: 0.9rem; }
 .plan-badge.plan-closed { border-color: #f6b44b; color: #f6c97a; text-transform: none; }
-.offer-card, .pick-card { border-color: var(--neon, #D9E03C) !important; }
+.offer-card, .pick-card, .notice-card { border-color: var(--neon, #D9E03C) !important; }
 .pick-list .check-row { min-height: 44px; margin-top: 4px; }
 .pick-list input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--neon, #D9E03C); }
 #handover select { width: 100%; }
@@ -527,6 +527,37 @@ body.rating-pickle [data-view="league"], body.rating-pickle .elo-only { display:
 body.lacks-wrapped .wrapped-teaser { display: none !important; }
 body.lacks-live .needs-live, body.lacks-brackets .needs-brackets, body.lacks-wrapped .wr-home { display: none !important; }
 .league-row .btn, .member-row .btn, .test-account .btn, .op-row .btn, .member-actions .btn { width: auto; flex: none; margin: 0; padding-inline: 18px; }
+
+/* Phase 25: a trial about to end, or a league offered to you, on every page */
+.league-notice { border-color: var(--neon, #D9E03C); background: color-mix(in srgb, var(--neon, #D9E03C) 8%, transparent); }
+/* Phase 25: invite QR code and switches, activity, closing a league */
+.leagues-page .check-row { min-height: 44px; }
+.leagues-page .check-row input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--neon, #D9E03C); }
+.invite-code:empty { display: none; }
+.invite-code.is-off { opacity: 0.5; text-decoration: line-through; }
+.invite-qr { width: min(240px, 100%); margin: 10px auto 14px; padding: 6px; box-sizing: border-box; border-radius: 16px; background: #fff; line-height: 0; }
+.invite-qr svg { display: block; width: 100%; height: auto; }
+.league-address { overflow-wrap: anywhere; color: var(--pb-text, var(--text)); }
+.link-btn { display: inline; width: auto; min-height: 0; margin: 0; padding: 4px 0; border: 0; background: none; color: var(--neon, #D9E03C); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; box-shadow: none; }
+.league-fold { margin-top: 16px; border-top: 1px solid var(--pb-border, var(--line)); }
+.league-fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; font-weight: 700; list-style: none; }
+.league-fold > summary::-webkit-details-marker { display: none; }
+.league-fold > summary::after { content: '+'; padding: 0 4px; color: var(--neon, #D9E03C); font-size: 1.3rem; }
+.league-fold[open] > summary::after { content: '\2013'; }
+.league-fold label { display: block; margin-top: 18px; }
+#op-search { width: 100%; box-sizing: border-box; }
+.league-fold input[type="text"] { width: 100%; box-sizing: border-box; }
+/* The plan switcher's reason and last day */
+.op-row > .op-comp { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.op-row > .op-comp:empty { display: none; }
+.op-comp label { flex: 1 1 170px; min-width: 0; margin: 0; font-size: 0.8rem; }
+.op-comp input { width: 100%; height: 44px; min-height: 44px; margin-top: 4px; padding: 0 12px; box-sizing: border-box; font-size: 1rem; }
+.op-comp .field-help { flex: 1 1 170px; margin: 0; }
+.op-row .op-comp .btn { flex: none; min-height: 44px; }
+.activity-list { margin: 0; padding: 0; list-style: none; }
+.activity-list li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--pb-border, var(--line)); }
+.activity-list strong { font-weight: 600; font-size: 0.95rem; overflow-wrap: anywhere; }
+.activity-list .field-help { margin: 0; }
 
 /* Phase 20: "Who's playing?" polls */
 .polls-page input[type="date"], .polls-page input[type="time"], .polls-page select { display: block; width: 100%; min-height: 46px; margin-top: 6px; box-sizing: border-box; }

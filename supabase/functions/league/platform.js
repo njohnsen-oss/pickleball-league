@@ -20,12 +20,16 @@
 //   notifyLeague   (slug, message) -> { sent, skipped } sends a push notice to
 //                  every phone that turned on that league's notifications
 //                  (Phase 20 polls). Left out: no notices (tests, practice copy).
+//   notifyPerson   (userId, message) -> the same, to one person's phones
+//                  (Phase 25: a trial ending, a league offered to them).
 // returns handle({ method, params, body, client, session })
 //   session: the sign-in sent in the x-league-session header (GET reads of
 //   private leagues).
 
 import * as PL from './plans.js';
 import * as PO from './polls.js';
+import * as LG from './leagues.js';
+import { describe } from './activity.js';
 import { ACTOR } from './handler.js';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
@@ -34,11 +38,16 @@ const PRIVATE_LEAGUE = 'This league is private. Sign in and join it to see it.';
 const NOT_STAFF = 'Only the league’s owner, admins or scorers can do that.';
 const NOT_ADMIN = 'Only the league’s owner or an admin can do that.';
 const READ_ONLY = 'This league is read-only until its owner upgrades again.';
+const ARCHIVED = 'This league is archived, so nothing new can be added. Its owner can open it again.';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OFFER_DAYS = 7; // how long an offer to hand over a league waits (Phase 24)
 // What counts as logging a game (Phase 24): a person past "leagues you can
 // be in" keeps everything else in a league they can only look at.
 const RECORD_ACTIONS = ['logGame', 'pushLive', 'liveTap', 'liveSave', 'liveRematch'];
+
+// The reminder job runs every hour; notices go out only in these hours, by
+// the clock of a league the person runs (Phase 25).
+const NOTICE_HOURS = [9, 20];
 
 // Reads a player who isn't staff may still make, plus the account actions
 // that handler.js already checks itself.
@@ -51,7 +60,7 @@ function fail(message, extra) {
   throw err;
 }
 
-export function createPlatform({ store, leagueHandler, auth = null, now = () => new Date(), defaultSlug = 'freightwise', env = () => undefined, notifyLeague = null }) {
+export function createPlatform({ store, leagueHandler, auth = null, now = () => new Date(), defaultSlug = 'freightwise', env = () => undefined, notifyLeague = null, notifyPerson = null }) {
   const nowMs = () => now().getTime();
 
   // ---- Who is calling ----
@@ -95,6 +104,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   }
 
   async function settle(userId) {
+    // A league whose own plan has ended counts like any other from here on.
+    await endComps((await store.leaguesOfUser(userId)).filter((l) => l.role === 'owner'));
     const plan = PL.accountPlan(await store.account(userId), nowMs());
     const was = await standingOf(userId);
     const next = PL.shareOut(was, PL.limitsOf(plan));
@@ -117,7 +128,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
 
   async function freshAccount(userId) {
     const account = await accountOf(userId);
-    if (!isDue(account)) return account;
+    const ended = await endComps((await store.leaguesOfUser(userId)).filter((l) => l.role === 'owner'));
+    if (!isDue(account) && !ended) return account;
     await settle(userId);
     return accountOf(userId);
   }
@@ -127,7 +139,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const league = await leagueOrFail(slug);
     if (!league.ownerUserId) return league;
     const owner = await store.account(league.ownerUserId);
-    if (isDue(owner)) {
+    if (isDue(owner) || (await endComps([league]))) {
       await settle(league.ownerUserId);
       return leagueOrFail(slug);
     }
@@ -135,9 +147,23 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     return league;
   }
 
-  function neverCloses(league) {
-    return Boolean(league.compPlan) || league.slug === defaultSlug;
+  // A plan given to a league can have an end date (Phase 25). Once it has
+  // passed, the league is on its owner's plan like any other, so it may be
+  // one more than that plan covers. True when one ended.
+  async function endComps(leagues) {
+    const over = leagues.filter((l) => l.compPlan && !PL.leagueComp(l, nowMs()));
+    for (const l of over) await store.updateLeague(l.id, { compPlan: null });
+    return over.length > 0;
   }
+
+  function neverCloses(league) {
+    return Boolean(PL.leagueComp(league, nowMs())) || league.slug === defaultSlug;
+  }
+
+  // Read-only because of the owner's plan (Phase 24), or because the owner
+  // archived it (Phase 25).
+  const isClosed = (league) => league.status === 'read_only' || Boolean(league.archivedAt);
+  const closedWords = (league) => (league.archivedAt ? ARCHIVED : READ_ONLY);
 
   // Can this member log games here on their own plan?
   async function canOnlyLook(league, userId, membership) {
@@ -208,7 +234,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (slugs.some((s) => !pick.leagues.some((l) => l.slug === s))) fail('That league isn’t one you can pick.');
     const same = slugs.every((s) => pick.leagues.some((l) => l.slug === s && l.open));
     if (!pick.from && !same && pick.nextPickAt) {
-      fail('You switched less than ' + PL.SWITCH_DAYS + ' days ago. You can switch again on ' + new Date(pick.nextPickAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' }) + ', or upgrade to open them all.', { upgrade: { feature: 'leagues', plan: PL.accountPlan(account, nowMs()), needs: 'pro' } });
+      fail('You switched less than ' + PL.SWITCH_DAYS + ' days ago. You can switch again on ' + dayWords(pick.nextPickAt, await zoneOf(user.id)) + ', or upgrade to open them all.', { upgrade: { feature: 'leagues', plan: PL.accountPlan(account, nowMs()), needs: 'pro' } });
     }
     await store.setKeeps(user.id, kind, rows.filter((r) => slugs.indexOf(r.slug) !== -1).map((r) => r.leagueId));
     if (!pick.from) {
@@ -216,6 +242,18 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       await settle(user.id);
     }
     return { ok: true, account: await accountSummary(user) };
+  }
+
+  function dayWords(iso, timeZone) {
+    return new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone });
+  }
+
+  // The clock to use for a person: a league they run, else one they're in.
+  async function zoneOf(userId) {
+    const mine = await store.leaguesOfUser(userId);
+    const run = mine.filter((l) => l.role === 'owner');
+    const home = run.find((l) => !isClosed(l)) || run[0] || mine[0];
+    return (home && home.timeZone) || LG.DEFAULT_TIME_ZONE;
   }
 
   async function leagueOrFail(slug) {
@@ -251,7 +289,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const role = membership ? membership.role : null;
     const staffRole = role ? PL.effectiveRole(role, plan) : null;
     const canManage = role === 'owner' || staffRole === 'admin';
-    const readOnly = league.status === 'read_only';
+    const readOnly = isClosed(league);
     const features = PL.featuresOf(plan);
     // A league closed by a downgrade keeps its history, Wrapped included.
     if (readOnly) features.wrapped = true;
@@ -262,7 +300,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       isDefault: league.slug === defaultSlug,
       plan,
       planLabel: PL.limitsOf(plan).label,
-      comped: Boolean(league.compPlan),
+      comped: Boolean(PL.leagueComp(league, nowMs())),
+      timeZone: league.timeZone,
       ratingSystem: features.ratingChoice ? league.ratingSystem : 'elo',
       savedRatingSystem: league.ratingSystem,
       features,
@@ -271,11 +310,28 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       myStaffRole: staffRole,
       rolePaused: Boolean(role && role !== 'player' && role !== 'owner' && !staffRole),
       readOnly,
+      archived: Boolean(league.archivedAt),
       viewOnly: !readOnly && (await canOnlyLook(league, user && user.id, membership)),
     };
-    if (canManage) info.inviteCode = league.inviteCode;
-    if (role === 'owner') info.handover = await handoverOf(league);
+    if (canManage) Object.assign(info, { inviteCode: league.inviteCode, inviteOn: league.inviteOn, tvInvite: league.tvInvite });
+    if (role === 'owner') {
+      info.handover = await handoverOf(league);
+      info.canClose = league.slug !== defaultSlug;
+    }
+    if (user) info.notices = await noticesFor(user);
     return info;
+  }
+
+  // Phase 25: what this person should hear about on every page, whichever
+  // league is on screen: their trial is about to end, or someone offers them
+  // a league.
+  async function noticesFor(user) {
+    const out = {};
+    const ending = PL.trialEnding(await store.account(user.id), nowMs());
+    if (ending) out.trial = { endsAt: ending.endsAt, planLabel: PL.limitsOf(ending.plan).label };
+    const offers = await offersFor(user);
+    if (offers.length) out.offers = offers.map((o) => ({ slug: o.slug, name: o.name, from: o.from }));
+    return out;
   }
 
   async function accountSummary(user) {
@@ -284,7 +340,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const plan = PL.accountPlan(account, t);
     const limits = PL.limitsOf(plan);
     const leagues = await store.leaguesOfUser(user.id);
-    const owned = leagues.filter((l) => l.role === 'owner').length;
+    const open = leagues.filter((l) => !l.archivedAt); // an archived league uses no spot
+    const owned = open.filter((l) => l.role === 'owner').length;
     const out = {
       plan,
       planLabel: limits.label,
@@ -296,21 +353,30 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       isTest: Boolean(account.isTest),
       owned,
       maxOwned: limits.maxOwned,
-      joined: leagues.length,
+      joined: open.length,
       maxJoined: limits.maxJoined,
       leagues: [],
     };
     for (const l of leagues) {
       const plan = await planOfLeague(l);
-      const readOnly = l.status === 'read_only';
-      out.leagues.push({ slug: l.slug, name: l.name, role: l.role, plan, planLabel: PL.limitsOf(plan).label, isPublic: l.isPublic, readOnly, viewOnly: !readOnly && l.viewOnly && !neverCloses(l) });
+      const readOnly = isClosed(l);
+      out.leagues.push({ slug: l.slug, name: l.name, role: l.role, plan, planLabel: PL.limitsOf(plan).label, isPublic: l.isPublic, readOnly, archived: Boolean(l.archivedAt), viewOnly: !readOnly && l.viewOnly && !neverCloses(l) });
     }
     // Phase 24: a pick to make when there are more leagues than the plan
     // covers (now, or once the trial ends), and leagues offered to them.
     out.picks = leagues.length > 1 ? await picksOf(account, await standingOf(user.id)) : {};
     out.offers = await offersFor(user);
+    // Phase 25: a trial in its last days, and leagues they can still bring back.
+    const ending = PL.trialEnding(account, t);
+    if (ending) {
+      out.trialEnding = { endsAt: ending.endsAt, plan: ending.plan, planLabel: PL.limitsOf(ending.plan).label };
+    }
+    out.deleted = (await store.deletedLeagues(user.id)).filter((l) => goneAt(l) > t)
+      .map((l) => ({ slug: l.slug, name: l.name, deletedAt: l.deletedAt, goneAt: new Date(goneAt(l)).toISOString() }));
     return out;
   }
+
+  const goneAt = (league) => Date.parse(league.deletedAt) + LG.CLOSED_DAYS * DAY_MS;
 
   // ---- Starting and joining leagues ----
 
@@ -331,18 +397,22 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     return name;
   }
 
-  function slugFrom(name) {
-    const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
-    return base.length >= 2 ? base : 'league';
+  async function freeSlug(name) {
+    const base = LG.addressFrom(name);
+    for (let i = 0; i < 50; i++) {
+      const slug = i === 0 ? base : base.slice(0, 27) + '-' + (i + 1);
+      if (!(await store.slugTaken(slug))) return slug;
+    }
+    fail('Couldn’t make a web address for that name. Type one yourself.');
   }
 
-  async function freeSlug(name) {
-    const base = slugFrom(name);
-    for (let i = 0; i < 50; i++) {
-      const slug = i === 0 ? base : base + '-' + (i + 1);
-      if (!(await store.leagueBySlug(slug))) return slug;
-    }
-    fail('Couldn’t make a short address for that name. Try another name.');
+  // Phase 25: the web address a new league would get. With `slug`, whether
+  // that one is free, and a free one like it when it isn't.
+  async function checkAddress(body) {
+    if (!body.slug) return { ok: true, slug: await freeSlug(body.name) };
+    const slug = LG.cleanAddress(body.slug);
+    if (!(await store.slugTaken(slug))) return { ok: true, slug };
+    return { ok: false, slug, suggestion: await freeSlug(slug) };
   }
 
   function cleanPlayerName(v) {
@@ -359,15 +429,35 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   async function checkCanJoinAnother(user, account) {
     const plan = PL.accountPlan(account, nowMs());
     const limits = PL.limitsOf(plan);
-    const joined = (await store.leaguesOfUser(user.id)).length;
+    const joined = (await store.leaguesOfUser(user.id)).filter((l) => !l.archivedAt).length;
     if (!PL.under(limits.maxJoined, joined)) {
       fail('Your ' + limits.label + ' plan lets you be in ' + limitText(limits.maxJoined, 'league') + '. Upgrade to Pro to join more, or leave a league first.', { upgrade: { feature: 'leagues', plan, needs: 'pro' } });
     }
   }
 
+  // Why this person can't run one more league, or null when they can. An
+  // archived or deleted league uses no spot.
+  async function noRoomToRun(user, account) {
+    const plan = PL.accountPlan(account, nowMs());
+    const limits = PL.limitsOf(plan);
+    const mine = (await store.leaguesOfUser(user.id)).filter((l) => !l.archivedAt);
+    if (!PL.under(limits.maxOwned, mine.filter((l) => l.role === 'owner').length)) {
+      return { message: 'Your ' + limits.label + ' plan lets you run ' + limitText(limits.maxOwned, 'league') + '. Upgrade to run more, or archive one first.', upgrade: { feature: 'leagues', plan, needs: plan === 'pro' ? 'club' : 'pro' } };
+    }
+    if (!PL.under(limits.maxJoined, mine.length)) {
+      return { message: 'Your ' + limits.label + ' plan lets you be in ' + limitText(limits.maxJoined, 'league') + '. Upgrade to Pro, or leave a league first.', upgrade: { feature: 'leagues', plan, needs: 'pro' } };
+    }
+    return null;
+  }
+
   async function createLeague(user, body) {
     const name = cleanLeagueName(body.name);
     const playerName = cleanPlayerName(body.playerName);
+    // Phase 25: the owner's own pick of web address and time zone. An older
+    // page sends neither.
+    const wanted = body.slug ? LG.cleanAddress(body.slug) : '';
+    const timeZone = body.timeZone ? LG.cleanTimeZone(body.timeZone) : LG.DEFAULT_TIME_ZONE;
+    if (wanted && (await store.slugTaken(wanted))) fail('That web address is taken. ' + (await freeSlug(wanted)) + ' is free.');
     let account = await accountOf(user.id);
     // The first league an account starts gets 14 days of Pro, no card.
     if (!account.trialStartedAt) {
@@ -377,35 +467,35 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
         trialEndsAt: new Date(start.getTime() + PL.TRIAL_DAYS * DAY_MS).toISOString(),
       });
     }
-    const plan = PL.accountPlan(account, nowMs());
-    const limits = PL.limitsOf(plan);
-    const mine = await store.leaguesOfUser(user.id);
-    const owned = mine.filter((l) => l.role === 'owner').length;
-    if (!PL.under(limits.maxOwned, owned)) {
-      fail('Your ' + limits.label + ' plan lets you run ' + limitText(limits.maxOwned, 'league') + '. Upgrade to run more, or archive one first.', { upgrade: { feature: 'leagues', plan, needs: plan === 'pro' ? 'club' : 'pro' } });
-    }
-    if (!PL.under(limits.maxJoined, mine.length)) {
-      fail('Your ' + limits.label + ' plan lets you be in ' + limitText(limits.maxJoined, 'league') + '. Upgrade to Pro, or leave a league first.', { upgrade: { feature: 'leagues', plan, needs: 'pro' } });
-    }
+    const full = await noRoomToRun(user, account);
+    if (full) fail(full.message, { upgrade: full.upgrade });
     const league = await store.createLeague({
-      slug: await freeSlug(name),
+      slug: wanted || (await freeSlug(name)),
       name,
       ownerUserId: user.id,
       isPublic: body.isPublic === true,
       inviteCode: newInviteCode(),
-      timeZone: 'America/Chicago',
+      timeZone,
     });
     if (playerName) await store.addLinkedPlayer(league.id, playerName, user.id);
+    await log(league, user, 'league', 'Started the league');
     return { ok: true, league: await leagueInfo(league, user), account: await accountSummary(user) };
+  }
+
+  async function inviteOrFail(code) {
+    const league = await store.leagueByInvite(code);
+    if (!league) fail('That league code doesn’t work. Check it with the league owner.', { wrongGuess: true });
+    if (!league.inviteOn) fail('That invite is turned off. Ask the league’s owner to turn it on or add you.');
+    return league;
   }
 
   async function joinLeague(user, body) {
     const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) fail('Enter the 6-character league code.');
-    const league = await store.leagueByInvite(code);
-    if (!league) fail('That league code doesn’t work. Check it with the league owner.', { wrongGuess: true });
+    const league = await inviteOrFail(code);
     if (await store.membership(league.id, user.id)) return { ok: true, already: true, league: await leagueInfo(league, user) };
-    if ((await freshLeague(league.slug)).status === 'read_only') fail(READ_ONLY + ' New players can join then.');
+    const fresh = await freshLeague(league.slug);
+    if (isClosed(fresh)) fail(closedWords(fresh) + ' New players can join then.');
     await checkCanJoinAnother(user, await accountOf(user.id));
     const playerName = cleanPlayerName(body.playerName);
     const claim = String(body.claimPlayerId || '');
@@ -418,14 +508,14 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     } else {
       await store.addMembership(league.id, user.id, 'player');
     }
+    await log(league, user, 'member', 'Joined with the league code' + (playerName ? ' as ' + playerName : ''));
     return { ok: true, league: await leagueInfo(league, user), account: await accountSummary(user) };
   }
 
   async function previewInvite(body) {
     const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) fail('Enter the 6-character league code.');
-    const league = await store.leagueByInvite(code);
-    if (!league) fail('That league code doesn’t work. Check it with the league owner.', { wrongGuess: true });
+    const league = await inviteOrFail(code);
     return { name: league.name, slug: league.slug, unclaimed: await store.unclaimedPlayers(league.id) };
   }
 
@@ -433,6 +523,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const m = await store.membership(league.id, user.id);
     if (!m) fail('You’re not in this league.');
     if (m.role === 'owner') fail('Owners can’t leave their own league. Hand it to someone else first.');
+    await log(league, user, 'member', 'Left the league');
     await store.unlinkPlayerOfUser(league.id, user.id);
     await store.removeMembership(league.id, user.id);
     await settle(user.id); // a spot is free again
@@ -474,6 +565,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     // Admins manage scorers and players, not other admins.
     if (me.role !== 'owner' && (m.role === 'admin' || role === 'admin')) fail('Only the owner can add or change admins.');
     await store.setRole(league.id, target, role);
+    if (m.role !== role) await log(league, user, 'member', 'Made ' + (await nameIn(league, target)) + (role === 'admin' ? ' an admin' : ' a ' + role));
     return { ok: true, members: await store.members(league.id) };
   }
 
@@ -484,9 +576,11 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (!m) fail('That person isn’t in this league.');
     if (m.role === 'owner') fail('The owner can’t be removed.');
     if (me.role !== 'owner' && m.role === 'admin') fail('Only the owner can remove an admin.');
+    const name = await nameIn(league, target);
     await store.unlinkPlayerOfUser(league.id, target);
     await store.removeMembership(league.id, target);
     await settle(target);
+    await log(league, user, 'member', 'Removed ' + name + ' from the league');
     return { ok: true, members: await store.members(league.id) };
   }
 
@@ -527,25 +621,33 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const people = (await store.memberAccounts(league.id)).filter((r) => r.role !== 'owner').map((r) => ({
       userId: r.userId, name: nameOfMember(members.find((m) => m.userId === r.userId)), role: r.role, hasRoom: roomFor(r), ...planUnder(league, r.account),
     }));
-    return { people, pending: await handoverOf(league), plan: await planOfLeague(league), comped: Boolean(league.compPlan), offerDays: OFFER_DAYS };
+    return { people, pending: await handoverOf(league), plan: await planOfLeague(league), comped: Boolean(PL.leagueComp(league, nowMs())), offerDays: OFFER_DAYS };
   }
 
   async function offerLeague(league, user, body) {
     await ownerOnly(league, user);
+    if (league.archivedAt) fail('Open this league again before you hand it over.');
     const target = String(body.userId || '');
     if (target === user.id) fail('You already own this league.');
     const row = (await store.memberAccounts(league.id)).find((r) => r.userId === target);
     if (!row) fail('Pick someone who is in this league. They need to join with an account first.');
     const name = nameOfMember((await store.members(league.id)).find((m) => m.userId === target));
     if (!roomFor(row)) fail(name + ' already runs as many leagues as their plan allows. They can upgrade or hand one over first.');
-    await store.createOffer({ leagueId: league.id, fromUserId: user.id, toUserId: target, expiresAt: new Date(nowMs() + OFFER_DAYS * DAY_MS).toISOString() });
-    return { ok: true, pending: await handoverOf(league) };
+    const expiresAt = new Date(nowMs() + OFFER_DAYS * DAY_MS).toISOString();
+    await store.createOffer({ leagueId: league.id, fromUserId: user.id, toUserId: target, expiresAt });
+    await log(league, user, 'handover', 'Offered the league to ' + (await nameIn(league, target)));
+    // Phase 25: tell them, on any phone of theirs with notices on.
+    const push = await tellPerson(target, LG.offerMessage(await nameIn(league, user.id), league, expiresAt, nowMs()));
+    return { ok: true, pending: await handoverOf(league), told: push.sent > 0 };
   }
 
   async function takeBackOffer(league, user) {
     await ownerOnly(league, user);
     const offer = await store.openOffer(league.id, now().toISOString());
-    if (offer) await store.closeOffer(offer.id, false);
+    if (offer) {
+      await store.closeOffer(offer.id, false);
+      await log(league, user, 'handover', 'Took back the offer to ' + (await nameIn(league, offer.toUserId)));
+    }
     return { ok: true, pending: null };
   }
 
@@ -561,7 +663,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       const next = planUnder(league, row.account);
       const max = PL.limitsOf(next.plan).maxPlayers;
       out.push({
-        slug: league.slug, name: league.name, from: nameOfMember(from), expiresAt: offer.expiresAt, hasRoom: roomFor(row), comped: Boolean(league.compPlan),
+        slug: league.slug, name: league.name, from: nameOfMember(from), expiresAt: offer.expiresAt, hasRoom: roomFor(row), comped: Boolean(PL.leagueComp(league, nowMs())),
         planNow, planNowLabel: PL.limitsOf(planNow).label, ...next, players, overCap: max !== null && players > max, maxPlayers: max,
       });
     }
@@ -573,6 +675,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (!offer || offer.toUserId !== user.id || offer.fromUserId !== league.ownerUserId) fail('That offer isn’t open any more. Ask the league’s owner.');
     if (body.accept !== true) {
       await store.closeOffer(offer.id, false);
+      await log(league, user, 'handover', 'Turned down the offer to run the league');
       return { ok: true, accepted: false, account: await accountSummary(user) };
     }
     const row = (await store.memberAccounts(league.id)).find((r) => r.userId === user.id);
@@ -583,6 +686,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     }
     await giveLeague(league, user.id);
     await store.closeOffer(offer.id, true);
+    await log(league, user, 'handover', 'Accepted the league and is its owner now');
     return { ok: true, accepted: true, account: await accountSummary(user) };
   }
 
@@ -603,9 +707,9 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const out = [];
     const taken = {};
     for (const league of (await store.leaguesOfUser(userId)).filter((l) => l.role === 'owner')) {
-      const heir = (await store.memberAccounts(league.id)).find((r) => r.role === 'admin' && roomFor({ ...r, owned: r.owned + (taken[r.userId] || 0) }));
+      const heir = (await store.memberAccounts(league.id)).find((r) => r.role === 'admin' && (league.archivedAt || roomFor({ ...r, owned: r.owned + (taken[r.userId] || 0) })));
       if (!heir) continue;
-      taken[heir.userId] = (taken[heir.userId] || 0) + 1;
+      if (!league.archivedAt) taken[heir.userId] = (taken[heir.userId] || 0) + 1;
       out.push({ leagueId: league.id, userId: heir.userId });
     }
     return out;
@@ -624,9 +728,200 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       if (!PL.limitsOf(me.plan).ratingChoice) throw PL.upgradeError('ratingChoice', me.plan);
       patch.ratingSystem = r;
     }
-    if (body.newInviteCode === true) patch.inviteCode = newInviteCode();
+    // Phase 25: the invite can be turned off, and shown on the TV. A league
+    // that never had a code gets one when either is turned on.
+    if ('inviteOn' in body) patch.inviteOn = body.inviteOn === true;
+    if ('tvInvite' in body) patch.tvInvite = body.tvInvite === true;
+    if (body.newInviteCode === true || (!league.inviteCode && (patch.inviteOn || patch.tvInvite))) patch.inviteCode = newInviteCode();
+    if ('timeZone' in body) patch.timeZone = LG.cleanTimeZone(body.timeZone);
     await store.updateLeague(league.id, patch);
+    const RATING = { elo: 'the league rating', pickle: 'Pickle Rating', both: 'both ratings' };
+    const said = [
+      'isPublic' in patch && patch.isPublic !== league.isPublic && 'Made the league ' + (patch.isPublic ? 'public' : 'private'),
+      patch.ratingSystem && patch.ratingSystem !== league.ratingSystem && 'Set the leaderboard to show ' + RATING[patch.ratingSystem],
+      patch.inviteCode && (league.inviteCode ? 'Made a new league code' : 'Made the league’s first code'),
+      'inviteOn' in patch && patch.inviteOn !== league.inviteOn && 'Turned the invite ' + (patch.inviteOn ? 'on' : 'off'),
+      'tvInvite' in patch && patch.tvInvite !== league.tvInvite && (patch.tvInvite ? 'Put the invite on the TV screen' : 'Took the invite off the TV screen'),
+      patch.timeZone && patch.timeZone !== league.timeZone && 'Set the time zone to ' + patch.timeZone.replace(/_/g, ' '),
+    ].filter(Boolean);
+    for (const line of said) await log(league, user, 'settings', line);
     return { ok: true, league: await leagueInfo(await store.leagueBySlug(league.slug), user) };
+  }
+
+  // The invite for the TV screen (Phase 25), which anyone who can see the
+  // league can open: only while the owner's switch and the invite are both
+  // on, and never for a league nobody can join.
+  function tvInviteOf(league) {
+    const on = league.tvInvite && league.inviteOn && league.inviteCode && !isClosed(league);
+    return { code: on ? league.inviteCode : null };
+  }
+
+  // ---- Closing a league (Phase 25) ----
+  // Archive: read-only for everyone until the owner opens it again. It uses
+  // no spot of anyone's plan. Delete: gone from the app at once, after the
+  // owner types its name; they can bring it back for 30 days, then a nightly
+  // job removes it for good. FreightWise can do neither: refused here by its
+  // name, and by a check in the database.
+
+  async function closer(league, user) {
+    const m = await store.membership(league.id, user.id);
+    if (!m || m.role !== 'owner') fail('Only the league’s owner can do that.');
+    if (league.slug === defaultSlug) fail(league.name + ' is the founding league, so it can’t be archived or deleted.');
+  }
+
+  // An offer to hand it over ends with it, and everyone who had a league
+  // waiting for a spot gets sorted out again.
+  async function afterClosing(league) {
+    const offer = await store.openOffer(league.id, now().toISOString());
+    if (offer) await store.closeOffer(offer.id, false);
+    const people = new Set(await store.viewOnlyPeople([league.id]));
+    if (league.ownerUserId) people.add(league.ownerUserId);
+    for (const id of people) await settle(id);
+  }
+
+  // Back on the list of leagues that use a spot: anyone now past their own
+  // plan keeps the ones they play in, as after a downgrade.
+  async function afterOpening(league) {
+    const people = new Set(await store.peopleElsewhere(league.id));
+    if (league.ownerUserId) people.add(league.ownerUserId);
+    for (const id of people) await settle(id);
+  }
+
+  async function archiveLeague(league, user) {
+    await closer(league, user);
+    if (!league.archivedAt) {
+      await store.updateLeague(league.id, { archivedAt: now().toISOString(), status: 'active' });
+      await log(league, user, 'league', 'Archived the league');
+      await afterClosing(league);
+    }
+    return { ok: true, account: await accountSummary(user) };
+  }
+
+  async function openLeague(league, user) {
+    await closer(league, user);
+    if (!league.archivedAt) return { ok: true, account: await accountSummary(user) };
+    const account = await freshAccount(user.id);
+    const full = await noRoomToRun(user, account);
+    if (full) fail(full.message, { upgrade: full.upgrade });
+    // Archiving and opening can't pass one spot around several leagues: ones
+    // archived after this one in the last 30 days count here, like switching
+    // a pick does. The last one archived can always be opened right back up.
+    const mine = (await store.leaguesOfUser(user.id)).filter((l) => l.role === 'owner' && l.id !== league.id);
+    const recent = mine.filter((l) => l.archivedAt && l.archivedAt > league.archivedAt && Date.parse(l.archivedAt) + PL.SWITCH_DAYS * DAY_MS > nowMs());
+    const plan = PL.accountPlan(account, nowMs());
+    if (recent.length && !PL.under(PL.limitsOf(plan).maxOwned, mine.filter((l) => !l.archivedAt).length + recent.length)) {
+      const first = recent.map((l) => l.archivedAt).sort()[0];
+      const when = new Date(Date.parse(first) + PL.SWITCH_DAYS * DAY_MS).toISOString();
+      fail(limitWords('run', plan) + '. You archived ' + recent.map((l) => l.name).join(' and ') + ' less than ' + PL.SWITCH_DAYS + ' days ago, so you can open this one on ' + dayWords(when, league.timeZone) + ', or upgrade to open it now.', { upgrade: { feature: 'leagues', plan, needs: plan === 'pro' ? 'club' : 'pro' } });
+    }
+    await store.updateLeague(league.id, { archivedAt: null });
+    await log(league, user, 'league', 'Opened the league again');
+    await afterOpening(league);
+    return { ok: true, account: await accountSummary(user) };
+  }
+
+  const plainName = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+  async function deleteLeague(league, user, body) {
+    await closer(league, user);
+    if (plainName(body.confirmName) !== plainName(league.name)) fail('Type the league’s name exactly to delete it: ' + league.name);
+    await log(league, user, 'league', 'Deleted the league');
+    await store.updateLeague(league.id, { deletedAt: now().toISOString() });
+    await afterClosing(league);
+    return { ok: true, days: LG.CLOSED_DAYS, account: await accountSummary(user) };
+  }
+
+  // With no free spot it still comes back, archived, so nobody loses a
+  // league to their plan.
+  async function bringBack(league, account) {
+    const owner = league.ownerUserId;
+    const full = owner && !league.archivedAt ? await noRoomToRun({ id: owner }, account || (await accountOf(owner))) : null;
+    await store.updateLeague(league.id, full ? { deletedAt: null, archivedAt: now().toISOString() } : { deletedAt: null });
+    await afterOpening(league);
+    return Boolean(full);
+  }
+
+  async function restoreLeague(user, body) {
+    const league = (await store.deletedLeagues(user.id)).find((l) => l.slug === String(body.slug || ''));
+    if (!league || goneAt(league) <= nowMs()) fail('That league can’t be brought back any more.');
+    const archived = await bringBack(league, await freshAccount(user.id));
+    await log(league, user, 'league', 'Brought the league back');
+    return { ok: true, slug: league.slug, archived, account: await accountSummary(user) };
+  }
+
+  // ---- The activity log (Phase 25) ----
+  // Who changed what, for the league's owner and admins. A line that can't
+  // be saved never gets in the way of the change itself.
+
+  async function nameIn(league, userId) {
+    const names = await store.displayNames(league.id, [userId]);
+    return names[userId] || 'a member';
+  }
+
+  // who: a signed-in user, or a name for a passcode or the operator.
+  async function log(league, who, kind, text) {
+    try {
+      const user = who && who.id ? who : null;
+      const actor = user ? await nameIn(league, user.id) : String(who);
+      await store.addActivity(league.id, { userId: user ? user.id : null, actor: actor === 'a member' ? 'A member' : actor, kind, text: String(text).slice(0, 300) });
+    } catch (err) {
+      console.error('activity log: ' + (err && err.message ? err.message : 'error'));
+    }
+  }
+
+  // A change made through the league's own handler.
+  async function logWrite(league, action, res, userId) {
+    if (!res || res.error) return;
+    const handler = leagueHandler(league.slug);
+    const facts = handler.about ? handler.about(res) : null;
+    const line = facts && describe(action, facts);
+    if (line) await log(league, userId ? { id: userId } : facts.passcode === 'admin' ? 'Admin passcode' : 'Scorekeeper passcode', line.kind, line.text);
+  }
+
+  const ACTIVITY_PAGE = 30;
+  async function getActivity(league, user, body) {
+    await manager(league, user);
+    const rows = await store.activity(league.id, body.before ? String(body.before) : null, ACTIVITY_PAGE + 1);
+    return { lines: rows.slice(0, ACTIVITY_PAGE), more: rows.length > ACTIVITY_PAGE };
+  }
+
+  // ---- Notices for one person, and the hourly reminder job (Phase 25) ----
+
+  async function tellPerson(userId, message) {
+    if (!notifyPerson) return { sent: 0, skipped: 'not set up' };
+    try {
+      return (await notifyPerson(userId, message)) || { sent: 0 };
+    } catch (err) {
+      console.error('notice failed: ' + (err && err.message ? err.message : 'error'));
+      return { sent: 0, skipped: 'failed' };
+    }
+  }
+
+  // Trials with 3 days or 1 day left. Each step is marked before it's sent,
+  // so two runs at once can't tell anyone twice.
+  async function remindTrials() {
+    const t = nowMs();
+    const out = { due: 0, sent: 0 };
+    const soon = new Date(t + PL.TRIAL_REMINDER_DAYS[0] * DAY_MS).toISOString();
+    for (const account of await store.trialsEnding(now().toISOString(), soon)) {
+      const step = PL.trialReminderDue(account, t);
+      if (!step) continue;
+      const zone = await zoneOf(account.userId);
+      const hour = LG.hourIn(t, zone);
+      if (hour < NOTICE_HOURS[0] || hour >= NOTICE_HOURS[1]) continue;
+      if (!(await store.markTrialReminded(account.userId, step))) continue;
+      out.due += 1;
+      out.sent += (await tellPerson(account.userId, LG.trialMessage(PL.trialEnding(account, t), t, zone))).sent || 0;
+    }
+    return out;
+  }
+
+  // The database's own clock (pg_cron) calls this with a one-time token it
+  // just made, so there's no key to keep anywhere.
+  async function runJob(body) {
+    const job = await store.useJobToken(String(body.token || ''));
+    if (job !== 'reminders') fail('That job isn’t open.');
+    return { ok: true, ...(await remindTrials()) };
   }
 
   // ---- The operator's plan switcher ----
@@ -635,19 +930,20 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const t = nowMs();
     const accounts = (await store.allAccounts()).map((a) => ({
       userId: a.userId, email: a.email, label: a.label || '', isTest: Boolean(a.isTest), isOperator: Boolean(a.isOperator),
-      compPlan: a.compPlan || null, compUntil: a.compUntil || null,
+      compPlan: a.compPlan || null, compUntil: a.compUntil || null, compReason: a.compReason || '',
       trialEndsAt: a.trialEndsAt || null, trialActive: Boolean(a.trialEndsAt && Date.parse(a.trialEndsAt) > t),
       plan: PL.accountPlan(a, t),
     }));
     const leagues = [];
     for (const l of await store.allLeagues()) {
       leagues.push({
-        slug: l.slug, name: l.name, isPublic: l.isPublic, compPlan: l.compPlan || null,
-        ownerUserId: l.ownerUserId || null, plan: await planOfLeague(l), readOnly: l.status === 'read_only',
+        slug: l.slug, name: l.name, isPublic: l.isPublic, compPlan: l.compPlan || null, compUntil: l.compUntil || null, compReason: l.compPlan ? l.compReason || '' : '',
+        ownerUserId: l.ownerUserId || null, plan: await planOfLeague(l), readOnly: l.status === 'read_only', archived: Boolean(l.archivedAt), timeZone: l.timeZone,
         players: await store.activePlayerCount(l.id), members: await store.members(l.id),
       });
     }
-    return { accounts, leagues, plans: PL.PLANS.map((p) => PL.PLAN_LIMITS[p]), testLogins: await store.flag('test_logins') };
+    const deleted = (await store.deletedLeagues()).map((l) => ({ slug: l.slug, name: l.name, ownerUserId: l.ownerUserId || null, deletedAt: l.deletedAt, goneAt: new Date(goneAt(l)).toISOString() }));
+    return { accounts, leagues, deleted, plans: PL.PLANS.map((p) => PL.PLAN_LIMITS[p]), testLogins: await store.flag('test_logins') };
   }
 
   function planOrNull(v) {
@@ -659,19 +955,45 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   async function opSetAccountPlan(body) {
     const userId = String(body.userId || '');
     if (!(await store.userExists(userId))) fail('Account not found.');
-    const plan = planOrNull(body.plan);
-    const patch = { compPlan: plan, compUntil: null, compReason: plan ? String(body.reason || 'Set by the operator').slice(0, 120) : null };
+    const patch = 'plan' in body ? compPatch(body, await store.account(userId)) : {};
     if (body.endTrial === true) patch.trialEndsAt = now().toISOString();
-    if (body.resetTrial === true) { patch.trialStartedAt = null; patch.trialEndsAt = null; }
+    if (body.resetTrial === true) Object.assign(patch, { trialStartedAt: null, trialEndsAt: null, trialReminded: null });
     await store.saveAccount(userId, patch);
     await settle(userId);
     return opOverview();
   }
 
+  // A plan given for free, with a reason and an end date (Phase 25). What
+  // isn't sent stays as it is; no plan has neither.
+  function compPatch(body, was) {
+    const plan = planOrNull(body.plan);
+    if (!plan) return { compPlan: null, compUntil: null, compReason: null };
+    const old = was && was.compPlan ? was : {};
+    const patch = {
+      compPlan: plan,
+      compReason: 'reason' in body ? String(body.reason || '').trim().slice(0, 120) || 'Set by the operator' : old.compReason || 'Set by the operator',
+      compUntil: 'until' in body ? LG.endOfDay(body.until, nowMs()) : old.compUntil || null,
+    };
+    if (patch.compUntil && Date.parse(patch.compUntil) <= nowMs()) patch.compUntil = null; // the old one had ended
+    return patch;
+  }
+
   async function opSetLeaguePlan(body) {
     const league = await leagueOrFail(body.slug);
-    await store.updateLeague(league.id, { compPlan: planOrNull(body.plan) });
+    const patch = compPatch(body, league);
+    if (league.slug === defaultSlug && patch.compUntil) fail(league.name + '’s plan has no end date: it’s the founding league.');
+    await store.updateLeague(league.id, patch);
     if (league.ownerUserId) await settle(league.ownerUserId);
+    const plan = patch.compPlan;
+    if (plan !== (league.compPlan || null)) await log(league, 'The app’s operator', 'settings', plan ? 'Gave the league the ' + PL.limitsOf(plan).label + ' plan' : 'Ended the league’s free plan');
+    return opOverview();
+  }
+
+  async function opRestoreLeague(body) {
+    const league = (await store.deletedLeagues()).find((l) => l.slug === String(body.slug || ''));
+    if (!league) fail('That league can’t be brought back any more.');
+    await bringBack(league, null);
+    await log(league, 'The app’s operator', 'league', 'Brought the league back');
     return opOverview();
   }
 
@@ -693,6 +1015,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     if (role === 'owner') {
       if (!m) await checkCanJoinAnother({ id: userId }, await accountOf(userId));
       await giveLeague(league, userId);
+      await log(league, 'The app’s operator', 'handover', 'Made ' + (await nameIn(league, userId)) + ' the owner');
       return opOverview();
     }
     if (!m) {
@@ -785,7 +1108,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const closed = views.filter((v) => !v.open).sort((a, b) => (a.closesAt < b.closesAt ? 1 : -1));
     return {
       polls: open.concat(closed),
-      canCreate: league.status !== 'read_only' && (await canRunPolls(league, user)),
+      canCreate: !isClosed(league) && (await canRunPolls(league, user)),
       canAnswer: Boolean(role),
       signedIn: Boolean(user),
       timeZone: league.timeZone,
@@ -795,7 +1118,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
 
   async function createPoll(league, user, body) {
     if (!(await canRunPolls(league, user))) fail(NOT_ADMIN);
-    if (league.status === 'read_only') fail(READ_ONLY);
+    if (isClosed(league)) fail(closedWords(league));
     const t = nowMs();
     const clean = PO.cleanPoll(body, { nowMs: t, timeZone: league.timeZone });
     if ((await store.openPollCount(league.id, new Date(t).toISOString())) >= PO.MAX_OPEN_POLLS) {
@@ -812,6 +1135,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       }
     }
     const [view] = await pollViews(league, [poll], user);
+    await log(league, user, 'poll', 'Asked who’s playing ' + view.dayLabel);
     return { ok: true, poll: view, push };
   }
 
@@ -831,6 +1155,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const poll = await pollOrFail(league, body.pollId);
     if (!poll.cancelledAt) await store.cancelPoll(poll.id, now().toISOString());
     const [view] = await pollViews(league, [await store.poll(league.id, poll.id)], user);
+    if (!poll.cancelledAt) await log(league, user, 'poll', 'Cancelled the poll for ' + view.dayLabel);
     return { ok: true, poll: view };
   }
 
@@ -864,7 +1189,8 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       const allowed = user && ((await store.membership(league.id, user.id)) || (await store.account(user.id) || {}).isOperator);
       if (!allowed) fail(PRIVATE_LEAGUE, { privateLeague: true });
     }
-    return leagueHandler(league.slug)({ method: 'GET', params });
+    if (params.action === 'getTvInvite') return tvInviteOf(league);
+    return leagueHandler(league.slug)({ method: 'GET', params, timeZone: league.timeZone });
   }
 
   async function leagueWrite(body, client) {
@@ -873,16 +1199,18 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const action = body.action;
     const request = { ...body };
     delete request.league;
+    const run = () => leagueHandler(league.slug)({ method: 'POST', body: request, client, timeZone: league.timeZone });
+    let userId = null; // who the activity log names; none means a passcode
     if (ACCOUNT_ACTIONS.indexOf(action) !== -1 || OPEN_ACTIONS.indexOf(action) !== -1) {
       if (OPEN_ACTIONS.indexOf(action) !== -1 && !league.isPublic) {
         const user = await userOf(body.session, true);
         if (!(await store.membership(league.id, user.id))) fail(PRIVATE_LEAGUE);
       }
-      if (action === 'checkIn' && league.status === 'read_only') fail(READ_ONLY);
+      if (action === 'checkIn' && isClosed(league)) fail(closedWords(league));
       if (action === 'deleteMyAccount') {
         const user = await userOf(body.session, true);
         const heirs = await heirsOf(user.id);
-        const res = await leagueHandler(league.slug)({ method: 'POST', body: request, client });
+        const res = await run();
         if (res.error) return res;
         await store.dropUser(user.id);
         for (const h of heirs) {
@@ -895,14 +1223,17 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
         // A player invite in another league also makes the person a member.
         const user = await userOf(body.session, true);
         if (!(await store.membership(league.id, user.id))) {
-          if (league.status === 'read_only') fail(READ_ONLY + ' New players can join then.');
+          if (isClosed(league)) fail(closedWords(league) + ' New players can join then.');
           await checkCanJoinAnother(user, await accountOf(user.id));
-          const res = await leagueHandler(league.slug)({ method: 'POST', body: request, client });
+          const res = await run();
           if (!res.error) await store.addMembership(league.id, user.id, 'player');
+          await logWrite(league, action, res, user.id);
           return res;
         }
       }
-      return leagueHandler(league.slug)({ method: 'POST', body: request, client });
+      const res = await run();
+      if (action === 'claimPlayer' || action === 'undoMyGame') await logWrite(league, action, res, res.error ? null : (await userOf(body.session, true)).id);
+      return res;
     }
     const plan = await planOfLeague(league);
     if (request.passcode) {
@@ -911,6 +1242,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       if (!isDefault) fail('Passcodes only work in the FreightWise league. Sign in instead.');
     } else if (request.session) {
       const user = await userOf(request.session, true);
+      userId = user.id;
       const m = await store.membership(league.id, user.id);
       if (m) {
         const role = PL.effectiveRole(m.role, plan);
@@ -927,9 +1259,10 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     } else if (!isDefault) {
       fail('Sign in first.');
     }
-    if (league.status === 'read_only' && !(await finishesLiveGame(league, request))) fail(READ_ONLY);
+    if (isClosed(league) && !(await finishesLiveGame(league, request))) fail(closedWords(league));
     await gateLeagueWrite(league, plan, request);
-    const res = await leagueHandler(league.slug)({ method: 'POST', body: request, client });
+    const res = await run();
+    await logWrite(league, action, res, userId);
     if (action === 'createBracket' && res && !res.error && league.ownerUserId) {
       await store.logBracket(league.ownerUserId, league.id, PL.monthKey(nowMs(), league.timeZone));
     }
@@ -968,13 +1301,21 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       case 'createPoll': return createPoll(await freshLeague(body.league), await userOf(body.session, true), body);
       case 'answerPoll': return answerPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
       case 'cancelPoll': return cancelPoll(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'checkAddress': await userOf(body.session, true); return checkAddress(body);
+      case 'archiveLeague': return archiveLeague(await leagueOrFail(body.league), await userOf(body.session, true));
+      case 'openLeague': return openLeague(await leagueOrFail(body.league), await userOf(body.session, true));
+      case 'deleteLeague': return deleteLeague(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'restoreLeague': return restoreLeague(await userOf(body.session, true), body);
+      case 'getActivity': return getActivity(await leagueOrFail(body.league), await userOf(body.session, true), body);
+      case 'runJob': return runJob(body);
       case 'testAccounts': return testAccounts();
       case 'testSignIn': return testSignIn(body);
-      case 'opOverview': case 'opSetAccountPlan': case 'opSetLeaguePlan': case 'opSetRole': {
+      case 'opOverview': case 'opSetAccountPlan': case 'opSetLeaguePlan': case 'opSetRole': case 'opRestoreLeague': {
         await operatorOrFail(await userOf(body.session, true));
         if (action === 'opOverview') return opOverview();
         if (action === 'opSetAccountPlan') return opSetAccountPlan(body);
         if (action === 'opSetLeaguePlan') return opSetLeaguePlan(body);
+        if (action === 'opRestoreLeague') return opRestoreLeague(body);
         return opSetRole(body);
       }
       default: return leagueWrite(body, client);

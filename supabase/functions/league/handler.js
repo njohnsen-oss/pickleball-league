@@ -41,7 +41,7 @@ const INVITE_DAYS = 7;
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
 const PLAYER_UNDO_MS = 15 * 60 * 1000; // a player can undo their own game for 15 minutes
 const PLAYER_GAMES_DAYS = 30; // how far back the admin's "Added by players" list goes
-const LEAGUE_TIME_ZONE = 'America/Chicago'; // check-ins count for the league's day
+const LEAGUE_TIME_ZONE = 'America/Chicago'; // check-ins count for the league's day (platform.js sends the league's own zone)
 const SIGN_IN_AGAIN = 'Your sign-in has run out. Sign in again.';
 // Same words as auth-supabase.js, so an unknown username and a wrong
 // password look alike.
@@ -51,6 +51,18 @@ const LOGIN_DIDNT_WORK = 'That username or password didn’t work. Check them, o
 // live game starts; index.ts sends it in the background (push.js). Optional.
 export function createHandler({ store, env, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), auth = null, notify = null }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
+
+  // What a finished write was about, keyed by its answer (Phase 25): the game
+  // before and after, a player's or team's name, and which passcode did it.
+  // platform.js reads it for the activity log; the answer itself never
+  // changes. A retried Save gets its first answer back, with nothing here, so
+  // it isn't logged twice.
+  const facts = new WeakMap();
+  const about = (result, what) => {
+    facts.set(result, { ...(facts.get(result) || {}), ...what });
+    return result;
+  };
+  const gameFacts = (g) => ({ SideA_Player1: g.SideA_Player1, SideA_Player2: g.SideA_Player2, SideB_Player1: g.SideB_Player1, SideB_Player2: g.SideB_Player2, ScoreA: g.ScoreA, ScoreB: g.ScoreB });
 
   // ---- Passcodes (Edge Function secrets ADMIN_PASSCODE, SCORER_PASSCODE) ----
 
@@ -227,7 +239,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     if (rallyRows) await tx.addRallies(gameId, rallyRows);
     games.push(row);
     const saved = await recomputeAndSave(tx, players, games);
-    return { game: saved.filter((g) => g.GameId === gameId)[0], leaderboard: C.leaderboard(players, saved) };
+    const game = saved.filter((g) => g.GameId === gameId)[0];
+    return about({ game, leaderboard: C.leaderboard(players, saved) }, { game: gameFacts(game) });
   }
 
   async function logGameOnce(tx, requestId, run) {
@@ -255,6 +268,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const before = [game.Format, game.SideA_Player1, game.SideA_Player2, game.SideB_Player1, game.SideB_Player2, game.ScoreA, game.ScoreB];
     const after = [body.format, sideAPlayers[0] || '', sideAPlayers[1] || '', sideBPlayers[0] || '', sideBPlayers[1] || '', scores.scoreA, scores.scoreB];
     const changed = before.some((v, i) => String(v) !== String(after[i]));
+    const was = gameFacts(game);
     const ralliesDropped = changed ? (await tx.deleteRallies(body.gameId)) > 0 : false;
     Object.assign(game, {
       Date: C.parseGameDate(body.date, now()).toISOString(), Format: body.format,
@@ -263,7 +277,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     });
     await tx.updateGame(game);
     const saved = await recomputeAndSave(tx, players, games);
-    return { game: saved.filter((g) => g.GameId === body.gameId)[0], leaderboard: C.leaderboard(players, saved), ralliesDropped };
+    const edited = saved.filter((g) => g.GameId === body.gameId)[0];
+    return about({ game: edited, leaderboard: C.leaderboard(players, saved), ralliesDropped }, { before: was, game: gameFacts(edited) });
   }
 
   async function deleteGame(tx, body) {
@@ -276,9 +291,10 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const i = games.findIndex((g) => g.GameId === gameId);
     if (i === -1) C.fail('Game not found: ' + gameId);
     await tx.deleteGame(gameId); // its rallies go with it
+    const gone = gameFacts(games[i]);
     games.splice(i, 1);
     const saved = await recomputeAndSave(tx, players, games);
-    return { deleted: { GameId: gameId }, leaderboard: C.leaderboard(players, saved) };
+    return about({ deleted: { GameId: gameId }, leaderboard: C.leaderboard(players, saved) }, { game: gone });
   }
 
   async function addPlayer(tx, rawName) {
@@ -289,14 +305,14 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const newId = C.nextLegacyId('p', players.map((p) => p.PlayerId));
     const row = { PlayerId: newId, Name: name, Elo: C.STARTING_ELO, GamesPlayed: 0, Wins: 0, Losses: 0, Archived: false };
     await tx.addPlayer(row);
-    return row;
+    return about(row, { name });
   }
 
   async function setPlayerArchived(tx, playerId, archived) {
     const target = (await tx.players()).filter((p) => p.PlayerId === playerId)[0];
     if (!target) C.fail('Player not found: ' + playerId);
     await tx.setPlayerArchived(playerId, archived);
-    return { PlayerId: playerId, Archived: archived };
+    return about({ PlayerId: playerId, Archived: archived }, { name: target.Name });
   }
 
   function findTeam(teams, teamId) {
@@ -304,6 +320,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     if (!t) C.fail('Team not found: ' + teamId);
     return t;
   }
+
+  const teamLabel = (t) => String(t.Name || '') || t.Player1 + ' & ' + t.Player2;
 
   async function addTeam(tx, body) {
     const players = (await tx.players()).filter((p) => p.Archived !== true);
@@ -319,7 +337,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const pair = [a.Name, b.Name].sort();
     const row = { TeamId: C.nextLegacyId('t', teams.map((t) => t.TeamId)), Player1: pair[0], Player2: pair[1], Name: name, Color: color, CreatedAt: now().toISOString(), Archived: false };
     await tx.addTeam(row);
-    return { team: publicTeam(row) };
+    return about({ team: publicTeam(row) }, { name: teamLabel(row) });
   }
 
   async function updateTeam(tx, body) {
@@ -327,13 +345,13 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     t.Name = C.cleanTeamName(body.name);
     t.Color = C.cleanTeamColor(body.color);
     await tx.updateTeam(t);
-    return { team: publicTeam(t) };
+    return about({ team: publicTeam(t) }, { name: teamLabel(t) });
   }
 
   async function removeTeam(tx, body) {
     const t = findTeam(await tx.teams(), body.teamId);
     await tx.archiveTeam(t.TeamId);
-    return { TeamId: String(t.TeamId), Archived: true };
+    return about({ TeamId: String(t.TeamId), Archived: true }, { name: teamLabel(t) });
   }
 
   async function createBracket(tx, data) {
@@ -342,7 +360,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const id = C.nextLegacyId('b', rows.map((r) => r.BracketId));
     const at = now().toISOString();
     await tx.addBracket({ BracketId: id, Name: clean.data.name, Status: clean.data.status, Version: 1, UpdatedAt: at, Data: clean.data });
-    return { id, version: 1, updatedAt: at, bracket: clean.data };
+    return about({ id, version: 1, updatedAt: at, bracket: clean.data }, { name: clean.data.name });
   }
 
   async function updateBracket(tx, id, version, data, role) {
@@ -353,27 +371,27 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const next = (Number(r.Version) || 1) + 1;
     const at = now().toISOString();
     await tx.updateBracket({ BracketId: r.BracketId, Name: clean.data.name, Status: clean.data.status, Version: next, UpdatedAt: at, Data: clean.data });
-    return { id: r.BracketId, version: next, updatedAt: at, bracket: clean.data };
+    return about({ id: r.BracketId, version: next, updatedAt: at, bracket: clean.data }, { name: clean.data.name, finished: r.Status !== 'done' && clean.data.status === 'done' });
   }
 
   async function removeBracket(tx, id) {
     const r = findBracket(await tx.brackets(), id);
     await tx.setBracketStatus(r.BracketId, 'removed');
-    return { id: r.BracketId, removed: true };
+    return about({ id: r.BracketId, removed: true }, { name: r.Name });
   }
 
   async function setDuprAnchor(tx, player, rating) {
     const name = String(player || '').trim();
     if (!name) {
       await tx.setSettings({ duprAnchor: null });
-      return { duprAnchor: null };
+      return about({ duprAnchor: null }, { name: '' });
     }
     const value = Number(rating);
     if (!isFinite(value) || value < 2 || value > 8) C.fail('A DUPR rating is between 2.000 and 8.000');
     if (!(await tx.players()).some((p) => p.Name === name)) C.fail('Player not found: ' + name);
     const anchor = { player: name, rating: Math.round(value * 1000) / 1000 };
     await tx.setSettings({ duprAnchor: anchor });
-    return { duprAnchor: anchor };
+    return about({ duprAnchor: anchor }, { name, rating: anchor.rating.toFixed(3) });
   }
 
   async function setLeagueName(tx, name) {
@@ -381,7 +399,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     if (!trimmed) C.fail('League name can\'t be empty');
     if (trimmed.length > 60) C.fail('Keep the league name to 60 characters or fewer');
     await tx.setSettings({ name: trimmed });
-    return { name: trimmed };
+    return about({ name: trimmed }, { name: trimmed });
   }
 
   // ---- Player accounts (Phase 17) ----
@@ -430,9 +448,9 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return user;
   }
 
-  function leagueDay() {
+  function leagueDay(timeZone) {
     // en-CA formats as YYYY-MM-DD.
-    return new Intl.DateTimeFormat('en-CA', { timeZone: LEAGUE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now());
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || LEAGUE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now());
   }
 
   async function sha256Hex(text) {
@@ -456,16 +474,16 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return code;
   }
 
-  async function aboutMe(tx, user) {
+  async function aboutMe(tx, user, tz) {
     const [player, profile] = await Promise.all([tx.playerOfUser(user.id), tx.profile(user.id)]);
-    const here = player ? (await tx.checkIns(leagueDay())).indexOf(player.Name) !== -1 : false;
+    const here = player ? (await tx.checkIns(leagueDay(tz))).indexOf(player.Name) !== -1 : false;
     return {
       email: user.email || '',
       displayName: profile ? profile.displayName : '',
       username: (await tx.usernameOf(user.id)) || '',
       player: player && player.Archived !== true ? { PlayerId: player.PlayerId, Name: player.Name } : null,
       checkedIn: here,
-      day: leagueDay(),
+      day: leagueDay(tz),
     };
   }
 
@@ -486,12 +504,12 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return { ok: true, email };
   }
 
-  async function verifySignInCode(body) {
+  async function verifySignInCode(body, tz) {
     const email = cleanEmail(body.email);
     const code = String(body.code || '').replace(/\s/g, '');
     if (!/^[0-9]{6,10}$/.test(code)) C.fail('Enter the code from the email.');
     const s = await needAuth().verifyCode(email, code);
-    return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user)) };
+    return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user, tz)) };
   }
 
   // Phase 17c: usernames and passwords. A player makes a password after
@@ -529,7 +547,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return { ok: true, username };
   }
 
-  async function passwordSignIn(body) {
+  async function passwordSignIn(body, tz) {
     const login = String(body.login || '').trim().toLowerCase();
     if (!login) C.fail('Enter your username or email.');
     if (body.password == null || body.password === '') C.fail('Enter your password.');
@@ -542,7 +560,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       email = cleanEmail(login);
     }
     const s = await needAuth().signInPassword(email, String(body.password));
-    return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user)) };
+    return { session: sessionOut(s), me: await store.read((tx) => aboutMe(tx, s.user, tz)) };
   }
 
   async function refreshSignIn(body) {
@@ -587,17 +605,17 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return { ok: true, displayName: name };
   }
 
-  async function checkIn(user, here) {
+  async function checkIn(user, here, tz) {
     return store.write(async (tx) => {
       const player = await linkedPlayerOf(tx, user);
-      const day = leagueDay();
+      const day = leagueDay(tz);
       await tx.setCheckIn(player.PlayerId, day, here !== false);
       return { ok: true, day, checkedIn: here !== false, player: player.Name };
     });
   }
 
-  async function getCheckIns(tx) {
-    const day = leagueDay();
+  async function getCheckIns(tx, tz) {
+    const day = leagueDay(tz);
     return { day, names: await tx.checkIns(day) };
   }
 
@@ -648,29 +666,30 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return { ok: true, deleted: true };
   }
 
-  async function doAccountPost(action, body, client) {
+  async function doAccountPost(action, body, client, tz) {
     switch (action) {
       case 'sendSignInCode': return sendSignInCode(body);
-      case 'verifySignInCode': return withGuessLimit(client, () => verifySignInCode(body));
+      case 'verifySignInCode': return withGuessLimit(client, () => verifySignInCode(body, tz));
       case 'refreshSignIn': return refreshSignIn(body);
-      case 'passwordSignIn': return withGuessLimit(client, () => passwordSignIn(body));
+      case 'passwordSignIn': return withGuessLimit(client, () => passwordSignIn(body, tz));
       case 'setLogin': return setLogin(body);
-      case 'whoAmI': { const user = await sessionUser(body.session); return store.read((tx) => aboutMe(tx, user)); }
+      case 'whoAmI': { const user = await sessionUser(body.session); return store.read((tx) => aboutMe(tx, user, tz)); }
       case 'claimPlayer': {
         const user = await sessionUser(body.session);
         const res = await withGuessLimit(client, () => store.write((tx) => claimPlayer(tx, user, body.code)));
-        return { ...res, me: await store.read((tx) => aboutMe(tx, user)) };
+        return about({ ...res, me: await store.read((tx) => aboutMe(tx, user, tz)) }, { name: res.player.Name });
       }
       case 'setMyName': return setMyName(await sessionUser(body.session), body.name);
-      case 'checkIn': return checkIn(await sessionUser(body.session), body.here);
+      case 'checkIn': return checkIn(await sessionUser(body.session), body.here, tz);
       case 'undoMyGame': { const user = await sessionUser(body.session); return store.write((tx) => undoMyGame(tx, user, body.gameId)); }
       case 'deleteMyAccount': return deleteMyAccount(await sessionUser(body.session));
-      case 'createInvite': checkPasscode(body); return store.write((tx) => createInvite(tx, String(body.playerId || '')));
+      case 'createInvite': checkPasscode(body); return store.write((tx) => createInvite(tx, String(body.playerId || ''))).then((r) => about(r, { name: r.player.Name }));
       case 'unlinkPlayer': checkPasscode(body); return store.write(async (tx) => {
         const id = String(body.playerId || '');
-        if (!(await tx.players()).some((p) => p.PlayerId === id)) C.fail('Player not found: ' + id);
+        const target = (await tx.players()).filter((p) => p.PlayerId === id)[0];
+        if (!target) C.fail('Player not found: ' + id);
         await tx.unlinkPlayer(id);
-        return { ok: true, PlayerId: id };
+        return about({ ok: true, PlayerId: id }, { name: target.Name });
       });
       case 'getAccounts': checkPasscode(body); return store.read(getAccounts);
       default: return undefined;
@@ -782,7 +801,9 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
         live.saved = saved;
       }
     });
-    return C.liveSummary(rec, state, C.liveOverText(setup, state, saved));
+    const summary = C.liveSummary(rec, state, C.liveOverText(setup, state, saved));
+    const what = facts.get(result);
+    return what ? about(summary, what) : summary;
   }
 
   async function liveRematch(court) {
@@ -831,15 +852,19 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
 
   // pollsChoice (Phase 22): the page offers polls as a kind of their own. A
   // phone still on the older page was told polls come to everyone, so it
-  // gets them.
-  async function pushSubscribe(subscription, kinds, pollsChoice) {
+  // gets them. mineChoice (Phase 25): the same for news about your own
+  // leagues, which only reaches a phone whose player was signed in (userId).
+  async function pushSubscribe(body) {
+    const kinds = body.kinds;
     if (!pushPublicKey()) C.fail('Notifications aren’t turned on for this league yet.');
-    const sub = P.checkSubscription(subscription);
-    const picked = P.cleanKinds(pollsChoice || !Array.isArray(kinds) || !kinds.length ? kinds : kinds.concat('polls'));
+    const sub = P.checkSubscription(body.subscription);
+    const older = Array.isArray(kinds) && kinds.length ? [body.pollsChoice === true ? '' : 'polls', body.mineChoice === true ? '' : 'mine'].filter(Boolean) : [];
+    const picked = P.cleanKinds(older.length ? kinds.concat(older) : kinds);
+    const userId = await phoneUser(body.session);
     return store.write(async (tx) => {
       const count = await tx.pushSubscriptionCount();
       if (count >= MAX_PUSH_SUBSCRIPTIONS && !(await tx.hasPushSubscription(sub.endpoint))) C.fail('Notifications are full for this league right now.');
-      await tx.savePushSubscription({ ...sub, kinds: picked });
+      await tx.savePushSubscription({ ...sub, kinds: picked, userId });
       return { ok: true, kinds: picked };
     });
   }
@@ -852,10 +877,27 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
 
   // Phase 22: what this phone gets from this league (null: nothing). A phone
   // has one push address for every league, so only the league can tell.
-  async function pushStatus(endpoint) {
-    const e = String(endpoint || '');
+  // Phase 25: it also notes whose phone it is, for notices that are only for
+  // one person (a trial ending, a league offered to them).
+  async function pushStatus(body) {
+    const e = String(body.endpoint || '');
     if (!e) C.fail('Notifications: send the subscription to look up');
-    return store.read(async (tx) => ({ kinds: await tx.pushKinds(e) }));
+    const kinds = await store.read((tx) => tx.pushKinds(e));
+    const userId = kinds ? await phoneUser(body.session) : null;
+    if (userId) await store.write((tx) => tx.setPushUser(e, userId));
+    return { kinds };
+  }
+
+  // The signed-in person behind this phone, or null. A sign-in that has run
+  // out never gets in the way of turning notifications on.
+  async function phoneUser(token) {
+    if (!token || typeof token !== 'string' || !auth) return null;
+    try {
+      const user = await auth.getUser(token);
+      return (user && user.id) || null;
+    } catch (err) {
+      return null;
+    }
   }
 
   function noticeFor(action, body, result) {
@@ -886,7 +928,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 1;
   }
 
-  async function doGet(params) {
+  async function doGet(params, tz) {
     const action = params.action;
     const court = courtOf(params.court);
     switch (action) {
@@ -913,20 +955,20 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       case 'getBrackets': return store.read(getBrackets);
       case 'getBracket': return store.read((tx) => getBracket(tx, params.id));
       case 'signInStatus': return { available: Boolean(auth), passwords: Boolean(auth && auth.signInPassword) }; // the site shows sign-in (and passwords) only when this says so
-      case 'getCheckIns': return store.read(getCheckIns);
+      case 'getCheckIns': return store.read((tx) => getCheckIns(tx, tz));
       case 'pushKey': return { publicKey: pushPublicKey(), kinds: P.PUSH_KINDS, keys: await P.vapidCheck(getEnv) }; // null: notifications aren't set up
       default: return { error: 'Unknown action: ' + action };
     }
   }
 
-  async function doPost(body, client) {
+  async function doPost(body, client, tz) {
     const action = body.action;
     await gatePasscode(body.passcode, client);
     const court = courtOf(body.court);
-    if (action === 'pushSubscribe') return pushSubscribe(body.subscription, body.kinds, body.pollsChoice === true);
-    if (action === 'pushStatus') return pushStatus(body.endpoint);
+    if (action === 'pushSubscribe') return pushSubscribe(body);
+    if (action === 'pushStatus') return pushStatus(body);
     if (action === 'pushUnsubscribe') return pushUnsubscribe(body.endpoint);
-    const account = await doAccountPost(action, body, client);
+    const account = await doAccountPost(action, body, client, tz);
     if (account !== undefined) return account;
     // Live actions skip the league write lock, so a watch tap never queues
     // behind a slow save (Code.gs: live lock vs script lock).
@@ -983,7 +1025,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
         return store.write(async (tx) => {
           const [players, games] = await Promise.all([tx.players(), tx.games()]);
           const saved = await recomputeAndSave(tx, players, games);
-          return { ok: true, leaderboard: C.leaderboard(players, saved), calibration: C.calibrationRecommendations(players, saved, now()) };
+          return about({ ok: true, leaderboard: C.leaderboard(players, saved), calibration: C.calibrationRecommendations(players, saved, now()) }, {});
         });
       default: return { error: 'Unknown action: ' + action };
     }
@@ -1001,10 +1043,11 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     return (err && err.message) || String(err);
   }
 
-  return async function handle({ method, params = {}, body = '', client = '' }) {
+  // timeZone (Phase 25): the league's own, for its check-in day.
+  async function handle({ method, params = {}, body = '', client = '', timeZone = '' }) {
     if (method === 'GET') {
       try {
-        return await doGet(params);
+        return await doGet(params, timeZone);
       } catch (err) {
         return { error: messageOf(err) };
       }
@@ -1013,7 +1056,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     try { parsed = typeof body === 'string' ? JSON.parse(body) : body; } catch (e) { parsed = null; }
     if (!parsed || typeof parsed !== 'object') return { error: 'Send the request as JSON' };
     try {
-      const result = await doPost(parsed, client);
+      const result = await doPost(parsed, client, timeZone);
+      if (result && typeof result === 'object' && parsed.passcode) about(result, { passcode: passcodeRole(parsed) });
       if (notify) {
         const message = noticeFor(parsed.action, parsed, result);
         if (message) {
@@ -1027,5 +1071,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       if (WATCH_ACTIONS.indexOf(parsed.action) !== -1) return { error: message, text: message };
       return { error: message };
     }
-  };
+  }
+  handle.about = (result) => (result && typeof result === 'object' ? facts.get(result) || null : null);
+  return handle;
 }

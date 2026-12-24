@@ -69,6 +69,7 @@ const STATIC_ASSETS = [
   './js/api.js',
   './js/league.js',
   './js/leagues.js',
+  './js/invite.js',
   './js/polls.js',
   './js/poll-banner.js',
   './js/operator.js',

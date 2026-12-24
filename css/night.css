@@ -1070,6 +1070,41 @@ body.matchmaking-page header.top-bar h1 { font-size: clamp(1.4rem, 6.4vw, 2.1rem
   .tv-waiting.with-bracket .tv-qr-card { display: none; }
 }
 
+/* The league's invite on the TV (Phase 25): beside "Follow on your phone",
+   with a lime edge and the code in letters, so the two are easy to tell
+   apart. Both sit in one row, so the invite adds no height during a game. */
+.tv-qr-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.tv-qr-cards { display: flex; align-items: stretch; justify-content: center; gap: calc(var(--pad) * 0.8); max-width: 100%; }
+.tv-join-card[hidden], .tv-join-mini[hidden] { display: none; }
+.tv-qr-card.tv-join-card { border: 2px solid var(--neon); }
+.tv-qr-card.tv-join-card .tv-qr { width: clamp(90px, 20vmin, 280px); }
+.tv-join-card em, .tv-join-mini em { display: block; font-style: normal; }
+.tv-join-code { display: block; margin-top: 0.1em; color: var(--neon); font-size: 1.75em; font-weight: 800; letter-spacing: 0.08em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tv-qr-mini.tv-join-mini { opacity: 1; }
+.tv-join-mini .tv-qr { box-shadow: 0 0 0 2px var(--neon); }
+.tv-join-mini .tv-join-code { font-size: 1.5em; letter-spacing: 0.04em; }
+/* With a bracket up it stacks above "follow", which keeps its corner: that's
+   the empty space under the final, so the bracket keeps its full size. With a
+   round-robin table (.with-table) it goes in the other corner, under the
+   table, since the next matches fill the right side. */
+.tv-waiting.with-bracket .tv-qr-cards { position: absolute; right: 0; bottom: 0; flex-direction: column-reverse; align-items: flex-end; justify-content: flex-start; gap: 1.2vmin; }
+.tv-waiting.with-table .tv-qr-cards { left: 0; flex-direction: row-reverse; justify-content: space-between; }
+.tv-waiting.with-bracket .tv-qr-card { position: static; }
+.tv-waiting.with-bracket .tv-qr-card.tv-join-card { font-size: clamp(11px, 1.9vmin, 26px); }
+.tv-waiting.with-bracket .tv-qr-card.tv-join-card .tv-qr { width: clamp(56px, 12vmin, 170px); padding: 0.2em; }
+/* The table's rows spread out to fill the height, so they stop above it, and a
+   long table's letters shrink to what's left: cqh is a hundredth of the
+   height the table and the next matches share. */
+@media (orientation: landscape) and (min-width: 761px) and (min-height: 481px) {
+  .tv.has-invite .tv-bk-rr { container-type: size; }
+  .tv.has-invite .tv-bk-table { align-self: start; height: calc(100% - 17vmin); line-height: 1.25; font-size: min(1em, calc((100cqh - 17vmin) / ((var(--rows) + 1) * 2.35))); }
+}
+/* Not enough width beside the game for two codes: the game comes first. */
+@media (max-aspect-ratio: 13 / 10) { .tv-qr-mini.tv-join-mini { display: none; } }
+/* A phone on its side has no room for it beside a bracket either. */
+@media (max-height: 480px) { .tv-waiting.with-bracket .tv-join-card { display: none; } }
+@media (orientation: portrait), (max-width: 760px) { .tv-qr-cards { flex-direction: column; align-items: center; } }
+
 /* Bottom tabs: Brackets makes six with Admin unlocked, so labels shrink a
    little on narrow phones instead of wrapping. */
 @media (max-width: 899px) {

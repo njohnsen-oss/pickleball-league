@@ -94,7 +94,7 @@ async function browserDecrypt(body, ua) {
   }
   assert.throws(() => P.checkSubscription({ endpoint: phone.subscription.endpoint, keys: { p256dh: 'short', auth: phone.subscription.keys.auth } }), /key/); checks += 1;
   assert.throws(() => P.cleanKinds(['spam']), /at least one/); checks += 1;
-  ok(P.cleanKinds(['results', 'live', 'spam', 'polls']).join() === 'polls,live,results', 'kinds kept in order, unknown dropped');
+  ok(P.cleanKinds(['mine', 'results', 'live', 'spam', 'polls']).join() === 'polls,live,results,mine', 'kinds kept in order, unknown dropped');
 
   // Phase 22: secrets pasted on a phone, with the odd space or line break.
   const pasted = (o) => P.vapidFrom((k) => o[k]);
@@ -145,12 +145,13 @@ async function browserDecrypt(body, ua) {
   ok((await get({ action: 'pushKey' })).publicKey === null, 'still off with only half the pair');
   Object.assign(env, { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: vapid.subject });
   ok((await get({ action: 'pushKey' })).publicKey === vapid.publicKey, 'public key handed out');
-  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live', 'results'], pollsChoice: true })).ok, 'subscribed');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['live', 'results'], pollsChoice: true, mineChoice: true })).ok, 'subscribed');
   ok(store.db.pushSubscriptions.length === 1 && store.db.pushSubscriptions[0].kinds.join() === 'live,results', 'stored with kinds');
-  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'], pollsChoice: true })).kinds.join() === 'results', 'changing kinds');
-  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] })).kinds.join() === 'polls,results', 'a phone on the older page still gets polls');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'], pollsChoice: true, mineChoice: true })).kinds.join() === 'results', 'changing kinds');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'], pollsChoice: true })).kinds.join() === 'results,mine', 'a page that can’t show the personal choice leaves it on');
+  ok((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: ['results'] })).kinds.join() === 'polls,results,mine', 'a phone on the older page still gets polls and news for its owner');
   ok(/at least one/.test((await post({ action: 'pushSubscribe', subscription: phone.subscription, kinds: [] })).error), 'nothing picked is refused');
-  ok((await post({ action: 'pushStatus', endpoint: phone.subscription.endpoint })).kinds.join() === 'polls,results', 'the phone can look up what it gets');
+  ok((await post({ action: 'pushStatus', endpoint: phone.subscription.endpoint })).kinds.join() === 'polls,results,mine', 'the phone can look up what it gets');
   ok((await post({ action: 'pushStatus', endpoint: 'https://web.push.apple.com/someone-else' })).kinds === null, 'a phone this league doesn’t know');
   ok(store.db.pushSubscriptions.length === 1, 'same phone, one row');
   ok(/isn’t supported/.test((await post({ action: 'pushSubscribe', subscription: { ...phone.subscription, endpoint: 'https://example.com/x' }, kinds: ['live'] })).error), 'other sites refused');

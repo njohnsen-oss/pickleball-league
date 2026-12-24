@@ -67,8 +67,9 @@ export function checkSubscription(sub) {
   return { endpoint, p256dh, auth };
 }
 
-// 'polls' (Phase 22) is the "Who's playing?" polls.
-export const PUSH_KINDS = ['polls', 'live', 'results'];
+// 'polls' (Phase 22) is the "Who's playing?" polls. 'mine' (Phase 25) is news
+// for one person: their trial is about to end, or someone offers them a league.
+export const PUSH_KINDS = ['polls', 'live', 'results', 'mine'];
 
 export function cleanKinds(kinds) {
   const list = Array.isArray(kinds) ? kinds.map(String) : [];
@@ -225,7 +226,9 @@ export function resultMessage(game) {
 // Sends one notice to every phone that picked its kind, and forgets phones
 // whose subscription the push service says is gone (404 or 410).
 // `slug` is the league the notices belong to.
-export function createPushSender({ store, env, fetchImpl, nowSec, slug = '' }) {
+// find and forget (Phase 25) take the place of the league's list of phones:
+// personSender below uses them.
+export function createPushSender({ store, env, fetchImpl, nowSec, slug = '', find, forget }) {
   const getEnv = (k) => (typeof env === 'function' ? env(k) : env[k]);
   return async function send(notice) {
     // The site the notice opens; SITE_URL changes it (a test site, a new domain).
@@ -233,7 +236,7 @@ export function createPushSender({ store, env, fetchImpl, nowSec, slug = '' }) {
     const vapid = vapidFrom(getEnv, siteUrl);
     if (!vapid) return { sent: 0, skipped: 'not set up' };
     const message = { ...notice, url: inLeague(notice.url || 'index.html', slug) };
-    const subs = await store.read((tx) => tx.pushSubscriptions(message.kind));
+    const subs = await (find ? find(notice) : store.read((tx) => tx.pushSubscriptions(message.kind)));
     let sent = 0;
     let failed = 0;
     const gone = [];
@@ -248,7 +251,19 @@ export function createPushSender({ store, env, fetchImpl, nowSec, slug = '' }) {
         console.error('push failed: ' + (err && err.message ? err.message : 'error'));
       }
     }));
-    if (gone.length) await store.write(async (tx) => { for (const e of gone) await tx.removePushSubscription(e); });
+    if (gone.length) {
+      if (forget) await forget(gone);
+      else await store.write(async (tx) => { for (const e of gone) await tx.removePushSubscription(e); });
+    }
     return { sent, removed: gone.length, failed };
   };
+}
+
+// Phase 25: sends a notice to one person's phones, whichever leagues they
+// turned notifications on for (each phone once). `phones` is platform-*.js:
+// personPhones(userId) and forgetPhones(endpoints).
+export function createPersonSender({ phones, env, fetchImpl, nowSec }) {
+  return (userId, notice) => createPushSender({
+    env, fetchImpl, nowSec, find: () => phones.personPhones(userId), forget: (gone) => phones.forgetPhones(gone),
+  })(notice);
 }

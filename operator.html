@@ -61,7 +61,19 @@
     <section id="op-main" style="display: none">
       <div class="signin-card">
         <h2>How plans work here</h2>
-        <p class="field-help">No payments yet. Each account and league can be given a plan for free (a comp plan). A league gets the better of its own comp plan and its owner’s plan, and a person’s own plan sets how many leagues they can run and be in. Changes take effect on the next tap.</p>
+        <p class="field-help" id="op-totals"></p>
+        <p class="field-help">No payments yet. Each account and league can be given a plan for free (a comp plan). A league gets the better of its own comp plan and its owner’s plan, and a person’s own plan sets how many leagues they can run and be in. Changes take effect on the next tap. A reason and an end date are optional: with no end date the plan stays until you change it.</p>
+      </div>
+      <!-- Phase 25: find an account or league, and bring back a deleted one -->
+      <div class="signin-card">
+        <label for="op-search">Find an account or league</label>
+        <input type="text" enterkeyhint="search" id="op-search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Name, email or web address" />
+        <p class="field-help" id="op-search-note" role="status"></p>
+      </div>
+      <div class="signin-card" id="op-deleted-card" style="display: none">
+        <h2>Deleted leagues</h2>
+        <p class="field-help">Kept for 30 days, then removed for good. The owner can bring theirs back too.</p>
+        <div id="op-deleted" class="op-list"></div>
       </div>
       <div class="signin-card">
         <h2>Accounts</h2>

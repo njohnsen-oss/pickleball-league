@@ -20,7 +20,7 @@ export function createMemoryStore(seed = {}) {
     gameMeta: {}, // GameId -> { CreatedBy, Source, AddedAt }
     checkins: [], // { PlayerId, Day }
     profiles: clone(seed.profiles || {}), // user id -> { displayName }
-    pushSubscriptions: [], // Phase 18d: { endpoint, p256dh, auth, kinds }
+    pushSubscriptions: [], // Phase 18d: { endpoint, p256dh, auth, kinds, userId }
     usernames: clone(seed.usernames || {}), // user id -> { username, email }
   };
   const nowMs = seed.now || (() => Date.now());
@@ -171,6 +171,7 @@ export function createMemoryStore(seed = {}) {
     async savePushSubscription(sub) {
       db.pushSubscriptions = db.pushSubscriptions.filter((s) => s.endpoint !== sub.endpoint).concat([clone(sub)]);
     },
+    async setPushUser(endpoint, userId) { db.pushSubscriptions.forEach((s) => { if (s.endpoint === endpoint) s.userId = userId; }); },
     async removePushSubscription(endpoint) { db.pushSubscriptions = db.pushSubscriptions.filter((s) => s.endpoint !== endpoint); },
   };
 

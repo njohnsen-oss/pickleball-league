@@ -448,10 +448,18 @@ export function createPgStore(sql, leagueSlug) {
       async savePushSubscription(sub) {
         const L = await league();
         await q`
-          insert into league.push_subscriptions (league_id, endpoint, p256dh, auth, kinds)
-          values (${L}, ${sub.endpoint}, ${sub.p256dh}, ${sub.auth}, ${sub.kinds})
+          insert into league.push_subscriptions (league_id, endpoint, p256dh, auth, kinds, user_id)
+          values (${L}, ${sub.endpoint}, ${sub.p256dh}, ${sub.auth}, ${sub.kinds}, ${sub.userId || null})
           on conflict (league_id, endpoint) do update
-            set p256dh = excluded.p256dh, auth = excluded.auth, kinds = excluded.kinds, updated_at = now()`;
+            set p256dh = excluded.p256dh, auth = excluded.auth, kinds = excluded.kinds, user_id = excluded.user_id, updated_at = now()`;
+      },
+
+      // Whose phone it is (Phase 25), for notices meant for one person.
+      async setPushUser(endpoint, userId) {
+        const L = await league();
+        await q`
+          update league.push_subscriptions set user_id = ${userId}
+          where league_id = ${L} and endpoint = ${endpoint} and user_id is distinct from ${userId}`;
       },
 
       async removePushSubscription(endpoint) {

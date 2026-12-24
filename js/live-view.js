@@ -408,6 +408,7 @@ function renderTvBracket() {
   const host = $('tv-bk');
   const br = tvBracket && tvBracket.bracket;
   $('tv-waiting').classList.toggle('with-bracket', Boolean(br));
+  $('tv-waiting').classList.toggle('with-table', Boolean(br && br.format === 'roundrobin'));
   host.hidden = !br;
   if (!br) return;
   const label = (e) => entrantLabel(e, firstName);
@@ -419,7 +420,7 @@ function renderTvBracket() {
   let body;
   if (br.format === 'roundrobin') {
     const table = roundRobinStandings(br);
-    body = '<div class="tv-bk-rr"><table class="tv-bk-table"><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>+/−</th></tr></thead><tbody>'
+    body = `<div class="tv-bk-rr" style="--rows:${table.length}">` + '<table class="tv-bk-table"><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>+/−</th></tr></thead><tbody>'
       + table.map((r, i) => { const e = bracketEntrant(br, r.id); return `<tr><td>${i + 1}</td><td><i style="--c:${escapeHtml(e.color || 'transparent')}"></i>${escapeHtml(label(e))}</td><td>${r.wins}-${r.losses}</td><td>${r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}${Math.abs(r.diff)}</td></tr>`; }).join('')
       + '</tbody></table>'
       + `<div class="tv-bk-col"><span>${next.length ? 'Up next' : 'All matches played'}</span><div class="tv-bk-list">${next.slice(0, 6).map((m) => tvBracketMatchHtml(br, m)).join('')}</div></div></div>`;
@@ -439,6 +440,37 @@ setInterval(() => {
   if (screen === 'waiting' && document.visibilityState === 'visible') refreshTvBracket();
 }, TV_BRACKET_REFRESH_MS);
 refreshTvBracket();
+
+// ---------- the league's invite (Phase 25) ----------
+// A second QR code, to join the league, beside "Follow on your phone": only
+// while the owner has it switched on (Leagues page). The backend hands the
+// code over only then, so this just draws what it gets. Checked every 30 s,
+// so a new code, or turning it off, reaches the TV by itself.
+const TV_INVITE_REFRESH_MS = 30000;
+let tvInvite = '';
+
+function showTvInvite(code) {
+  if (code === tvInvite) return;
+  tvInvite = code;
+  const svg = code ? inviteQrSvg(code, 'QR code to join this league') : '';
+  ['tv-join-wait', 'tv-join-live'].forEach((id) => {
+    const el = $(id);
+    el.hidden = !svg;
+    el.querySelector('.tv-qr').innerHTML = svg;
+    el.querySelector('.tv-join-code').textContent = svg ? code : '';
+  });
+  tv.classList.toggle('has-invite', Boolean(svg));
+}
+
+async function refreshTvInvite() {
+  if (VIEW_TRY || typeof inviteQrSvg !== 'function') return;
+  try {
+    showTvInvite(cleanInviteCode(((await apiGet('getTvInvite')) || {}).code));
+  } catch (err) {
+    // An older backend has none. Offline: leave what's up, it's still right.
+    if (/Unknown action/i.test(err.message)) showTvInvite('');
+  }
+}
 
 function renderWaiting(live, state) {
   $('tv-waiting-title').textContent = lastError && !lastOkAt ? 'Can’t reach the league yet' : 'No game on right now';
@@ -544,5 +576,9 @@ if (!qr) document.querySelectorAll('.tv-qr-card, .tv-qr-mini').forEach((el) => {
 setInterval(() => { updateClock(); renderSync(); }, 1000);
 updateClock();
 requestWakeLock();
-if (typeof APPS_SCRIPT_URL !== 'undefined' && APPS_SCRIPT_URL) poll();
+if (typeof APPS_SCRIPT_URL !== 'undefined' && APPS_SCRIPT_URL) {
+  poll();
+  refreshTvInvite();
+  setInterval(() => { if (document.visibilityState === 'visible') refreshTvInvite(); }, TV_INVITE_REFRESH_MS);
+}
 if (VIEW_TRY) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'js/try-effects.js' }));

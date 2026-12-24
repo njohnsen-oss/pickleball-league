@@ -41,6 +41,7 @@ Leagues page > "Sign in as a test account". No email or password.
   Downgraded Owner   had Pro, Free now; runs 3 leagues, so 1 is open and
                  2 are read-only
   Downgraded Player  had Pro, Free now; in 2 leagues, plays in 1
+  Trial Owner    runs 1 league; its 14 days of Pro end in about 2 days
 "Switch test account" on the Leagues page changes who you are.
 
 
@@ -90,6 +91,34 @@ Leagues page > "Sign in as a test account". No email or password.
 18. Test Operator > Plan switcher: give Downgraded Owner Pro, and all three
     leagues open again as they were.
 
+19. Trial Owner > Leagues: "It ends Saturday" (or whichever day), and what
+    pauses then. Any other page: the same news in a strip under the banner.
+20. Any owner > Leagues > Invite: a QR code beside the code. Turn "The
+    invite is on" off: the code, link and QR code stop working. On again:
+    the same code works. "Make a new code" ends the old one.
+21. Same place > "Show the QR code on the live TV screen" (off until you
+    turn it on). Open the TV screen (Live > Put it on a TV): "Scan to join
+    the league" beside "Scan to follow on your phone", between games and
+    during them. A new code, or turning it off, reaches the TV within a
+    minute. Scan it with a phone that isn't signed in: it says which league,
+    and comes back to joining after you sign in.
+22. Leagues > Start a league: the web address fills in from the name. Type
+    "freightwise": taken, and a free one is offered. Pick a time zone.
+    Settings changes the time zone later; the address stays.
+23. Any owner but FreightWise's > "Archive or delete this league":
+    - Archive: a badge, a strip on every page, nothing saves, and it uses no
+      spot on the plan. Open it again: all as before.
+    - Delete: type the name, and it's gone for everyone. "Recently deleted"
+      under Your leagues brings it back, with everything in it.
+    Test Operator on FreightWise: no such section.
+24. Any owner or admin > "Activity: who changed what": the last changes,
+    newest first, by name (or "Admin passcode").
+25. Pro Owner > Hand over this league > Pat Player. Switch to Pat Player and
+    open any page: a strip says Pro Owner wants to hand them the league.
+26. Test Operator > Plan switcher: give someone a plan, then a reason and a
+    last day under it. Search by name, email or web address. A deleted
+    league shows at the top with "Bring back".
+
 Leagues past a plan's limit (Phase 24)
 - When: an account's plan drops, or its trial ends. The league function
   sorts the account's leagues out on the next visit; no job runs.
@@ -120,6 +149,24 @@ Handing a league over (Phase 24)
 - Deleting an account hands its leagues to the longest-serving admin with
   room; with none, the league waits for the operator to pick an owner.
 
+Closing a league (Phase 25)
+- Only its owner, never FreightWise. An offer to hand it over ends with it.
+- Archived: read-only for everyone, and it uses no spot in anyone's plan,
+  so an owner on Free can archive one league and start another. Opening it
+  again needs a free spot. The one archived last can be opened right away;
+  switching back and forth between several is held to once every 30 days,
+  like the pick above.
+- Deleted: hidden at once. The owner or the operator can bring it back for
+  30 days (CLOSED_DAYS in leagues.js), then it's removed for good; nightly
+  backups hold it for 30 days more. With no free spot it comes back
+  archived.
+
+Notices for one person (Phase 25)
+- A trial with 3 days left, then 1 day; and a league offered to you. On
+  phones with notifications on, signed in, in any league. Settings >
+  Notifications > "News for you" turns them off.
+- 9 AM to 8 PM by the league's clock. Each trial reminder goes out once.
+
 Plan table (Leagues page, bottom):
                   Free   Lite   Pro          Club
   Players          12     30     60           unlimited
@@ -140,7 +187,6 @@ Plan table (Leagues page, bottom):
 - Weekly and monthly recaps: the Leagues page says they're included on
   Pro and Club; nothing is built or sent yet (Phase 6).
 - A league over its new player cap keeps everyone; nobody new can be added.
-- Trial reminders 3 days and 1 day before the end, by banner or notice.
 - The watch app, Shortcut and Slack post stay on FreightWise (no league
   named = FreightWise), as planned.
 - No prices, Stripe or checkout anywhere.
