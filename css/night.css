@@ -710,6 +710,14 @@ body.matchup-page header.top-bar h1 { font-size: 1.45rem; line-height: 1.15; }
 .live-color-chip .live-dot { width: 12px; height: 12px; margin-right: 0; }
 .live-color-chip-edit { margin-left: auto; color: var(--mist); font-weight: 600; }
 @media (max-width: 350px) { .live-color-chip { gap: 5px; padding: 0 6px; font-size: 0.7rem; } }
+/* On the smallest phones a player's spot showed one letter of the name, and
+   the longest color names were cut (Phase 28). */
+@media (max-width: 370px) { .live-lineup .slot-name { gap: 4px; padding-left: 4px; padding-right: 4px; } }
+@media (max-width: 350px) {
+  .live-lineup .slot-name .live-avatar { width: 20px; height: 20px; font-size: 0.5rem; }
+  .live-slot-name { font-size: 0.74rem; }
+  .live-swatch { padding: 0 1px; font-size: 0.62rem; }
+}
 /* Scoring on a phone: Undo, TV, Lineup and Discard were wider than the
    screen together, so Discard hung over the edge and the page slid sideways
    (Phase 28). On the smallest phones Undo takes a line of its own. */
@@ -971,6 +979,7 @@ body.matchmaking-page header.top-bar h1 { font-size: clamp(1.4rem, 6.4vw, 2.1rem
 
 #bk-create-view h2 { margin: 0 0 12px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
 #bk-create-view .toggle-group button { font-size: 0.86rem; padding-left: 6px; padding-right: 6px; }
+@media (max-width: 350px) { #bk-create-view .toggle-group button { font-size: 0.74rem; padding-left: 3px; padding-right: 3px; } }
 .bk-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .bk-switch-row[hidden] { display: none; }
 .bk-switch-row span { display: flex; flex-direction: column; gap: 2px; }
