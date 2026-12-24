@@ -374,6 +374,9 @@ body.wr-open { overflow: hidden; }
   .wr-change-bars i.on { height: 11px; }
   .wr-calendar { gap: 2px 4px; }
   .wr-calendar li { max-width: 38px; max-height: 38px; }
+  .wr-story.is-recap .wr-pairs { gap: 9px; }
+  .wr-story.is-recap .wr-pairs li { row-gap: 4px; }
+  .wr-story.is-recap .wr-pair-track { height: 14px; }
   .wr-story.is-recap .wr-net ul { gap: 6px; }
   .wr-story.is-recap .wr-net-half { height: 17px; }
 }
