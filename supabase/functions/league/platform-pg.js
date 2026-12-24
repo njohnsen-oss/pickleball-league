@@ -377,6 +377,30 @@ export function createPgPlatformStore(sql) {
         on conflict (key) do update set value = excluded.value where league.app_text.value <> excluded.value`;
     },
 
+    // ---- Phase 27: weekly and monthly recaps ----
+    async recaps(leagueId) {
+      const rows = await sql`select kind, key, games, players, built_at from league.recaps where league_id = ${leagueId}`;
+      return rows.map((r) => ({ kind: r.kind, key: r.key, games: r.games, players: r.players, builtAt: iso(r.built_at) }));
+    },
+    async recap(leagueId, kind, key) {
+      const rows = await sql`select kind, key, games, players, mark, data, built_at from league.recaps where league_id = ${leagueId} and kind = ${kind} and key = ${key}`;
+      const r = rows[0];
+      return r ? { kind: r.kind, key: r.key, games: r.games, players: r.players, mark: r.mark, data: r.data || null, builtAt: iso(r.built_at) } : null;
+    },
+    // True for the one run that saved it, so only that one sends the notice.
+    async addRecap(leagueId, row) {
+      const rows = await sql`
+        insert into league.recaps (league_id, kind, key, games, players, mark, data)
+        values (${leagueId}, ${row.kind}, ${row.key}, ${row.games}, ${row.players}, ${row.mark}, ${sql.json(row.data)})
+        on conflict (league_id, kind, key) do nothing returning key`;
+      return rows.length > 0;
+    },
+    async saveRecap(leagueId, row) {
+      await sql`
+        update league.recaps set games = ${row.games}, players = ${row.players}, mark = ${row.mark}, data = ${row.data ? sql.json(row.data) : null}
+        where league_id = ${leagueId} and kind = ${row.kind} and key = ${row.key}`;
+    },
+
     // ---- Phase 20: "Who's playing?" polls ----
     async linkedPlayerName(leagueId, userId) {
       const rows = await sql`select name from league.players where league_id = ${leagueId} and user_id = ${userId} limit 1`;

@@ -39,6 +39,12 @@ export function createMemoryStore(seed = {}) {
     },
     async rallyCount() { return db.rallies.length; },
     async gameRallies(gameId) { return clone(db.rallies.filter((r) => r.GameId === gameId).sort((a, b) => a.Seq - b.Seq)); },
+    async rallyLogs(gameIds) {
+      const out = {};
+      db.rallies.forEach((r) => { if (gameIds.indexOf(r.GameId) !== -1) (out[r.GameId] = out[r.GameId] || []).push(clone(r)); });
+      Object.values(out).forEach((rows) => rows.sort((a, b) => a.Seq - b.Seq));
+      return out;
+    },
     async teams() { return clone(db.teams); },
     async brackets() { return clone(db.brackets); },
     async settings() { return clone(db.settings); },
