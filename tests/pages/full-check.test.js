@@ -189,6 +189,30 @@ async function signInAs(p, label) {
     await p.waitForTimeout(600);
     out.addedOnce = [(await p.textContent('#status')).trim(), await p.locator('#active-body tr', { hasText: 'Robin Twotap' }).count()];
 
+    // The practice copy with the TV page open in another tab: a new game and
+    // its points show up there by themselves, within a few seconds.
+    const tv = await ctx.newPage();
+    await tv.goto(BASE + 'live-view.html');
+    await tv.waitForFunction(() => document.getElementById('tv').dataset.screen === 'waiting', null, { timeout: 20000 });
+    await p.goto(BASE + 'live-game.html');
+    await p.waitForSelector('#live-player-grid .player-chip');
+    await p.click('#live-format button[data-format="Singles"]');
+    for (const n of ['Sam Price', 'Jamie Tate']) {
+      await p.click(`#live-player-grid .player-chip[data-player="${n}"]`);
+      await p.waitForTimeout(350);
+      if (await p.isVisible('#live-color-done')) { await p.click('#live-color-done'); await p.waitForTimeout(350); }
+    }
+    await p.click('#live-start');
+    await p.waitForFunction(() => document.getElementById('live-point').offsetParent && !document.getElementById('live-point').disabled, null, { timeout: 15000 });
+    await p.waitForTimeout(4700);
+    await p.click('#live-point');
+    const tapped = Date.now();
+    out.practiceTv = await tv.waitForFunction(() => /1/.test(document.getElementById('tv-call').textContent), null, { timeout: 15000 }).then(() => (Date.now() - tapped < 4000 ? 'followed' : 'late'), () => 'never');
+    await tv.close();
+    p.once('dialog', (d) => d.accept());
+    await p.click('#live-discard');
+    await p.waitForTimeout(600);
+
     // Close one match and open the next right away: it stays open.
     await signInAs(p, 'Test Operator');
     await p.goto(BASE + 'brackets.html?new=1');
@@ -210,7 +234,7 @@ async function signInAs(p, label) {
     claimAgain: (v) => v[0] === true && /run out/.test(v[1]),
     afterLockout: 'mock-only', afterWrong: null,
     backTo: (v) => /\/log-game\.html\?a=1$/.test(v[0]) && /\/index\.html$/.test(v[1]) && /\/index\.html$/.test(v[2]),
-    roleBackTo: true, addedOnce: ['Added Robin Twotap.', 1], unlockedByRole: /signed in as an admin/, sheetStays: true,
+    roleBackTo: true, addedOnce: ['Added Robin Twotap.', 1], unlockedByRole: /signed in as an admin/, practiceTv: 'followed', sheetStays: true,
     errors: [],
   });
 })().catch((e) => { console.error(e); process.exit(1); });
