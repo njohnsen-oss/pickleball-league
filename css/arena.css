@@ -499,7 +499,7 @@ button[data-offline-disabled] { opacity: 0.45; }
 .member-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .member-actions select, .member-row select { min-height: 40px; }
 .op-league { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; border: 1px solid var(--pb-border, var(--line)); border-radius: 14px; }
-.op-row select { max-width: 100%; }
+.op-row select, .op-row > .member-actions { max-width: 100%; }
 .leagues-page h3 { margin: 18px 0 6px; font-size: 1rem; }
 .leagues-page .button-row { flex-wrap: wrap; }
 .leagues-page select { display: block; width: 100%; min-height: 46px; margin-top: 6px; box-sizing: border-box; }
