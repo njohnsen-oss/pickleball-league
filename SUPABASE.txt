@@ -358,3 +358,55 @@ Order to ship (TEST first, then live only when Noah says):
   6. merge the pull request, so the pages come after the server
 To undo: point the function back at the last release. The new columns and
 tables can stay; the function before this one doesn't read them.
+
+15. THE OVERNIGHT CHECK (PHASE 31)
+----------------------------------
+(14 is the weekly and monthly recaps, still on their own branch.)
+What the league function does differently. The answers keep their shape, so
+old pages, the phone apps, the watch and the Shortcut go on working.
+  Plans     Live scoring is refused on Free however the game is sent; a game
+            that was going when the plan ended can still be finished.
+            A bracket takes its spot in the month before it's made and gives
+            it back if it can't be. Leagues started or joined in the same
+            moment wait for each other (one lock per person), so the
+            database's own limits see them all.
+            The free trial starts in the same transaction as the league.
+  Saves     A Save's receipt number is known for 30 days (it was 10 minutes).
+            league.request_results keeps the game only, not the standings.
+            A notice goes out for a game this request saved, whatever its
+            number: g12 comes back after an undo.
+  Refused   League codes: 5 wrong ones in 10 minutes from one address, then a
+            2-minute wait. Dates before 2000 or more than 36 hours ahead.
+            A bracket with parts the pages don't expect.
+  Tries     league.passcode_tries has three kinds of key: a plain hash for
+            passcodes, s... for sign-in and invite codes, g... for league
+            codes. Settings counts the first kind only. An IPv6 address
+            counts by its network (/64).
+Proven on a real Postgres, with requests sent in the same moment; the rest is
+in tests/unit/overnight-server.test.js.
+Shipping it, live only when Noah says go, all in one sitting:
+  1. push the branch. The function loads its code from the public repo, so it
+     has to be there first. The fixes can be read from then on, so go
+     straight on to 2 (the tests on GitHub run meanwhile).
+  2. deploy the league function (it needs nothing new in the database, and a
+     game that's being scored carries on)
+  3. select league.take_snapshot(); then the migration phase31_tidy_up: the
+     nightly clean-up gets past a deleted league that has a live-scored game.
+     It can go before or after the function, and before or after the recaps'
+     migration. Check: select league.tidy_up();
+  4. merge the pull request once GitHub's tests pass. The pages come last, and
+     work with either function.
+  TEST gets this with the recaps, not by itself: its function carries the
+  recaps and the phone apps' version check.
+What people have in between: old pages with the new function work as before,
+and show its new messages where an error always showed. A phone gets the new
+pages the next time it opens one; a TV or a scorer that stays open looks every
+30 minutes and reloads between games.
+To undo, any step by itself and in any order (tried on a real Postgres, with a
+game going):
+  pages      revert the merge. Phones follow the same way.
+  function   deploy the one line that loads the release before (71bb55a). It
+             reads everything the new one saved.
+  database   run the league.tidy_up() of 20261224033000_phase25_plan_gaps.sql
+             again with "create or replace". The clean-up then stops at such
+             a league again; nothing else notices.

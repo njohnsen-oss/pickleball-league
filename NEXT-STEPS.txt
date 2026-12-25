@@ -83,12 +83,12 @@ Setup (Node 22 and GitHub CLI signed in as Noah):
   cd pickleball-league/tests && npm ci && npx playwright install chromium
 
 Every change:
-  1. git switch -c phase-30-what-it-is      (one branch per chunk of work)
+  1. git switch -c phase-32-what-it-is      (one branch per chunk of work)
   2. Make the change. Add or update tests for it (tests/unit or tests/pages).
   3. cd tests && npm test                    (all must pass)
      node run-all.js <word>                  (just the tests matching <word>)
      SHOTS=1 node pages/<name>.test.js       (saves screenshots for previews)
-  4. git commit -m "Phase 30: <what changed>"
+  4. git commit -m "Phase 32: <what changed>"
   5. git push -u origin HEAD, then open a pull request.
   6. Show Noah: what changed in 3 lines, a preview link and the PR. Compare the
      branch with main first and name anything that would be replaced (rule 15).
@@ -176,7 +176,8 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                   js/api.js in pickleballLastOnlineAt); buttons marked
                   data-needs-connection turn off while offline; the scorer
                   saves by itself once back online if Save failed for lack
-                  of a connection; html.installed-app + .installed-only for
+                  of a connection (Phase 31: it also tries again on a timer
+                  and after a reload, for Wi-Fi without internet); html.installed-app + .installed-only for
                   notes shown only in the home-screen app.
   Installing as an app (PWA, Phase 18; real-phone checks in PWA-TESTING.txt):
                   manifest.json (id stays index.html
@@ -275,6 +276,16 @@ E. GOTCHAS ALREADY LEARNED
 - A page test that loads the app BEFORE pointing it at the fake backend will
   hit the live league: set localStorage first (see the manifest.json trick in
   tests/pages/tv-sync.test.js) or use routeFakeBackend().
+- Every page has a content policy (Phase 31): only the site's own script files
+  run. No inline <script>, no onclick="..." in a page or in HTML built by a
+  script; use a file and addEventListener. It's the net under the escaping:
+  still show every name, score or label from the server as text.
+- Google's font link is media="print" with data-late-font, and
+  js/late-fonts.js turns it on when it's there. A plain stylesheet link to
+  another site keeps the page blank for as long as that site takes.
+- Things that count against one person's plan take a lock first
+  (oneAtATime in platform-pg.js). Counting and then adding in two steps let
+  requests sent in the same moment all through.
 - Provisional players (few games) never appear on the leaderboard podium.
 - The repo is public: no secrets, passcodes, personal emails or sheet IDs in it.
 
