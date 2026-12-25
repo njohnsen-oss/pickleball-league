@@ -28,7 +28,7 @@ B. The TEST project (SUPABASE.txt part 10)
 2. THE TEST ACCOUNTS
 --------------------
 Leagues page > "Sign in as a test account". No email or password.
-  Test Operator  Club, the operator: plan switcher, owns FreightWise copy
+  Test Operator  Club, the operator: plan switcher, owns the founding league
   Free Owner     Free; owns a Free league with 11 players; trial used up
   Lite Owner     Lite; owns a public Lite league
   Pro Owner      Pro; owns a private Pro league with an admin, a scorer
@@ -105,12 +105,12 @@ Leagues page > "Sign in as a test account". No email or password.
 22. Leagues > Start a league: the web address fills in from the name. Type
     "freightwise": taken, and a free one is offered. Pick a time zone.
     Settings changes the time zone later; the address stays.
-23. Any owner but FreightWise's > "Archive or delete this league":
+23. Any owner but the founding league's > "Archive or delete this league":
     - Archive: a badge, a strip on every page, nothing saves, and it uses no
       spot on the plan. Open it again: all as before.
     - Delete: type the name, and it's gone for everyone. "Recently deleted"
       under Your leagues brings it back, with everything in it.
-    Test Operator on FreightWise: no such section.
+    Test Operator on the founding league: no such section.
 24. Any owner or admin > "Activity: who changed what": the last changes,
     newest first, by name (or "Admin passcode").
 25. Pro Owner > Hand over this league > Pat Player. Switch to Pat Player and
@@ -132,7 +132,7 @@ Leagues past a plan's limit (Phase 24)
   plans.js).
 - An upgrade, leaving a league or handing one over opens the rest again
   by itself. Nothing is ever deleted.
-- FreightWise never closes: it's Club by itself, the function skips it by
+- The founding league never closes: it's Club by itself, the function skips it by
   name, and the database refuses to close a comped league.
 - Leagues you're only a member of: past "leagues you can be in" you can
   see them all but log games only in the ones you keep. The open league
@@ -150,7 +150,8 @@ Handing a league over (Phase 24)
   room; with none, the league waits for the operator to pick an owner.
 
 Closing a league (Phase 25)
-- Only its owner, never FreightWise. An offer to hand it over ends with it.
+- Only its owner, never the founding league. An offer to hand it over ends
+  with it.
 - Archived: read-only for everyone, and it uses no spot in anyone's plan,
   so an owner on Free can archive one league and start another. Opening it
   again needs a free spot. The one archived last can be opened right away;
@@ -187,6 +188,6 @@ Plan table (Leagues page, bottom):
 - Weekly and monthly recaps: the Leagues page says they're included on
   Pro and Club; nothing is built or sent yet (Phase 6).
 - A league over its new player cap keeps everyone; nobody new can be added.
-- The watch app, Shortcut and Slack post stay on FreightWise (no league
-  named = FreightWise), as planned.
+- The watch app, Shortcut and Slack post stay on the founding league (no
+  league named = that one), as planned.
 - No prices, Stripe or checkout anywhere.

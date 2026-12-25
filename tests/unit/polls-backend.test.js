@@ -55,7 +55,7 @@ function fakeAuth() {
     .map(([t, m]) => PO.shortTimeLabel(t, m)).join(' | ');
   ok(short === '2 to 4 PM | 5:30 to 7 PM | 5:30 to 7:30 PM | 11 AM to 1 PM | 11:30 AM to 12:30 PM | 12 to 1 PM | 9:15 to 10 AM | 11 PM to 1 AM | 10 PM to 12 AM | 12 to 1 AM', 'short times for a notice: ' + short);
 
-  // The world: FreightWise, plus a new league with an owner, admin, scorer, player.
+  // The world: the founding league, plus a new league with an owner, admin, scorer, player.
   let clock = Date.parse('2026-12-22T15:00:00Z'); // 9 AM in Chicago
   const now = () => new Date(clock);
   const hours = (h) => { clock += h * 60 * 60 * 1000; };
@@ -175,18 +175,18 @@ function fakeAuth() {
   }
   ok(/10 open polls/.test(err(await post({ ...ask, session: owner.token, date: '2027-01-25' }))), 'an 11th open poll waits');
 
-  // 9. FreightWise: a signed-in player linked to a player there can answer.
+  // 9. The founding league: a signed-in player linked to a player there can answer.
   const fw = await pstore.leagueBySlug('freightwise');
   const fwPoll = await pstore.createPoll({ leagueId: fw.id, createdBy: null, date: '2027-01-12', startTime: '17:00', minutes: 120, note: '', closesAt: new Date(PO.zonedToUtcMs('2027-01-12', '17:00', tz)).toISOString() });
   const fwPlayer = auth.add('fw.player@example.com');
-  ok(/pick which player/.test(err(await post({ action: 'answerPoll', session: fwPlayer.token, pollId: fwPoll.id, answer: 'yes' }))), 'FreightWise: not linked yet');
+  ok(/pick which player/.test(err(await post({ action: 'answerPoll', session: fwPlayer.token, pollId: fwPoll.id, answer: 'yes' }))), 'the founding league: not linked yet');
   const fwPlayers = await storeFor('freightwise').read((t) => t.players());
   await storeFor('freightwise').write((t) => t.linkPlayer(fwPlayers[0].PlayerId, fwPlayer.id));
   r = await post({ action: 'answerPoll', session: fwPlayer.token, pollId: fwPoll.id, answer: 'yes' });
-  ok(r.ok && r.poll.yes[0] === 'Avery Test', 'FreightWise: a linked player answers');
+  ok(r.ok && r.poll.yes[0] === 'Avery Test', 'the founding league: a linked player answers');
   const fwList = await post({ action: 'getPolls' });
-  ok(fwList.polls.length === 1 && fwList.canAnswer === false && fwList.signedIn === false && fwList.polls[0].createdBy === 'A league admin', 'FreightWise is public: visitors see the count');
-  ok(/owner or an admin/.test(err(await post({ action: 'createPoll', session: fwPlayer.token, date: '2027-01-13', startTime: '17:00', minutes: 60 }))), 'FreightWise: a player can’t start one');
+  ok(fwList.polls.length === 1 && fwList.canAnswer === false && fwList.signedIn === false && fwList.polls[0].createdBy === 'A league admin', 'the founding league is public: visitors see the count');
+  ok(/owner or an admin/.test(err(await post({ action: 'createPoll', session: fwPlayer.token, date: '2027-01-13', startTime: '17:00', minutes: 60 }))), 'the founding league: a player can’t start one');
 
   // 10. A push that fails doesn't stop the poll.
   const failing = createPlatform({ store: pstore, leagueHandler, auth, now, notifyLeague: async () => { throw new Error('push service down'); } });

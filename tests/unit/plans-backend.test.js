@@ -59,16 +59,16 @@ function fakeAuth() {
   const ok = (cond, label) => { assert.ok(cond, label); checks += 1; };
   const err = (res) => (res && res.error) || '';
 
-  // FreightWise: the founding league, public, comped Club, run with passcodes.
+  // The founding league: public, comped Club, run with passcodes.
   pstore.seedLeague({ slug: 'freightwise', name: 'Test Founding League', isPublic: true, compPlan: 'club', ratingSystem: 'both' });
   for (const name of ['Avery Test', 'Blake Test', 'Casey Test', 'Drew Test']) {
     ok(!err(await post({ action: 'addPlayer', passcode: A, name })), 'passcode adds ' + name + ' with no league named');
   }
-  ok((await get({ action: 'getLeaderboard' })).length === 4, 'a read with no league goes to FreightWise, no sign-in');
+  ok((await get({ action: 'getLeaderboard' })).length === 4, 'a read with no league goes to the founding league, no sign-in');
   const fwGame = { action: 'logGame', passcode: S, date: now().toISOString(), format: 'Doubles', sideAPlayers: ['Avery Test', 'Blake Test'], sideBPlayers: ['Casey Test', 'Drew Test'], scoreA: 11, scoreB: 7 };
-  ok(!err(await post(fwGame)), 'scorer passcode still logs a FreightWise game');
+  ok(!err(await post(fwGame)), 'scorer passcode still logs a founding league game');
   const fwInfo = await post({ action: 'leagueInfo' });
-  ok(fwInfo.plan === 'club' && fwInfo.comped && fwInfo.ratingSystem === 'both' && fwInfo.isDefault, 'FreightWise is Club, comped, both ratings');
+  ok(fwInfo.plan === 'club' && fwInfo.comped && fwInfo.ratingSystem === 'both' && fwInfo.isDefault, 'the founding league is Club, comped, both ratings');
 
   // 1. A new account starts a league: private, 14 days of Pro, owner is a player.
   const owner = auth.add('owner@example.com');
@@ -87,8 +87,8 @@ function fakeAuth() {
   ok(/private/.test(err(await get({ action: 'getPlayers', league: L }, stranger.token))), 'a signed-in non-member can’t read it either');
   ok((await post({ action: 'leagueInfo', league: L, session: stranger.token })).locked === true, 'league info for a non-member only says it’s locked');
 
-  // 3. Passcodes never work outside FreightWise.
-  ok(/only work in the FreightWise/.test(err(await post({ action: 'addPlayer', league: L, passcode: A, name: 'Sneaky Test' }))), 'admin passcode refused in a new league');
+  // 3. Passcodes never work outside the founding league.
+  ok(/only work in the Pickleballers league/.test(err(await post({ action: 'addPlayer', league: L, passcode: A, name: 'Sneaky Test' }))), 'admin passcode refused in a new league');
 
   // 4. Joining with the code; join limits come from the person's own plan.
   const pat = auth.add('pat@example.com');

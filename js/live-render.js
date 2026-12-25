@@ -456,7 +456,7 @@ function fireConfetti(canvas, count = 90, palette = null) {
 function liveViewUrl() {
   const url = new URL('live-view.html', window.location.href);
   if (typeof APPS_SCRIPT_URL !== 'undefined' && APPS_SCRIPT_URL) url.searchParams.set('api', APPS_SCRIPT_URL);
-  // The link says which league it is (Phase 25), FreightWise too (Phase 28):
+  // The link says which league it is (Phase 25), the founding one too (Phase 28):
   // a phone that scans it opens that league, not the one it looked at last.
   if (typeof currentLeagueSlug === 'function') url.searchParams.set('league', currentLeagueSlug() || DEFAULT_LEAGUE_SLUG);
   return url.toString();

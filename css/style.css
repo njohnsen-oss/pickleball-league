@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 
 :root {
-  /* FreightWise brand palette — see brand-guidelines.md.
+  /* The base palette.
      Raw brand values first, then the app roles they fill, so a brand refresh
      is a one-line change here rather than a hunt through the stylesheet. */
   --midnight: #0E125B;

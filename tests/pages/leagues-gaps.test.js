@@ -43,21 +43,21 @@ const pathOf = (p, sel) => p.getAttribute(sel + ' path', 'd');
   p.on('dialog', (d) => d.accept());
 
   // 1. An invite opened signed out says which league, and comes back to it.
-  await p.goto(BASE + 'leagues.html?api=demo&join=FWTEST');
+  await p.goto(BASE + 'leagues.html?api=demo&join=PBTEST');
   await p.waitForSelector('#invited', { state: 'visible', timeout: 40000 });
-  check('an invite says which league it’s for', /^Join Practice FreightWise$/.test(await p.textContent('#invited-name')));
+  check('an invite says which league it’s for', /^Join Practice Pickleballers$/.test(await p.textContent('#invited-name')));
   await p.click('#invited a');
   await p.waitForSelector('#join-note', { state: 'visible', ...T });
   await p.fill('#signin-email', 'invited.person@example.com');
   await p.click('#send-code-btn');
   await p.waitForSelector('#code-step', { state: 'visible', ...T });
   await p.fill('#signin-code', '000000');
-  await Promise.all([p.waitForURL(/leagues\.html\?join=FWTEST/, T), p.click('#verify-code-btn')]);
+  await Promise.all([p.waitForURL(/leagues\.html\?join=PBTEST/, T), p.click('#verify-code-btn')]);
   await p.waitForSelector('#join-step', { state: 'visible', ...T });
-  check('signing in leads back to joining it', /Joining Practice FreightWise/.test(await p.textContent('#join-league-name')));
+  check('signing in leads back to joining it', /Joining Practice Pickleballers/.test(await p.textContent('#join-league-name')));
   await p.fill('#join-player', 'Ivy Invited');
   await reloaded(p, () => p.click('#join-league-btn'));
-  await says(p, /You’re in Practice FreightWise/);
+  await says(p, /You’re in Practice Pickleballers/);
   check('joined, and the address no longer asks to', !/join=/.test(p.url()), p.url());
   await p.goto(BASE + 'signin.html');
   await p.waitForSelector('#account-step', { state: 'visible', ...T });
@@ -157,9 +157,9 @@ const pathOf = (p, sel) => p.getAttribute(sel + ' path', 'd');
   await p.waitForSelector('#manage-league', { state: 'visible', ...T });
   const founding = await p.evaluate(async () => {
     const ask = (action, more) => apiPost(action, more || {}).then(() => 'done', (e) => e.message);
-    return { archive: await ask('archiveLeague'), del: await ask('deleteLeague', { confirmName: 'Practice FreightWise' }) };
+    return { archive: await ask('archiveLeague'), del: await ask('deleteLeague', { confirmName: 'Practice Pickleballers' }) };
   });
-  check('FreightWise: no close section, and refused if asked anyway', !(await p.isVisible('#close-league')) && /founding league/.test(founding.archive) && /founding league/.test(founding.del), founding);
+  check('the founding league: no close section, and refused if asked anyway', !(await p.isVisible('#close-league')) && /founding league/.test(founding.archive) && /founding league/.test(founding.del), founding);
 
   // 9. The plan switcher: a reason and last day, search, deleted leagues.
   await p.click('#operator-link');
@@ -176,7 +176,7 @@ const pathOf = (p, sel) => p.getAttribute(sel + ' path', 'd');
   await p.selectOption('select[aria-label="Comp plan for Free Owner"]', 'club');
   await opSays(/Free Owner: plan saved/);
   check('and stay when only the plan changes', /Helping us test · until Jan 31, 2099/.test(await row()), await row());
-  check('the founding league has no end date to set', (await p.locator('input[aria-label="Last day for Practice FreightWise"]').count()) === 0);
+  check('the founding league has no end date to set', (await p.locator('input[aria-label="Last day for Practice Pickleballers"]').count()) === 0);
   await p.fill('#op-search', 'free.owner@');
   check('search finds an account and their league', (await p.locator('#op-accounts .op-row').count()) === 1 && /Free Practice League/.test(await p.textContent('#op-leagues')) && (await p.locator('#op-leagues .op-league').count()) === 1);
   await p.fill('#op-search', 'nobody at all');

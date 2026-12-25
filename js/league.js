@@ -3,7 +3,7 @@
 // per data source and league, so pages draw at once), then:
 //   - body classes: plan-free|lite|pro|club, lacks-<feature> for each
 //     feature the league's plan doesn't have (live, brackets, wrapped,
-//     rating-choice), rating-elo|pickle (one-system leagues), other-league (not FreightWise),
+//     rating-choice), rating-elo|pickle (one-system leagues), other-league (not the founding one),
 //     league-locked (a private league you aren't in)
 //   - the "Leagues" link under the banner
 //   - a 'leagueinfochange' event (js/admin.js re-checks member roles)
@@ -144,7 +144,7 @@ function loadLeagueInfo(force) {
   })().catch((err) => {
     // An older backend doesn't know leagueInfo: leave everything as it was.
     if (/Unknown action/.test(err.message)) return null;
-    // The league picked on this phone is gone: back to FreightWise.
+    // The league picked on this phone is gone: back to the founding league.
     if (/league doesn’t exist/.test(err.message) && !isDefaultLeague()) {
       setCurrentLeague('');
       window.location.reload();

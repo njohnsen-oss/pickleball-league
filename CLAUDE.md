@@ -1,4 +1,4 @@
-# FreightWise Pickleballers
+# Pickleballers
 
 Before doing anything in this repo, read these in order:
 

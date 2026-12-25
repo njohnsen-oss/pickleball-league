@@ -254,13 +254,14 @@ Code    supabase/functions/league/
         On a branch preview, ?api=live opens one page with the real
         league and saves nothing.
 Requests  `league` (short address) in the body or ?league= on reads; none
-        means FreightWise, so the watch, Shortcut, older phones and the
-        Slack post are unchanged. Private leagues' reads carry the sign-in
-        in the x-league-session header. Passcodes only work in FreightWise.
+        means the founding league (Pickleballers, slug 'freightwise'), so the
+        watch, Shortcut, older phones and the Slack post are unchanged.
+        Private leagues' reads carry the sign-in in the x-league-session
+        header. Passcodes only work in the founding league.
 Tables  migration phase19_plans: plan_limits, accounts, memberships,
         bracket_log, app_flags, new columns on leagues, database backstops
-        (player cap, leagues run/joined, brackets a month). FreightWise is
-        made public, Club for life, rating display "both" (as today).
+        (player cap, leagues run/joined, brackets a month). The founding
+        league is made public, Club for life, rating display "both" (as today).
 Test sign-in  league.app_flags test_logins = true lets the Leagues page
         sign into accounts marked is_test with no email or password. TEST
         only: supabase/test-only/phase19_test_accounts.sql turns it on and
@@ -271,8 +272,8 @@ Order to ship (TEST first, then live only when Noah says):
   2. apply migration phase19_plans
   3. deploy the league function (it needs step 2's tables)
   4. TEST only: run the test-only SQL, then the seed script
-  5. live, later: make Noah's account owner of FreightWise and comp it
-     Club (two SQL lines, by hand, no email in the repo), and mark it
+  5. live, later: make Noah's account owner of the founding league and
+     comp it Club (two SQL lines, by hand, no email in the repo), and mark it
      operator: update league.accounts set is_operator = true ...
 
 11. "WHO'S PLAYING?" POLLS (PHASE 20)
@@ -289,7 +290,7 @@ Tables  migration phase24_loose_ends: accounts.settled_plan (the plan the
         account's leagues were last sorted out for), run_picked_at and
         play_picked_at; leagues.kept_at; memberships.view_only and kept_at;
         league.handovers (offers, and the record of who took what). A check
-        keeps any league with its own comp plan (FreightWise) open.
+        keeps any league with its own comp plan (the founding one) open.
 Code    plans.js shareOut() decides what stays open; platform.js settle()
         applies it; offerLeague, takeBackOffer, answerOffer.
 Order to ship (TEST first, then live only when Noah says):
@@ -298,7 +299,7 @@ Order to ship (TEST first, then live only when Noah says):
   3. deploy the league function
   4. TEST only: supabase/test-only/phase24_test_accounts.sql
   5. live only: Club for Noah's own account, no end date. It finds him as
-     the owner of FreightWise, so no email is needed:
+     the owner of the founding league, so no email is needed:
        insert into league.accounts (user_id, comp_plan, comp_reason, settled_plan)
        select owner_user_id, 'club', 'App owner', 'club'
        from league.leagues where slug = 'freightwise' and owner_user_id is not null
@@ -320,9 +321,9 @@ Tables  migration phase25_plan_gaps, in one piece:
   activity           who changed what, for owners and admins; kept a year
   job_tokens         one-time tokens for the hourly job
   app_text           function_url, written by the league function itself
-  FreightWise can't be archived, deleted or given an end date: refused by
-  name in the function, and by a check in the database. No league row can
-  be removed for good unless its owner deleted it 30 days ago.
+  The founding league can't be archived, deleted or given an end date:
+  refused by name in the function, and by a check in the database. No league
+  row can be removed for good unless its owner deleted it 30 days ago.
 Backups take_snapshot() now also holds polls, votes, handover offers,
         check-ins, invite links, brackets used, notification sign-ups,
         activity, usernames, names and flags. Left out on purpose: live
@@ -350,7 +351,7 @@ Order to ship (TEST first, then live only when Noah says):
      answers; check: select * from league.app_text;
   4. TEST only: supabase/test-only/phase25_test_accounts.sql
   5. live only: the plan switcher for Noah's own account. It finds him as
-     the owner of FreightWise, so no email is needed:
+     the owner of the founding league, so no email is needed:
        update league.accounts a set is_operator = true, updated_at = now()
        from league.leagues l
        where l.slug = 'freightwise' and a.user_id = l.owner_user_id;

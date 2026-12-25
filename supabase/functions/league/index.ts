@@ -1,4 +1,4 @@
-// FreightWise Pickleballers league backend on Supabase (Phase 10).
+// Pickleballers league backend on Supabase (Phase 10).
 // Replaces the Apps Script web app with the same requests and answers:
 //   GET  <function URL>?action=getLeaderboard
 //   POST <function URL>  body {"action":"logGame","passcode":"...",...}

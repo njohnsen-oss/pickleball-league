@@ -37,7 +37,7 @@ Steps (about 5 minutes)
 
 Rules the server checks
  - Only the owner or an admin starts or cancels a poll. Members answer.
-   In FreightWise, a signed-in player linked to a FreightWise player can
+   In the founding league, a signed-in player linked to a player there can
    answer too.
  - Play window 30 minutes to 6 hours, in 15-minute steps. Up to 60 days
    ahead, not in the past, at most 10 open polls per league. Note up to

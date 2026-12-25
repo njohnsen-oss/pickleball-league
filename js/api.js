@@ -41,7 +41,7 @@ async function fetchApiResponse(url, options) {
 }
 
 // ---------- Leagues and sign-ins on every request (Phase 19) ----------
-// Requests for FreightWise (the default league) go out exactly as before.
+// Requests for the founding league (the default one) go out exactly as before.
 // For any other league they name it, and carry the sign-in when there is
 // one: in the body for writes, in a header for reads (never in the address).
 // MEMBER_CREDENTIAL stands in for a passcode when a signed-in member's role

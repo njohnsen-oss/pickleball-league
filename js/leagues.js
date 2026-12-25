@@ -105,7 +105,7 @@ function leagueLink(slug) {
   const url = new URL('index.html', window.location.href);
   url.search = '';
   url.hash = '';
-  if (slug) url.searchParams.set('league', slug); // FreightWise too (Phase 28), for a phone that looked at another league last
+  if (slug) url.searchParams.set('league', slug); // the founding league too (Phase 28), for a phone that looked at another league last
   if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== DEFAULT_API_URL) url.searchParams.set('api', APPS_SCRIPT_URL);
   return url.toString();
 }
@@ -214,7 +214,7 @@ function renderAccount(a, me) {
   const list = $('my-leagues');
   list.innerHTML = '';
   const shown = a.leagues.slice();
-  if (!shown.some((l) => l.slug === DEFAULT_LEAGUE_SLUG)) shown.push({ slug: DEFAULT_LEAGUE_SLUG, name: 'FreightWise (public)', role: null, planLabel: 'Club', plan: 'club', visitor: true });
+  if (!shown.some((l) => l.slug === DEFAULT_LEAGUE_SLUG)) shown.push({ slug: DEFAULT_LEAGUE_SLUG, name: 'Pickleballers (public)', role: null, planLabel: 'Club', plan: 'club', visitor: true });
   shown.forEach((l) => {
     const row = document.createElement('div');
     row.className = 'league-row' + (l.slug === current ? ' current' : '');
@@ -449,7 +449,7 @@ async function renderThisLeague() {
   renderInvite();
   fillZones($('league-time-zone'), info.timeZone || 'America/Chicago');
   $('league-address').textContent = leagueLink(info.slug).replace(/^https?:\/\//, '').replace('/index.html', '/').replace(/[?&]api=[^&]*/, '')
-    .replace('?league=' + DEFAULT_LEAGUE_SLUG, ''); // FreightWise shows as the plain address, as before
+    .replace('?league=' + DEFAULT_LEAGUE_SLUG, ''); // the founding league shows as the plain address, as before
   renderClose();
   if ($('activity').open) renderActivity(true);
   $('league-public').checked = Boolean(info.isPublic);
@@ -519,7 +519,7 @@ async function saveInvitePicture() {
 }
 
 // Phase 25: archive, open again, delete. Only an owner sees it, and never
-// for FreightWise (the backend says so in canClose, and refuses it too).
+// for the founding league (the backend says so in canClose, and refuses it too).
 function renderClose() {
   const box = $('close-league');
   box.style.display = info.canClose ? '' : 'none';

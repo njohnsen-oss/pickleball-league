@@ -90,7 +90,7 @@
 .rules-table tbody th { background: transparent; color: var(--pb-text); font-weight: 600; }
 
 /* The 2.0 to 8.0 rating has two names (js/leaderboard.js): DUPR est. in
-   FreightWise, Pickle Rating in every other league. */
+   the founding league, Pickle Rating in every other league. */
 .when-other-league, body.other-league .when-freightwise { display: none; }
 body.other-league .when-other-league { display: inline; }
 

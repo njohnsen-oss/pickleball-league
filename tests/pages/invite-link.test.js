@@ -32,7 +32,7 @@ const BASE = 'http://localhost:8765/';
   const link = await p.inputValue('#invite-link', { timeout: 20000 });
   out.names = new URL(link).searchParams.has('claim') && Boolean(new URL(link).searchParams.get('league'));
 
-  // Someone in no league yet, whose phone looks at FreightWise, opens it.
+  // Someone in no league yet, whose phone looks at the founding league, opens it.
   await signInAs('New Person');
   await p.goto(link);
   await p.waitForFunction(() => /linked to|doesn’t work/i.test(document.getElementById('signin-status').textContent), null, { timeout: 20000 });

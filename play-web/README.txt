@@ -71,10 +71,10 @@ App name (30 max):
   Pickleballers
 
 Short description (80 max):
-  Standings, live scores and game logging for the FreightWise pickleball league.
+  Standings, live scores and game logging for the Pickleballers league.
 
 Full description:
-  Pickleballers is the home of the FreightWise pickleball league.
+  Pickleballers is the home of our pickleball league.
 
   - Standings and power rankings, updated as games are logged
   - Follow a game live, point by point, or score one courtside

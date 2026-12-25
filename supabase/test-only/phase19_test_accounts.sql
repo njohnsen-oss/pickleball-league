@@ -45,7 +45,7 @@ begin
   end loop;
 end $$;
 
--- The TEST copy of FreightWise is owned by the test operator.
+-- The TEST copy of the founding league is owned by the test operator.
 update league.leagues l
   set owner_user_id = u.id
   from auth.users u

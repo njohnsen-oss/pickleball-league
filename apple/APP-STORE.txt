@@ -149,9 +149,8 @@ ask.
 
 7. THINGS TO DECIDE
 -------------------
-- The FreightWise name: keep it out of the App Store listing (it's your
-  employer's name). The app is just "Pickleballers". Ask the company first
-  if you ever want their name on it.
+- The company's name: keep it out of the App Store listing. The app is just
+  "Pickleballers". Ask the company first if you ever want their name on it.
 - Lock-screen score on every phone: needs an Apple push key (comes with the
   paid account) and a small addition to the league server. Until then it
   updates on the phone that has the app open.

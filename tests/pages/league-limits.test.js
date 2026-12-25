@@ -94,7 +94,7 @@ const shot = async (p, name) => { if (process.env.SHOTS) await p.screenshot({ pa
   await p.waitForFunction(() => /You’re an admin here/.test(document.getElementById('this-league-plan-note').textContent), null, { timeout: 15000 });
   seen.oldOwner = await p.textContent('#this-league-plan-note');
 
-  // FreightWise (requests with no league named) has the handover too, and
+  // The founding league (requests with no league named) has the handover too, and
   // says it stays on Club. Its owner has nobody else in it here.
   await signInAs(p, 'Test Operator');
   await p.waitForSelector('#handover', { state: 'visible', timeout: 15000 });

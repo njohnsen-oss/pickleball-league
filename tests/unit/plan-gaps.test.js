@@ -85,7 +85,7 @@ const HOUR = 60 * 60 * 1000;
   ok(renewed !== code && (await tv(pia)).code === renewed && /doesn’t work/.test(err(await post({ action: 'previewInvite', code }))), 'a new code: the TV follows, the old one is dead');
   ok(/owner or an admin/.test(err(await as(pat, 'setLeagueSettings', { tvInvite: false }))), 'players can’t switch any of it');
   // The founding league never had a code: turning the TV on makes its first.
-  ok((await get({ action: 'getTvInvite' })).code === null, 'FreightWise: nothing until its owner says so');
+  ok((await get({ action: 'getTvInvite' })).code === null, 'the founding league: nothing until its owner says so');
   const first = await post({ action: 'setLeagueSettings', session: opal.token, tvInvite: true });
   ok(/^[A-Z0-9]{6}$/.test(first.league.inviteCode) && (await get({ action: 'getTvInvite' })).code === first.league.inviteCode, 'then a first code is made, and the TV has it');
 
@@ -144,7 +144,7 @@ const HOUR = 60 * 60 * 1000;
   await as(pia, 'deleteLeague', { confirmName: 'Tuesday Dinkers' });
   wait(31 * 24);
   ok(/can’t be brought back/.test(err(await post({ action: 'restoreLeague', session: pia.token, slug: L }))), 'after 30 days it can’t');
-  for (const action of ['archiveLeague', 'deleteLeague']) ok(/founding league/.test(err(await post({ action, session: opal.token, confirmName: 'Test Founders' }))), 'FreightWise: no ' + action);
+  for (const action of ['archiveLeague', 'deleteLeague']) ok(/founding league/.test(err(await post({ action, session: opal.token, confirmName: 'Test Founders' }))), 'the founding league: no ' + action);
 
   // One spot (Free): archiving frees it, but it can't be passed around.
   await post({ action: 'createLeague', session: fay.token, name: 'Fay One' });

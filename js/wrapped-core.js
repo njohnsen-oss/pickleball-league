@@ -820,7 +820,7 @@ function wrappedLeagueNight(s, opts) {
 // ---------- The whole thing ----------
 
 // The cards of one story: a player's, or the league's when no name is given.
-// opts: { league: 'FreightWise', rating: false to leave rating cards out }.
+// opts: { league: 'Pickleballers', rating: false to leave rating cards out }.
 function wrappedStory(s, name, opts) {
   const o = opts || {};
   if (!s.games) return [];
