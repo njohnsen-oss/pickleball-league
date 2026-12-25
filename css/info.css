@@ -1,5 +1,8 @@
 /* Privacy and Help pages (Phase 14): plain reading pages in the arena theme. */
 .info { max-width: 640px; }
+/* These pages have no league name over the title, so it needs its own room at
+   the top, and the same edges as the text under it (Phase 31). */
+.info-page header.top-bar { max-width: 640px; padding-top: 22px; }
 .info-updated { margin: 0 0 6px; font-size: 0.85rem; color: var(--pb-text-3); }
 .info-lead { margin: 0 0 16px; font-size: 1.05rem; line-height: 1.55; color: var(--pb-text); }
 .info-section { margin: 0 0 14px; padding: 16px 18px; }

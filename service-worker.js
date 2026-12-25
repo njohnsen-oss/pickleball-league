@@ -66,6 +66,7 @@ const STATIC_ASSETS = [
   './theme/textures/ball-spin.webp',
   './theme/textures/ball-close.webp',
   './theme/textures/court-lines.svg',
+  './js/late-fonts.js',
   './js/config.js',
   './js/api.js',
   './js/league.js',
@@ -128,7 +129,9 @@ const savedCopyClients = new Set();
 
 self.addEventListener('install', (event) => {
   // No skipWaiting() here: the page decides when the new version takes over.
-  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS)));
+  // Straight from the site ('reload'): the browser keeps files for up to ten
+  // minutes, so a new version could save the old one's files (Phase 31).
+  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS.map((url) => new Request(url, { cache: 'reload' })))));
 });
 
 self.addEventListener('message', (event) => {

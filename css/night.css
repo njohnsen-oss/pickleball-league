@@ -60,7 +60,12 @@
 
 .league-banner:empty { display: none; }
 
-header.top-bar { padding: 4px 20px 12px; gap: 12px; }
+/* Phase 31: with your name, ⚙ and Admin beside it, a long title had too little
+   room on a phone and its end couldn't be seen. When the longest word doesn't
+   fit, the buttons go under the title instead. */
+header.top-bar { padding: 4px 20px 12px; gap: 8px 12px; flex-wrap: wrap; }
+header.top-bar h1 { width: min-content; flex: 1 1 auto; }
+header.top-bar .header-actions { margin-left: auto; }
 
 header.top-bar h1 {
   min-width: 0;

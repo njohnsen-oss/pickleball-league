@@ -67,7 +67,7 @@ function renderList() {
   const list = bk.list || [];
   const card = (x) => `<a class="bk-card${x.status === 'done' ? ' done' : ''}" href="brackets.html?id=${encodeURIComponent(x.id)}">`
     + `<span class="bk-card-top"><b>${escB(x.name)}</b><span class="bk-pill ${x.status === 'done' ? 'done' : 'live'}">${x.status === 'done' ? 'Done' : 'In progress'}</span></span>`
-    + `<span class="bk-card-meta">${formatName(x.format)} · ${x.entrants} teams${x.counts ? '' : ' · ratings off'}</span></a>`;
+    + `<span class="bk-card-meta">${formatName(x.format)} · ${escB(x.entrants)} teams${x.counts ? '' : ' · ratings off'}</span></a>`;
   const active = list.filter((x) => x.status !== 'done');
   const done = list.filter((x) => x.status === 'done');
   $b('bk-list').innerHTML = list.length
@@ -210,7 +210,7 @@ function matchRowHtml(bracket, m, side) {
   if (m.winner && m.winner !== side) cls.push('lose');
   if (!e) cls.push('tbd');
   const name = e ? labelB(e) : (m.bye ? 'Bye' : 'TBD');
-  return `<span class="${cls.join(' ')}">${dotB(e)}<span class="bk-seed">${e ? e.seed : ''}</span><span class="bk-mname">${escB(name)}</span><b>${scoreCell(bracket, m, side)}</b></span>`;
+  return `<span class="${cls.join(' ')}">${dotB(e)}<span class="bk-seed">${e ? escB(e.seed) : ''}</span><span class="bk-mname">${escB(name)}</span><b>${escB(scoreCell(bracket, m, side))}</b></span>`;
 }
 
 function matchCardHtml(bracket, m) {
@@ -218,8 +218,8 @@ function matchCardHtml(bracket, m) {
   if (matchReady(m)) cls.push('ready');
   if (m.winner) cls.push('done');
   if (m.bye) cls.push('bye');
-  const series = m.bestOf > 1 ? `<span class="bk-mtag">Best of ${m.bestOf}</span>` : '';
-  return `<button type="button" class="${cls.join(' ')}" data-match="${m.id}"${m.bye ? ' disabled' : ''}>${matchRowHtml(bracket, m, 'a')}${matchRowHtml(bracket, m, 'b')}${series}</button>`;
+  const series = m.bestOf > 1 ? `<span class="bk-mtag">Best of ${escB(m.bestOf)}</span>` : '';
+  return `<button type="button" class="${cls.join(' ')}" data-match="${escB(m.id)}"${m.bye ? ' disabled' : ''}>${matchRowHtml(bracket, m, 'a')}${matchRowHtml(bracket, m, 'b')}${series}</button>`;
 }
 
 function renderBracket() {
@@ -301,7 +301,7 @@ function renderSheet() {
   $b('bk-sheet-sub').textContent = sub;
   const team = (e) => (e ? `<div class="bk-sheet-team">${dotB(e)}<b>${escB(labelB(e))}</b><small>${escB(e.players.join(' & '))}</small></div>` : '<div class="bk-sheet-team tbd"><b>TBD</b></div>');
   $b('bk-sheet-teams').innerHTML = team(ea) + '<span class="bk-vs">vs</span>' + team(eb);
-  $b('bk-sheet-games').innerHTML = m.games.map((g, i) => `<div class="bk-game"><span>Game ${i + 1}</span><b>${g.a} – ${g.b}</b><small>${escB(labelB(g.a > g.b ? ea : eb))}${g.gameId ? ' · ' + escB(g.gameId) : ''}</small></div>`).join('');
+  $b('bk-sheet-games').innerHTML = m.games.map((g, i) => `<div class="bk-game"><span>Game ${i + 1}</span><b>${escB(g.a)} – ${escB(g.b)}</b><small>${escB(labelB(g.a > g.b ? ea : eb))}${g.gameId ? ' · ' + escB(g.gameId) : ''}</small></div>`).join('');
   const ready = matchReady(m);
   $b('bk-live-btn').style.display = ready ? '' : 'none';
   $b('bk-enter').style.display = ready ? '' : 'none';

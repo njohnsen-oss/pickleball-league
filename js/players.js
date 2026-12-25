@@ -168,8 +168,7 @@ async function loadPlayersList() {
   const archivedTable = document.getElementById('archived-table');
   const archivedEmpty = document.getElementById('archived-empty');
 
-  try {
-    const [players] = await Promise.all([apiGet('getPlayers'), loadLinkedPlayers()]);
+  const draw = (players) => {
     const active = players.filter((p) => p.Archived !== true).sort((a, b) => a.Name.localeCompare(b.Name));
     const archived = players.filter((p) => p.Archived === true).sort((a, b) => a.Name.localeCompare(b.Name));
 
@@ -185,7 +184,16 @@ async function loadPlayersList() {
 
     loading.style.display = 'none';
     rosterContent.style.display = 'block';
+  };
+
+  try {
+    const [players] = await Promise.all([apiGet('getPlayers'), loadLinkedPlayers()]);
+    writeCache('getPlayers', null, players);
+    draw(players);
   } catch (err) {
+    // Offline: the list as this phone last saw it, like the other pages (Phase 31).
+    const saved = readCache('getPlayers', null);
+    if (saved) { draw(saved); return; }
     loading.className = 'status error';
     loading.textContent = 'Error loading players: ' + err.message;
   }
