@@ -214,9 +214,12 @@ async function saveByItself(browser) {
   // The same for a tap that came in after Save, like an Undo on the watch.
   refuse = true;
   await play('changed'); await p.click('#live-save'); await p.waitForTimeout(500);
+  await p.evaluate(() => { game.events = game.events.slice(0, 10); storeGame(); render(); });
+  // Counted after the change: the wait above can take longer than the app's own
+  // 5 seconds here, and a try from before the change is right (Phase 33).
+  await p.waitForTimeout(100);
   const tries = later.length;
   refuse = false;
-  await p.evaluate(() => { game.events = game.events.slice(0, 10); storeGame(); render(); });
   await comeBack(); await p.waitForTimeout(400);
   check('nor does a game that changed since Save', later.length === tries, later);
   await ctx.close();
