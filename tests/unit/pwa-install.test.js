@@ -17,8 +17,8 @@ const pngSize = (file) => {
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 assert.strictEqual(manifest.id, 'index.html', 'app id stays index.html');
 assert.strictEqual(manifest.start_url, 'index.html');
-assert.strictEqual(manifest.name, 'Pickleballers');
-assert.strictEqual(manifest.short_name, 'Pickleballers');
+assert.strictEqual(manifest.name, 'League Night Pickleball');
+assert.strictEqual(manifest.short_name, 'League Night');
 assert.ok(manifest.short_name.length <= 13, 'short name fits under a home-screen icon');
 assert.strictEqual(manifest.display, 'standalone');
 assert.strictEqual(manifest.scope, './');
@@ -51,7 +51,7 @@ for (const page of pages) {
   const tv = page === 'live-view.html'; // the TV board installs as its own app (Phase 18e)
   assert.ok(head.includes(`<link rel="manifest" href="${tv ? 'manifest-tv.json' : 'manifest.json'}" />`), `${page} links the manifest`);
   assert.ok(head.includes('<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />'), `${page} has the iPhone icon`);
-  assert.strictEqual(tag(head, 'apple-mobile-web-app-title'), tv ? 'Pickleballers TV' : 'Pickleballers', `${page} iPhone title`);
+  assert.strictEqual(tag(head, 'apple-mobile-web-app-title'), tv ? 'League Night TV' : 'League Night', `${page} iPhone title`);
   assert.strictEqual(tag(head, 'apple-mobile-web-app-capable'), 'yes', page);
   assert.strictEqual(tag(head, 'apple-mobile-web-app-status-bar-style'), page === 'live-view.html' ? 'black-translucent' : 'black', `${page} status bar`);
   const launch = [...head.matchAll(/<link rel="apple-touch-startup-image" media="\(device-width: (\d+)px\) and \(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\) and \(orientation: portrait\)" href="([^"]+)" \/>/g)]
@@ -98,7 +98,7 @@ assert.strictEqual(tvApp.start_url, 'live-view.html');
 assert.strictEqual(tvApp.scope, 'live-view.html', 'TV app only covers the board');
 assert.strictEqual(tvApp.display, 'fullscreen');
 assert.strictEqual(tvApp.orientation, 'landscape');
-assert.strictEqual(tvApp.name, 'Pickleballers TV');
+assert.strictEqual(tvApp.name, 'League Night TV');
 for (const icon of tvApp.icons) {
   const [w, h] = icon.sizes.split('x').map(Number);
   assert.deepStrictEqual(pngSize(icon.src), [w, h], `TV ${icon.src} is ${icon.sizes}`);

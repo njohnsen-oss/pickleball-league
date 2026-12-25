@@ -1,5 +1,5 @@
-// Phase 32: the app and Noah's league are both called Pickleballers, with no
-// company name in front (his words, Dec 25, 2026: remove it everywhere). The
+// Phase 32: no company name anywhere in the app or Noah's league, which is
+// called Pickleballers (his words, Dec 25, 2026: remove it everywhere). The
 // founding league's short name in links and the database still holds that
 // word, so this checks two things in every file of the repo: it's only ever
 // written the way the short name is, and only in the files that need it.
@@ -45,9 +45,5 @@ for (const f of files) {
 }
 assert.deepStrictEqual(Object.keys(NEEDS_IT).filter((f) => !seen[f]), [], 'a file no longer has the short name: take it off the list');
 
-// The names people do see.
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const manifest = JSON.parse(read('manifest.json'));
-assert.strictEqual(manifest.name, 'Pickleballers');
-for (const page of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'))) assert.ok(read(page).includes('<meta property="og:site_name" content="Pickleballers" />'), page + ' says Pickleballers in a link preview');
+// The app's own name has its own check: app-name.test.js.
 console.log('PLAIN NAME TESTS PASSED');

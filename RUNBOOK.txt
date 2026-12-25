@@ -1,6 +1,6 @@
-RUNBOOK: Pickleballers
-======================
-2026-12-24
+RUNBOOK: League Night Pickleball
+================================
+2026-12-25
 How to ship, undo, and fix things. Written for a phone.
 No passcodes, keys or secrets go in this file or anywhere in this repo.
 SUPABASE.txt has the details of the backend and the database.
