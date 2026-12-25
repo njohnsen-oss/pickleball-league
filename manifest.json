@@ -1,8 +1,8 @@
 {
   "id": "index.html",
-  "name": "Pickleballers",
-  "short_name": "Pickleballers",
-  "description": "Standings, live scores, brackets and game logging for the Pickleballers league.",
+  "name": "League Night Pickleball",
+  "short_name": "League Night",
+  "description": "Standings, live scores, brackets and game logging for your pickleball league.",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

@@ -1,7 +1,7 @@
 {
   "id": "live-view.html",
-  "name": "Pickleballers TV",
-  "short_name": "Pickleballers TV",
+  "name": "League Night TV",
+  "short_name": "League Night TV",
   "description": "The live score board for a TV, tablet or computer by the court.",
   "start_url": "live-view.html",
   "scope": "live-view.html",

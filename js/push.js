@@ -102,15 +102,15 @@ function renderPushBody(state) {
   const body = document.getElementById('push-body');
   const help = (t) => `<p class="field-help">${t}</p>`;
   if (state === 'unsupported') {
-    body.innerHTML = help('This browser can’t show notifications from Pickleballers.');
+    body.innerHTML = help('This browser can’t show notifications from League Night.');
   } else if (state === 'install-first') {
-    body.innerHTML = help('On iPhone and iPad, notifications work in the Pickleballers app on your Home Screen. Add it first (Get the app, above), then turn them on there.');
+    body.innerHTML = help('On iPhone and iPad, notifications work in the League Night app on your Home Screen. Add it first (Get the app, above), then turn them on there.');
   } else if (state === 'not-set-up') {
     body.innerHTML = help('Notifications aren’t turned on for this league yet.');
   } else if (state === 'unreachable') {
     body.innerHTML = help('Couldn’t check this league’s notifications just now. Open Settings again in a moment.');
   } else if (state === 'blocked') {
-    body.innerHTML = help('Notifications are blocked for Pickleballers on this device. Allow them in the device’s settings, then come back here.');
+    body.innerHTML = help('Notifications are blocked for League Night on this device. Allow them in the device’s settings, then come back here.');
   } else if (state === 'on' || state === 'off') {
     body.innerHTML = help(state === 'on'
       ? 'Notifications are on for this device. Pick what you get:'
@@ -265,7 +265,7 @@ async function notifyCardOn() {
   try {
     const state = await subscribePhone(kinds);
     if (state === 'on') notifyCardSays('Notifications are on.');
-    else if (state === 'blocked') notifyCardSays('Notifications are blocked for Pickleballers in this device’s settings.');
+    else if (state === 'blocked') notifyCardSays('Notifications are blocked for League Night in this device’s settings.');
     else document.getElementById('notify-on').disabled = false;
   } catch (err) {
     notifyCardSays('Couldn’t turn on notifications just now. Try again from Leagues, then Notifications.');

@@ -123,7 +123,7 @@ function wrTileHtml(name, opened, me) {
 
 function wrHero(span) {
   const night = span.kind === 'night';
-  document.title = `${night ? span.title : span.title + ' Wrapped'} — Pickleball`;
+  document.title = `${night ? span.title : span.title + ' Wrapped'} — League Night Pickleball`;
   wrEl('wr-hero').textContent = night ? `${span.start.toLocaleDateString('en-US', { weekday: 'long' })}${span.noun === 'night' ? ' night' : ''} wrapped` : 'Your year wrapped';
 }
 
