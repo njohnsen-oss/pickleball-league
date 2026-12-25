@@ -39,7 +39,7 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
   }
 
   return {
-    // For tests: add a league that already exists (like FreightWise).
+    // For tests: add a league that already exists (like the founding league).
     seedLeague(row) {
       const l = { id: nextLeagueId(), ownerUserId: null, compPlan: null, ratingSystem: 'elo', isPublic: false, inviteCode: null, timeZone: 'America/Chicago', status: 'active', compUntil: null, compReason: null, archivedAt: null, deletedAt: null, inviteOn: true, tvInvite: false, createdAt: now().toISOString(), ...row };
       db.leagues.push(l);

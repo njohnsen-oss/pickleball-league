@@ -5,7 +5,7 @@
 //
 // Who gets what:
 //   - A league gets the features of its plan: its comp plan (set by the
-//     operator, e.g. FreightWise = Club for life) or its owner's own plan,
+//     operator, e.g. the founding league = Club for life) or its owner's own plan,
 //     whichever is better.
 //   - A person's own plan sets how many leagues they can run and be in.
 //   - A person's own plan is their comp plan (set by the operator, the

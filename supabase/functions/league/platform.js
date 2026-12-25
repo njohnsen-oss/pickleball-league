@@ -2,10 +2,10 @@
 //
 // This sits in front of the one-league handler (handler.js). Every request
 // names its league (`league` = the league's short address; none means
-// FreightWise, so the watch, the Shortcut, older phones and the Slack post
+// the founding league, so the watch, the Shortcut, older phones and the Slack post
 // keep working unchanged). This layer:
 //   1. finds the league and the caller (a signed-in session, or a passcode,
-//      which only works in FreightWise),
+//      which only works in the founding league),
 //   2. works out the caller's role there and the league's plan,
 //   3. refuses what the role or plan doesn't allow, with an upgrade hint,
 //   4. hands the request to that league's handler, marked with the role.
@@ -99,7 +99,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   const isDue = (account) => Boolean(account) && PL.accountPlan(account, nowMs()) !== (account.settledPlan || 'free');
 
   async function standingOf(userId) {
-    // FreightWise never freezes, whatever its plan row says.
+    // The founding league never freezes, whatever its plan row says.
     return (await store.standing(userId)).map((r) => (r.slug === defaultSlug ? { ...r, comped: true } : r));
   }
 
@@ -788,7 +788,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   // Archive: read-only for everyone until the owner opens it again. It uses
   // no spot of anyone's plan. Delete: gone from the app at once, after the
   // owner types its name; they can bring it back for 30 days, then a nightly
-  // job removes it for good. FreightWise can do neither: refused here by its
+  // job removes it for good. The founding league can do neither: refused here by its
   // name, and by a check in the database.
 
   async function closer(league, user) {
@@ -1088,7 +1088,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
   // ---- "Who's playing?" polls (Phase 20) ----
   // The owner or an admin asks the league who can play on a day, at a start
   // time, for a play window. Every member answers yes or no (one answer
-  // each, changeable until play starts). In FreightWise, a signed-in player
+  // each, changeable until play starts). In the founding league, a signed-in player
   // linked to a player there counts as a member too. Open on every plan
   // (Noah's pick, Dec 22, 2026).
 
@@ -1284,9 +1284,9 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     }
     const plan = await planOfLeague(league);
     if (request.passcode) {
-      // Passcodes are FreightWise's, during the move to accounts. New
+      // Passcodes are the founding league's, during the move to accounts. New
       // leagues never take them.
-      if (!isDefault) fail('Passcodes only work in the FreightWise league. Sign in instead.');
+      if (!isDefault) fail('Passcodes only work in the Pickleballers league. Sign in instead.');
     } else if (request.session) {
       const user = await userOf(request.session, true);
       userId = user.id;
