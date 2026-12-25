@@ -76,7 +76,7 @@ const IS_DEMO = APPS_SCRIPT_URL === DEMO_API_URL;
 // ---------- Which league (Phase 19) ----------
 // One account can be in several leagues. The league this phone is looking
 // at is remembered per data source; `?league=<short address>` picks one.
-// '' (nothing picked) is FreightWise, so every old link and bookmark keeps
+// '' (nothing picked) is the founding league, so every old link and bookmark keeps
 // opening it, and requests for it look exactly as before.
 const LEAGUE_STORAGE_PREFIX = 'pickleballLeague:';
 const DEFAULT_LEAGUE_SLUG = 'freightwise';
@@ -89,7 +89,7 @@ function leagueStorageKey() {
 // leagues, and this page stays in the one it opened with until it's opened
 // again. A live game left open must not start sending to the other league.
 let pageLeagueSlug = '';
-try { pageLeagueSlug = localStorage.getItem(leagueStorageKey()) || ''; } catch (err) { /* private browsing: FreightWise */ }
+try { pageLeagueSlug = localStorage.getItem(leagueStorageKey()) || ''; } catch (err) { /* private browsing: the founding league */ }
 
 function currentLeagueSlug() {
   return pageLeagueSlug;
@@ -106,7 +106,7 @@ function setCurrentLeague(slug) {
   try {
     if (!pageLeagueSlug) localStorage.removeItem(leagueStorageKey());
     else localStorage.setItem(leagueStorageKey(), pageLeagueSlug);
-  } catch (err) { /* private browsing: the next page is back on FreightWise */ }
+  } catch (err) { /* private browsing: the next page is back on the founding league */ }
   if (typeof invalidateAllCache === 'function') invalidateAllCache();
 }
 

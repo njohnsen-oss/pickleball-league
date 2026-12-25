@@ -120,7 +120,7 @@ const FIRST = ['Avery', 'Blake', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Ha
 const names = (last, n) => FIRST.slice(0, n).map((f) => f + ' ' + last);
 
 async function seed() {
-  const state = { version: 5, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
+  const state = { version: 6, users: [], tokens: {}, leagueData: {}, platform: null, n: 0, profiles: {} };
   world = build(state);
   const { pstore, auth, handle } = world;
   const id = {};
@@ -146,7 +146,7 @@ async function seed() {
 
   // The founding league: public, Club for life, owned by the operator, with
   // the 95 made-up games the tests use.
-  const fw = pstore.seedLeague({ slug: 'freightwise', name: 'Practice FreightWise', isPublic: true, compPlan: 'club', ratingSystem: 'both', ownerUserId: id.operator, inviteCode: 'FWTEST' });
+  const fw = pstore.seedLeague({ slug: 'freightwise', name: 'Practice Pickleballers', isPublic: true, compPlan: 'club', ratingSystem: 'both', ownerUserId: id.operator, inviteCode: 'PBTEST' });
   await pstore.addMembership(fw.id, id.operator, 'owner');
   let games = [];
   try {
@@ -155,7 +155,7 @@ async function seed() {
   } catch (err) { games = []; }
   const fwNames = [];
   games.forEach((g) => ['SideA_Player1', 'SideA_Player2', 'SideB_Player1', 'SideB_Player2'].forEach((k) => { if (g[k] && fwNames.indexOf(g[k]) === -1) fwNames.push(g[k]); }));
-  await must({ action: 'setLeagueName', passcode: PASSCODE, name: 'Practice FreightWise' });
+  await must({ action: 'setLeagueName', passcode: PASSCODE, name: 'Practice Pickleballers' });
   for (const name of fwNames) await must({ action: 'addPlayer', passcode: PASSCODE, name });
   for (const g of games) {
     await must({ action: 'logGame', passcode: PASSCODE, date: g.Date, format: g.Format, sideAPlayers: [g.SideA_Player1, g.SideA_Player2].filter(Boolean), sideBPlayers: [g.SideB_Player1, g.SideB_Player2].filter(Boolean), scoreA: g.ScoreA, scoreB: g.ScoreB });
@@ -243,7 +243,7 @@ async function ready() {
   if (world) return world;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (err) { saved = null; }
-  if (saved && saved.version === 5) {
+  if (saved && saved.version === 6) {
     world = build(saved);
     return world;
   }

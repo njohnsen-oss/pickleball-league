@@ -25,7 +25,7 @@ function passcodeRefused(message) {
 
 // Phase 19: a signed-in member's role in the league on screen (owner or
 // admin -> 'admin', scorer -> 'scorer') unlocks the same pages a passcode
-// does. Passcodes only count in FreightWise (the default league).
+// does. Passcodes only count in the founding league (the default one).
 function passcodeRole() {
   if (!localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY)) return '';
   if (typeof isDefaultLeague === 'function' && !isDefaultLeague()) return '';
@@ -152,7 +152,7 @@ function applyAdminMode() {
   const toggle = document.getElementById('admin-mode-toggle');
   if (toggle) {
     // Unlocked by a member role (not a passcode): the button shows the role
-    // and opens the Leagues page. Outside FreightWise there's no passcode to
+    // and opens the Leagues page. Outside the founding league there's no passcode to
     // type, so a locked button is hidden.
     const byMember = role !== '' && !passcodeRole();
     toggle.dataset.member = byMember ? '1' : '';

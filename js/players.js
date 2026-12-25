@@ -57,7 +57,7 @@ function inviteLinkFor(code) {
   url.hash = '';
   url.searchParams.set('claim', code);
   // The league rides along too (Phase 28): the code only works in the league
-  // that made it, and the player's phone opens on FreightWise, or on whichever
+  // that made it, and the player's phone opens on the founding league, or on whichever
   // league it looked at last.
   if (typeof currentLeagueSlug === 'function') url.searchParams.set('league', currentLeagueSlug() || DEFAULT_LEAGUE_SLUG);
   // The TEST link (or any other data source) rides along, so the invite

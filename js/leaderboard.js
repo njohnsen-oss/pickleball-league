@@ -355,7 +355,7 @@ async function loadLeaderboard() {
     };
     paintToggle();
     // Phase 19: the league's rating display (js/league.js). A league showing
-    // only one rating ranks by it; outside FreightWise the 2.0 to 8.0 scale
+    // only one rating ranks by it; outside the founding league the 2.0 to 8.0 scale
     // is called Pickle Rating.
     const fitRatingDisplay = () => {
       const body = document.body;
