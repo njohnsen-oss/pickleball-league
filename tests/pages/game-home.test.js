@@ -239,7 +239,7 @@ async function part(name, run) {
     await leaveOldGame(page, 'Nate Jordan', 'Jody Jarvis');
     phone.answer = false;
     await toLive(page);
-    check('the question names the game and the league', phone.asked.length === 1 && /Nate vs Jody, 3–0/.test(phone.asked[0]) && /started in FreightWise Pickleballers \(the live league\)\?/.test(phone.asked[0]), phone.asked);
+    check('the question names the game and the league', phone.asked.length === 1 && /Nate vs Jody, 3–0/.test(phone.asked[0]) && /started in Pickleballers \(the live league\)\?/.test(phone.asked[0]), phone.asked);
     check('a no keeps it off the live league', (await screen(page)) === 'setup' && w.sentTo('live', 'Nate Jordan') === 0, w.sent);
     await toLive(page);
     check('and isn’t asked again there', phone.asked.length === 1 && (await screen(page)) === 'setup', phone.asked);

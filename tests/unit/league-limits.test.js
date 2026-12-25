@@ -1,6 +1,6 @@
 // Phase 24: leagues past a plan's limits wait read-only (a downgrade, a
 // trial that ended), owners hand a league to someone who accepts it, and
-// FreightWise never closes. Same set-up as plans-backend.test.js: platform.js
+// The founding league never closes. Same set-up as plans-backend.test.js: platform.js
 // in front of the real league handler, in memory, with a fake clock. Every
 // name, email and passcode is made up.
 const assert = require('assert');
@@ -155,7 +155,7 @@ const S = 'scorer-test-only';
     ok(opens(await w.me(olive)) === 'one-league', 'the pick decides, not the last game');
   }
 
-  // ---- 3. Club to Pro, comped leagues, and FreightWise ----
+  // ---- 3. Club to Pro, comped leagues, and the founding league ----
   {
     const w = world();
     const fw = w.pstore.seedLeague({ slug: 'freightwise', name: 'Test Founding League', isPublic: true, compPlan: 'club', ratingSystem: 'both' });
@@ -166,20 +166,20 @@ const S = 'scorer-test-only';
     let me = await w.me(nell);
     ok(me.plan === 'club' && me.source === 'comp' && me.maxOwned === null && me.maxJoined === null && me.compUntil === null, 'a Club account runs and joins any number, with no end date');
     for (const n of ['A', 'B', 'C', 'D']) await w.league(nell, 'League ' + n);
-    ok(opens(await w.me(nell)).split(' ').length === 5, 'Club: FreightWise and four more, all open');
+    ok(opens(await w.me(nell)).split(' ').length === 5, 'Club: the founding league and four more, all open');
     await w.pstore.saveAccount(nell.id, { trialEndsAt: now().toISOString(), compPlan: 'pro' });
     days(1);
     me = await w.me(nell);
-    ok(opens(me).split(' ').length === 3 && /freightwise/.test(opens(me)), 'down to Pro: FreightWise and two more');
-    ok(me.picks.run.slots === 2 && me.picks.run.leagues.length === 4 && me.picks.run.always.join() === 'Test Founding League', 'FreightWise isn’t up for picking, it always stays');
+    ok(opens(me).split(' ').length === 3 && /freightwise/.test(opens(me)), 'down to Pro: the founding league and two more');
+    ok(me.picks.run.slots === 2 && me.picks.run.leagues.length === 4 && me.picks.run.always.join() === 'Test Founding League', 'the founding league isn’t up for picking, it always stays');
     await w.plan(nell, null);
     me = await w.me(nell);
-    ok(opens(me) === 'freightwise', 'down to Free: only FreightWise is left open');
+    ok(opens(me) === 'freightwise', 'down to Free: only the founding league is left open');
     ok(/always stay open/.test(err(await w.post({ action: 'keepLeagues', session: nell.token, kind: 'run', leagues: ['league-a'] }))), 'it uses the one spot');
-    ok(!err(await w.post({ action: 'addPlayer', passcode: A, name: 'Pia Player' })), 'FreightWise works as always with its passcode');
+    ok(!err(await w.post({ action: 'addPlayer', passcode: A, name: 'Pia Player' })), 'the founding league works as always with its passcode');
     w.pstore.db.leagues[0].compPlan = null;
     await w.pstore.saveAccount(nell.id, { settledPlan: 'club' });
-    ok(opens(await w.me(nell)) === 'freightwise', 'even with its own Club plan removed, FreightWise never closes');
+    ok(opens(await w.me(nell)) === 'freightwise', 'even with its own Club plan removed, the founding league never closes');
     const op = await w.person('Oz Operator', 'club');
     await w.pstore.saveAccount(op.id, { isOperator: true });
     const ov = await w.post({ action: 'opSetLeaguePlan', session: op.token, slug: 'league-a', plan: 'lite' });

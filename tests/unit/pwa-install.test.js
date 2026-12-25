@@ -17,7 +17,7 @@ const pngSize = (file) => {
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 assert.strictEqual(manifest.id, 'index.html', 'app id stays index.html');
 assert.strictEqual(manifest.start_url, 'index.html');
-assert.strictEqual(manifest.name, 'FreightWise Pickleballers');
+assert.strictEqual(manifest.name, 'Pickleballers');
 assert.strictEqual(manifest.short_name, 'Pickleballers');
 assert.ok(manifest.short_name.length <= 13, 'short name fits under a home-screen icon');
 assert.strictEqual(manifest.display, 'standalone');

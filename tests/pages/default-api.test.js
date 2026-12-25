@@ -3,7 +3,7 @@ const { verify } = require('../helpers/check');
 (async () => {
   const b = await launch(); const ctx = await b.newContext(); const errors = []; const hits = [];
   const OLD = 'https://script.google.com/macros/s/AKfycby4AkdoS5sUBVfoRsmD1oiY-SwxYwbqsA3NgEvfsmVCDAK1oFNXjHRRm_6bjV-dA3QA/exec';
-  await ctx.route('https://tgrolwvczrxyaywkvhmn.supabase.co/**', (r) => { const a = new URL(r.request().url()).searchParams.get('action'); hits.push(a); r.fulfill({ contentType: 'application/json', body: JSON.stringify(a === 'getLeagueName' ? { name: 'FreightWise Pickleballers' } : { players: [], games: [], leaderboard: [] }) }); });
+  await ctx.route('https://tgrolwvczrxyaywkvhmn.supabase.co/**', (r) => { const a = new URL(r.request().url()).searchParams.get('action'); hits.push(a); r.fulfill({ contentType: 'application/json', body: JSON.stringify(a === 'getLeagueName' ? { name: 'Pickleballers' } : { players: [], games: [], leaderboard: [] }) }); });
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(1500);
   const seen = { url: p.url(), hits: [...new Set(hits)], errors, stored: await p.evaluate(() => localStorage.getItem('pickleballApiUrl')) };

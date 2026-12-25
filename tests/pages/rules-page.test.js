@@ -91,7 +91,7 @@ async function signInAs(p, label) { // practice copy, like plans-practice.test.j
   await routeFakeBackend(ctx);
   const page = await ctx.newPage(); watch(page);
   await page.goto(B + 'rules.html');
-  check(R, 'FreightWise calls it DUPR est.', await page.isVisible('.when-freightwise') && !(await page.isVisible('.when-other-league')));
+  check(R, 'the founding league calls it DUPR est.', await page.isVisible('.when-freightwise') && !(await page.isVisible('.when-other-league')));
   check(R, 'no open game: no way back shown', !(await page.isVisible('#rules-back')));
   await page.evaluate(() => localStorage.setItem(leagueStorageName('pickleballLiveGame'), JSON.stringify({ setup: { format: 'Singles', sideA: ['Kai Cole'], sideB: ['Ana Reed'], firstServingSide: 'A', target: 11, startedAt: 1 }, events: [] })));
   await page.reload();

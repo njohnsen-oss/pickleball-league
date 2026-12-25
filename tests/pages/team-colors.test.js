@@ -10,7 +10,7 @@ const SHOTS = process.env.SHOTS === '1';
 const store = {};
 const gs = vm.createContext({
   CacheService: { getScriptCache: () => ({ get: (k) => (k in store ? store[k] : null), put: (k, v) => { store[k] = v; }, putAll: (o) => Object.assign(store, o), remove: (k) => { delete store[k]; }, removeAll: (ks) => ks.forEach((k) => delete store[k]) }) },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'ADMIN_PASSCODE' ? 'mock-only' : k === 'LEAGUE_NAME' ? 'FreightWise Pickleballers' : null) }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'ADMIN_PASSCODE' ? 'mock-only' : k === 'LEAGUE_NAME' ? 'Pickleballers' : null) }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { createTextOutput: (t) => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
 });
@@ -24,7 +24,7 @@ async function backend(route) {
   if (req.method() === 'GET') {
     const a = url.searchParams.get('action');
     const body = a === 'getLive' ? gs.doGet({ parameter: { action: 'getLive' } }).t
-      : JSON.stringify(a === 'getLogGameData' ? { players, games: [] } : a === 'getLeagueName' ? { name: 'FreightWise Pickleballers' } : {});
+      : JSON.stringify(a === 'getLogGameData' ? { players, games: [] } : a === 'getLeagueName' ? { name: 'Pickleballers' } : {});
     return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   }
   const b = JSON.parse(req.postData());

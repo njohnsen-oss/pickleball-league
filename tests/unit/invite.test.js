@@ -1,7 +1,7 @@
 // The league's invite (Phase 25, js/invite.js): the join link, the QR code
 // (read back square by square, so what a phone would open is really checked),
 // and the code kept for after signing in. Also the TV's "Follow on your
-// phone" link, which has to name any league but FreightWise.
+// phone" link, which has to name any league but the founding one.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -63,9 +63,9 @@ live.run("savePendingJoin('ABC234')");
 live.run("savePendingJoin('')");
 same(live.run('pendingJoin()'), '', 'cleared');
 
-// 4. "Follow on your phone": the link names its league, FreightWise too, or the
+// 4. "Follow on your phone": the link names its league, the founding league too, or the
 // phone would open whichever league it looked at last.
-same(live.run('liveViewUrl()'), 'https://site.example.test/pickleball-league/live-view.html?api=' + encodeURIComponent(LIVE) + '&league=freightwise', 'FreightWise is named');
+same(live.run('liveViewUrl()'), 'https://site.example.test/pickleball-league/live-view.html?api=' + encodeURIComponent(LIVE) + '&league=freightwise', 'the founding league is named');
 const other = page({ league: 'tuesday-dinkers' });
 same(new URL(other.run('liveViewUrl()')).searchParams.get('league'), 'tuesday-dinkers', 'another league is named');
 same(readQr(pathOf(other.run('qrSvg(liveViewUrl())'))), other.run('liveViewUrl()'), 'and its QR code opens it');

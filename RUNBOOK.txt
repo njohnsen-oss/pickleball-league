@@ -1,5 +1,5 @@
-RUNBOOK: FreightWise Pickleballers
-==================================
+RUNBOOK: Pickleballers
+======================
 2026-12-24
 How to ship, undo, and fix things. Written for a phone.
 No passcodes, keys or secrets go in this file or anywhere in this repo.
@@ -90,9 +90,9 @@ stay: older versions of the function don't read them.
 
 6. PASSCODES
 ------------
-Two passcodes, for FreightWise only: ADMIN_PASSCODE (everything) and
-SCORER_PASSCODE (score and save games only). Only Noah sets them; nobody else
-types or stores them. Signed-in owners, admins and scorers don't need one.
+Two passcodes, for the Pickleballers league only: ADMIN_PASSCODE (everything)
+and SCORER_PASSCODE (score and save games only). Only Noah sets them; nobody
+else types or stores them. Signed-in owners, admins and scorers don't need one.
 1. Supabase > the project > Edge Functions > Secrets.
 2. Edit the value and save. It takes effect at once, no deploy needed.
 3. Every phone must lock and unlock again with the new one.

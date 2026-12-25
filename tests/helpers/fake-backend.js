@@ -61,7 +61,7 @@ const TEAMS = process.env.FAKE_TEAMS ? [['TeamId', 'Player1', 'Player2', 'Name',
   ['t1', 'Jody Jarvis', 'Nate Jordan', 'Dink Dynasty', '#4DA8FF', new Date('2026-11-23T10:00:00'), false],
   ['t2', 'Jamie Cole', 'Max Arden', '', '#1FC2A7', new Date('2026-11-23T10:01:00'), false]] : null;
 
-const FAKE_PROPS = { LEAGUE_NAME: 'FreightWise Pickleballers', ADMIN_PASSCODE: 'mock-only', SCORER_PASSCODE: 'scorer-only' };
+const FAKE_PROPS = { LEAGUE_NAME: 'Pickleballers', ADMIN_PASSCODE: 'mock-only', SCORER_PASSCODE: 'scorer-only' };
 
 function loadBackend() {
   const sheets = { Players: makeSheet(PLAYERS), Games: makeSheet(GAMES), Rallies: makeSheet([['GameId', 'Seq', 'ElapsedSec', 'ServingSide', 'Server', 'ServerNumber', 'Result', 'ScoreA', 'ScoreB']]) };

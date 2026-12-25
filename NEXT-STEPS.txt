@@ -1,6 +1,6 @@
 NEXT STEPS: HANDOFF FOR THE NEXT CLAUDE SESSION
 ===============================================
-2026-12-24
+2026-12-25
 So work can continue from a fresh Claude session with no gaps. If you are
 that Claude: read this whole file, then RUNBOOK.txt and SUPABASE.txt, before
 doing anything. Then tell Noah in 3 lines where things stand and ask which
@@ -74,6 +74,9 @@ B. NOAH'S HOUSE RULES
 15. Ask Noah by name before replacing or removing anything he already has: an
     animation, a screen, a timing. New looks go on what's there, new effects
     go beside it (Noah, 2026-12-23).
+16. The app and his league are both called Pickleballers, with no company name
+    in front, on screen, in link previews, notices, emails and docs (Noah,
+    2026-12-25). Part D says what's left of the old short name.
 
 
 C. HOW TO WORK ON THIS REPO
@@ -83,12 +86,12 @@ Setup (Node 22 and GitHub CLI signed in as Noah):
   cd pickleball-league/tests && npm ci && npx playwright install chromium
 
 Every change:
-  1. git switch -c phase-32-what-it-is      (one branch per chunk of work)
+  1. git switch -c phase-33-what-it-is      (one branch per chunk of work)
   2. Make the change. Add or update tests for it (tests/unit or tests/pages).
   3. cd tests && npm test                    (all must pass)
      node run-all.js <word>                  (just the tests matching <word>)
      SHOTS=1 node pages/<name>.test.js       (saves screenshots for previews)
-  4. git commit -m "Phase 32: <what changed>"
+  4. git commit -m "Phase 33: <what changed>"
   5. git push -u origin HEAD, then open a pull request.
   6. Show Noah: what changed in 3 lines, a preview link and the PR. Compare the
      branch with main first and name anything that would be replaced (rule 15).
@@ -214,8 +217,14 @@ Backend: supabase/functions/league/ (SUPABASE.txt has the file map).
   phone apps, the watch, the Shortcut and a weekly Slack post read them:
   add to them, don't rename.
   Roles   signed-in members have a role per league (owner, admin, scorer,
-          player). FreightWise also takes two passcodes: ADMIN_PASSCODE can do
-          everything, SCORER_PASSCODE can only record results.
+          player). The founding league also takes two passcodes:
+          ADMIN_PASSCODE can do everything, SCORER_PASSCODE can only record
+          results.
+  The founding league is Noah's own, called Pickleballers. Only its short name
+          (its slug, in links and the database) is still 'freightwise', from
+          before. Phones, the watch, the Shortcut and saved links go by it, so
+          don't rename it, and don't show it: Noah wants that word nowhere in
+          the app (Dec 25, 2026). tests/unit/plain-name.test.js checks.
 
 Live game sync (Phase 7):
   One live game per league, in the database (league.live_games; one older than

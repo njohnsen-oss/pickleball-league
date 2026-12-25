@@ -41,7 +41,7 @@ const restore = lastOf('restore_league');
 for (const t of inBackup.filter((x) => !NOT_ONE_LEAGUE.includes(x))) ok(new RegExp('insert into league\\.' + t + '\\b').test(restore), 'restore_league puts back ' + t);
 ok(/There is a league at % already/.test(restore), 'and never writes over a league that’s there');
 
-// FreightWise can't be closed or removed by any path in the database.
+// The founding league can't be closed or removed by any path in the database.
 ok(/check \(slug <> 'freightwise' or \(archived_at is null and deleted_at is null\)\)/.test(sql), 'the founding league stays open');
 ok(/before delete on league\.leagues/.test(sql) && /old\.slug = 'freightwise' or old\.deleted_at is null/.test(lastOf('leagues_check_delete')), 'and no league row goes unless its owner deleted it');
 ok(/slug <> 'freightwise'/.test(lastOf('tidy_up')), 'the nightly tidy-up skips it too');
