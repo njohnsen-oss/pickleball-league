@@ -193,7 +193,7 @@ async function seed() {
     await pstore.addLinkedPlayer(pro.id, player, id[key]);
   }
   // Pro Owner has used 1 of their 2 brackets this month.
-  await pstore.logBracket(id.pro, pro.id, monthKey(Date.now(), 'America/Chicago'));
+  await pstore.takeBracketSpot(id.pro, pro.id, monthKey(Date.now(), 'America/Chicago'), null);
 
   // Phase 24: an owner of three leagues and a player in two, both back on
   // Free. The last league played in stays open; the rest wait.

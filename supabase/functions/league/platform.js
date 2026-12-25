@@ -458,29 +458,44 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     const wanted = body.slug ? LG.cleanAddress(body.slug) : '';
     const timeZone = body.timeZone ? LG.cleanTimeZone(body.timeZone) : LG.DEFAULT_TIME_ZONE;
     if (wanted && (await store.slugTaken(wanted))) fail('That web address is taken. ' + (await freeSlug(wanted)) + ' is free.');
-    let account = await accountOf(user.id);
-    // The first league an account starts gets 14 days of Pro, no card.
-    if (!account.trialStartedAt) {
-      const start = now();
-      account = await store.saveAccount(user.id, {
-        trialStartedAt: start.toISOString(),
-        trialEndsAt: new Date(start.getTime() + PL.TRIAL_DAYS * DAY_MS).toISOString(),
-      });
-    }
-    const full = await noRoomToRun(user, account);
+    const account = await accountOf(user.id);
+    // The first league an account starts gets 14 days of Pro, no card. The
+    // trial starts together with the league (Phase 31): one that couldn't be
+    // made used it up before.
+    const start = now();
+    const trial = account.trialStartedAt ? null : {
+      trialStartedAt: start.toISOString(),
+      trialEndsAt: new Date(start.getTime() + PL.TRIAL_DAYS * DAY_MS).toISOString(),
+    };
+    const full = await noRoomToRun(user, { ...account, ...trial });
     if (full) fail(full.message, { upgrade: full.upgrade });
-    const league = await store.createLeague({
-      slug: wanted || (await freeSlug(name)),
-      name,
-      ownerUserId: user.id,
-      isPublic: body.isPublic === true,
-      inviteCode: newInviteCode(),
-      timeZone,
-    });
+    let league;
+    try {
+      league = await store.createLeague({
+        slug: wanted || (await freeSlug(name)),
+        name,
+        ownerUserId: user.id,
+        isPublic: body.isPublic === true,
+        inviteCode: newInviteCode(),
+        timeZone,
+        trial,
+      });
+    } catch (err) {
+      // The last spot, or the web address, went in the same moment.
+      const late = await noRoomToRun(user, await accountOf(user.id));
+      if (late) fail(late.message, { upgrade: late.upgrade });
+      if (wanted && (await store.slugTaken(wanted))) fail('That web address is taken. ' + (await freeSlug(wanted)) + ' is free.');
+      throw err;
+    }
     if (playerName) await store.addLinkedPlayer(league.id, playerName, user.id);
     await log(league, user, 'league', 'Started the league');
     return { ok: true, league: await leagueInfo(league, user), account: await accountSummary(user) };
   }
+
+  const guessLimited = (client, fn) => {
+    const { guessLimit } = leagueHandler(defaultSlug);
+    return guessLimit ? guessLimit(client, fn, 'g') : fn();
+  };
 
   async function inviteOrFail(code) {
     const league = await store.leagueByInvite(code);
@@ -499,6 +514,7 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     await checkCanJoinAnother(user, await accountOf(user.id));
     const playerName = cleanPlayerName(body.playerName);
     const claim = String(body.claimPlayerId || '');
+    let added = null;
     if (playerName || claim) {
       const plan = await planOfLeague(league);
       if (playerName) await checkPlayerRoom(league, plan);
@@ -506,9 +522,18 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       // they can pick another. The other way round they were in the league
       // with no player, and a second try only said "already in".
       if (claim) await store.claimPlayer(league.id, claim, user.id);
-      else await store.addLinkedPlayer(league.id, playerName, user.id);
+      else added = await store.addLinkedPlayer(league.id, playerName, user.id);
     }
-    await store.addMembership(league.id, user.id, 'player');
+    try {
+      await store.addMembership(league.id, user.id, 'player');
+    } catch (err) {
+      // Two joins in the same moment, with room for one (Phase 31): this one
+      // is undone and says why.
+      if (added) await store.dropNewPlayer(league.id, added.PlayerId, user.id);
+      else if (claim) await store.unlinkPlayerOfUser(league.id, user.id);
+      await checkCanJoinAnother(user, await accountOf(user.id));
+      throw err;
+    }
     await log(league, user, 'member', 'Joined with the league code' + (playerName ? ' as ' + playerName : ''));
     return { ok: true, league: await leagueInfo(league, user), account: await accountSummary(user) };
   }
@@ -1171,18 +1196,28 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
 
   async function gateLeagueWrite(league, plan, body) {
     const limits = PL.limitsOf(plan);
-    if (isLiveStart(body) && !limits.liveScoring) throw PL.upgradeError('liveScoring', plan);
+    // A game that was already going when the plan ended can be finished; no
+    // other one can be sent, however many points it has (Phase 31).
+    if (!limits.liveScoring && (isLiveStart(body) || (body.action === 'pushLive' && body.live && !(await finishesLiveGame(league, body))))) throw PL.upgradeError('liveScoring', plan);
     if (body.action === 'addPlayer' || body.action === 'unarchivePlayer') await checkPlayerRoom(league, plan);
     if (body.action === 'createBracket') {
       if (limits.bracketsPerMonth === 0) throw PL.upgradeError('brackets', plan);
-      if (limits.bracketsPerMonth !== null) {
-        const month = PL.monthKey(nowMs(), league.timeZone);
-        const used = league.ownerUserId ? await store.bracketCount(league.ownerUserId, month) : 0;
-        if (used >= limits.bracketsPerMonth) {
-          fail('This league’s owner has used ' + used + ' of ' + limits.bracketsPerMonth + ' brackets this month (counted across their leagues). Club has no limit.', { upgrade: { feature: 'brackets', plan, needs: 'club' } });
-        }
-      }
     }
+  }
+
+  // Phase 31: the month's spot is taken first and given back if the bracket
+  // couldn't be made. It was the other way round, so a few started in the
+  // same moment all got the last one.
+  async function takeBracketSpot(league, plan) {
+    if (!league.ownerUserId) return null;
+    const limit = PL.limitsOf(plan).bracketsPerMonth;
+    const month = PL.monthKey(nowMs(), league.timeZone);
+    const spot = await store.takeBracketSpot(league.ownerUserId, league.id, month, limit);
+    if (!spot) {
+      const used = await store.bracketCount(league.ownerUserId, month);
+      fail('This league’s owner has used ' + used + ' of ' + limit + ' brackets this month (counted across their leagues). Club has no limit.', { upgrade: { feature: 'brackets', plan, needs: 'club' } });
+    }
+    return spot;
   }
 
   async function leagueRead(params, sessionToken) {
@@ -1230,7 +1265,15 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
           if (isClosed(league)) fail(closedWords(league) + ' New players can join then.');
           await checkCanJoinAnother(user, await accountOf(user.id));
           const res = await run();
-          if (!res.error) await store.addMembership(league.id, user.id, 'player');
+          if (!res.error) {
+            try {
+              await store.addMembership(league.id, user.id, 'player');
+            } catch (err) { // the same as in joinLeague (Phase 31)
+              await store.unlinkPlayerOfUser(league.id, user.id);
+              await checkCanJoinAnother(user, await accountOf(user.id));
+              throw err;
+            }
+          }
           await logWrite(league, action, res, user.id);
           return res;
         }
@@ -1265,11 +1308,10 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
     }
     if (isClosed(league) && !(await finishesLiveGame(league, request))) fail(closedWords(league));
     await gateLeagueWrite(league, plan, request);
+    const spot = action === 'createBracket' ? await takeBracketSpot(league, plan) : null;
     const res = await run();
+    if (spot && (!res || res.error)) await store.giveBackBracketSpot(spot);
     await logWrite(league, action, res, userId);
-    if (action === 'createBracket' && res && !res.error && league.ownerUserId) {
-      await store.logBracket(league.ownerUserId, league.id, PL.monthKey(nowMs(), league.timeZone));
-    }
     if (res && res.error === 'Incorrect passcode' && !isDefault) return { error: NOT_STAFF };
     return res;
   }
@@ -1289,8 +1331,9 @@ export function createPlatform({ store, leagueHandler, auth = null, now = () => 
       }
       case 'myAccount': return accountSummary(await userOf(body.session, true));
       case 'createLeague': return createLeague(await userOf(body.session, true), body);
-      case 'previewInvite': return previewInvite(body);
-      case 'joinLeague': return joinLeague(await userOf(body.session, true), body);
+      // Guessing league codes gets the wait that wrong sign-in codes get (Phase 31).
+      case 'previewInvite': return guessLimited(client, () => previewInvite(body));
+      case 'joinLeague': return guessLimited(client, async () => joinLeague(await userOf(body.session, true), body));
       case 'leaveLeague': return leaveLeague(await userOf(body.session, true), await leagueOrFail(body.league));
       case 'getMembers': return getMembers(await leagueOrFail(body.league), await userOf(body.session, true));
       case 'setMemberRole': return setMemberRole(await leagueOrFail(body.league), await userOf(body.session, true), body);

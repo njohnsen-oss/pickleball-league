@@ -51,6 +51,10 @@ export function createPgPlatformStore(sql) {
     return { legacyId: 'p' + rows[0].n, position: rows[0].pos };
   }
 
+  // Phase 31: things that count against one person's plan wait for each other,
+  // for as long as transaction `t` lasts.
+  const oneAtATime = (t, userId) => t`select pg_advisory_xact_lock(hashtextextended(${'standing:' + userId}, 0))`;
+
   return {
     // A deleted league (Phase 25) is gone from everything here except
     // deletedLeagues() and slugTaken().
@@ -84,8 +88,15 @@ export function createPgPlatformStore(sql) {
 
     // One transaction: the league, then its owner (the owner trigger checks
     // the owner's "leagues you can run" limit).
+    // Phase 31: one at a time per person, so the database's check on how many
+    // leagues they can run or be in sees the one before it.
     async createLeague(row) {
       return sql.begin(async (t) => {
+        await oneAtATime(t, row.ownerUserId);
+        if (row.trial) {
+          await t`insert into league.accounts (user_id) values (${row.ownerUserId}) on conflict (user_id) do nothing`;
+          await t`update league.accounts set trial_started_at = ${row.trial.trialStartedAt}, trial_ends_at = ${row.trial.trialEndsAt}, updated_at = now() where user_id = ${row.ownerUserId} and trial_started_at is null`;
+        }
         const rows = await t`
           insert into league.leagues (slug, name, owner_user_id, is_public, invite_code, time_zone)
           values (${row.slug}, ${row.name}, ${row.ownerUserId}, ${row.isPublic}, ${row.inviteCode}, ${row.timeZone})
@@ -158,7 +169,10 @@ export function createPgPlatformStore(sql) {
       return rows.map((r) => ({ ...leagueOut(r), role: r.role, viewOnly: r.view_only === true }));
     },
     async addMembership(leagueId, userId, role) {
-      await sql`insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, ${role})`;
+      await sql.begin(async (t) => {
+        await oneAtATime(t, userId);
+        await t`insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, ${role})`;
+      });
     },
     async setRole(leagueId, userId, role) {
       await sql`update league.memberships set role = ${role} where league_id = ${leagueId} and user_id = ${userId}`;
@@ -172,6 +186,7 @@ export function createPgPlatformStore(sql) {
     // open (kept_at) was theirs, so it doesn't move with the league.
     async transferOwnership(leagueId, userId) {
       await sql.begin(async (t) => {
+        await oneAtATime(t, userId);
         await t`update league.memberships set role = 'admin' where league_id = ${leagueId} and role = 'owner'`;
         const moved = await t`update league.memberships set role = 'owner' where league_id = ${leagueId} and user_id = ${userId} returning user_id`;
         if (!moved.length) await t`insert into league.memberships (league_id, user_id, role) values (${leagueId}, ${userId}, 'owner')`;
@@ -200,7 +215,7 @@ export function createPgPlatformStore(sql) {
     },
     async applyStanding(userId, { plan, leagues, members, clearRun, clearPlay }) {
       await sql.begin(async (t) => {
-        await t`select pg_advisory_xact_lock(hashtextextended(${'standing:' + userId}, 0))`;
+        await oneAtATime(t, userId);
         for (const l of leagues) await t`update league.leagues set status = ${l.open ? 'active' : 'read_only'} where id = ${l.leagueId} and owner_user_id = ${userId}`;
         for (const m of members) await t`update league.memberships set view_only = ${m.viewOnly} where league_id = ${m.leagueId} and user_id = ${userId}`;
         if (clearRun) await t`update league.leagues set kept_at = null where owner_user_id = ${userId} and kept_at is not null`;
@@ -308,6 +323,13 @@ export function createPgPlatformStore(sql) {
       const rows = await sql`select legacy_id, name from league.players where league_id = ${leagueId} and user_id is null and not archived order by position`;
       return rows.map((r) => ({ PlayerId: r.legacy_id, Name: r.name }));
     },
+    // Phase 31: a player who was only just added for someone who then couldn't
+    // join. One who has played stays, without the link.
+    async dropNewPlayer(leagueId, playerId, userId) {
+      await sql`
+        delete from league.players p where p.league_id = ${leagueId} and p.legacy_id = ${playerId} and p.user_id = ${userId}
+          and not exists (select 1 from league.games g where g.league_id = p.league_id and p.id in (g.side_a_player1, g.side_a_player2, g.side_b_player1, g.side_b_player2))`;
+    },
     async unlinkPlayerOfUser(leagueId, userId) {
       await sql`update league.players set user_id = null where league_id = ${leagueId} and user_id = ${userId}`;
     },
@@ -316,8 +338,21 @@ export function createPgPlatformStore(sql) {
       const rows = await sql`select count(*)::int as n from league.bracket_log where owner_user_id = ${ownerUserId} and month = ${month}`;
       return rows[0].n;
     },
-    async logBracket(ownerUserId, leagueId, month) {
-      await sql`insert into league.bracket_log (owner_user_id, league_id, month) values (${ownerUserId}, ${leagueId}, ${month})`;
+    // Phase 31: the spot is taken before the bracket is made (and given back
+    // if it can't be), one at a time per owner, so brackets started at the
+    // same moment can't all get the last one. `limit` null: no limit. Answers
+    // the spot's id, or null when the month is full.
+    async takeBracketSpot(ownerUserId, leagueId, month, limit) {
+      return sql.begin(async (t) => {
+        await oneAtATime(t, ownerUserId);
+        const used = await t`select count(*)::int as n from league.bracket_log where owner_user_id = ${ownerUserId} and month = ${month}`;
+        if (limit !== null && used[0].n >= limit) return null;
+        const rows = await t`insert into league.bracket_log (owner_user_id, league_id, month) values (${ownerUserId}, ${leagueId}, ${month}) returning id`;
+        return String(rows[0].id);
+      });
+    },
+    async giveBackBracketSpot(id) {
+      await sql`delete from league.bracket_log where id = ${id}::bigint`;
     },
 
     async flag(key) {
