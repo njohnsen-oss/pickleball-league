@@ -203,7 +203,7 @@ export function createMemoryStore(seed = {}) {
     db.passcodeTries.push({ key, at: atMs, cleared: false });
   };
   const clearPasscodeTries = async (key) => { db.passcodeTries.forEach((t) => { if (t.key === key) t.cleared = true; }); };
-  const wrongPasscodeTries = async (sinceMs) => db.passcodeTries.filter((t) => t.at >= sinceMs).length;
+  const wrongPasscodeTries = async (sinceMs) => db.passcodeTries.filter((t) => t.at >= sinceMs && /^[0-9a-f]/.test(t.key)).length;
 
   return {
     db,

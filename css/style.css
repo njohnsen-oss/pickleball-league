@@ -1294,6 +1294,20 @@ a.btn {
   }
 }
 
+/* A tablet held sideways or a small laptop window: beside the menu there's
+   less room than the table's ten columns want, and it ran off the side
+   (Phase 31). The columns move closer together; on the narrowest of these
+   screens the table slides inside its own box, not the whole page. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  body.leaderboard-page main { padding-left: 16px; padding-right: 16px; }
+  #leaderboard-table-wrap { overflow-x: auto; }
+  body.leaderboard-page #leaderboard-table th,
+  body.leaderboard-page #leaderboard-table td { padding-left: 6px; padding-right: 6px; }
+  body.leaderboard-page #leaderboard-table .player-column { min-width: 130px; }
+  .confidence-cell { grid-template-columns: 34px 30px; gap: 5px; }
+  .confidence-meter { width: 30px; }
+}
+
 /* Log Game: tap-to-select player picker
    Replaced four native <select>s. On a phone each of those opened an OS picker
    wheel, so a doubles lineup cost four separate modal interactions; here it's

@@ -26,7 +26,10 @@ export const ACTOR = Symbol.for('pickleballers.actorRole');
 const LIVE_WAIT_MAX_MS = 5000;
 const LIVE_WAIT_STEP_MS = 100;
 const LIVE_EXPIRY_MS = 6 * 60 * 60 * 1000; // the old cache's 6 hours
-const REQUEST_RESULT_MS = 10 * 60 * 1000;
+// Phase 31: a phone whose Save never got an answer can send it again a week
+// later (it keeps the game until then), so its receipt number stays known for
+// 30 days. It was 10 minutes, and after that the same game counted twice.
+const REQUEST_RESULT_MS = 30 * 24 * 60 * 60 * 1000;
 // Passcode try limit (Phase 9b): 5 wrong passcodes from one network address
 // within 10 minutes refuses every passcode from that address for 2 minutes.
 // The right passcode clears the count. Addresses are kept only as a hash.
@@ -104,7 +107,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   // stored value can't be turned back into an address. Changing the admin
   // passcode starts every count over, which is fine.
   async function clientKeyOf(client) {
-    const data = new TextEncoder().encode(String(getEnv('ADMIN_PASSCODE') || '') + '|' + String(client));
+    const data = new TextEncoder().encode(String(getEnv('ADMIN_PASSCODE') || '') + '|' + C.networkOf(client));
     const digest = await crypto.subtle.digest('SHA-256', data);
     return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
   }
@@ -247,10 +250,11 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     const key = requestId ? 'logGame:' + requestId : '';
     if (key) {
       const cached = await tx.requestResult(key, REQUEST_RESULT_MS);
-      if (cached) return cached;
+      if (cached) return cached.leaderboard ? cached : { ...cached, leaderboard: await getLeaderboardFrom(tx) };
     }
     const result = await run();
-    if (key) await tx.saveRequestResult(key, result);
+    // Only the game is kept; the standings are read again if they're needed.
+    if (key) await tx.saveRequestResult(key, { game: result.game });
     return result;
   }
 
@@ -421,9 +425,12 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     throw err;
   }
 
-  async function withGuessLimit(client, fn) {
+  // `kind` keeps the counts apart: 's' for sign-in and invite codes, 'g' for
+  // league codes (platform.js, Phase 31). A passcode's key is a plain hash,
+  // which never starts with either letter.
+  async function withGuessLimit(client, fn, kind = 's') {
     if (!client || !store.passcodeTries) return fn();
-    const key = 'c' + (await clientKeyOf(client)).slice(0, 31);
+    const key = kind + (await clientKeyOf(client)).slice(0, 31);
     const nowMs = now().getTime();
     if (lockLeftMs(await store.passcodeTries(key, nowMs - TRY_WINDOW_MS), nowMs) > 0) C.fail(TOO_MANY_CODE_TRIES);
     try {
@@ -842,10 +849,8 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
   // repeat what the site shows publicly. No passcode or sign-in needed.
   const MAX_PUSH_SUBSCRIPTIONS = 1000;
   // A result's notice, keyed by the answer object, so handle() can send it
-  // after the write has gone through. Saved game ids already announced by
-  // this server instance, so a retried Save doesn't announce twice.
+  // after the write has gone through.
   const notices = new WeakMap();
-  const announced = [];
 
   // Null until the league's keys are saved: notifications aren't set up.
   const pushPublicKey = () => (P.vapidFrom(getEnv) || { publicKey: null }).publicKey;
@@ -904,21 +909,17 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
     if (!result || result.error) return null;
     const fromMap = notices.get(result);
     if (fromMap) return fromMap;
-    let gameId = '';
-    let message = null;
-    if (action === 'logGame' && result.game) {
-      gameId = result.game.GameId;
-      message = P.resultMessage(result.game);
-    } else if ((action === 'liveSave' || (action === 'liveTap' && body.tap === 'Save')) && result.saved && result.saved.gameId) {
-      gameId = result.saved.gameId;
-      const g = { GameId: gameId, ScoreA: result.scores.A, ScoreB: result.scores.B };
+    // Only a game this request saved has facts: a retried Save gets its first
+    // answer back without them, so it doesn't announce twice (Phase 31; it
+    // went by the game's number, which the next game gets after an undo).
+    if (!(facts.get(result) || {}).game) return null;
+    if (action === 'logGame' && result.game) return P.resultMessage(result.game);
+    if ((action === 'liveSave' || (action === 'liveTap' && body.tap === 'Save')) && result.saved && result.saved.gameId) {
+      const g = { GameId: result.saved.gameId, ScoreA: result.scores.A, ScoreB: result.scores.B };
       ['A', 'B'].forEach((s) => { (result.players[s] || []).forEach((n, i) => { g['Side' + s + '_Player' + (i + 1)] = n; }); });
-      message = P.resultMessage(g);
+      return P.resultMessage(g);
     }
-    if (!message || announced.indexOf(gameId) !== -1) return null;
-    announced.push(gameId);
-    if (announced.length > 200) announced.shift();
-    return message;
+    return null;
   }
 
   // ---- Routing ----
@@ -1072,6 +1073,7 @@ export function createHandler({ store, env, now = () => new Date(), sleep = (ms)
       return { error: message };
     }
   }
+  handle.guessLimit = withGuessLimit; // platform.js: league codes
   handle.about = (result) => (result && typeof result === 'object' ? facts.get(result) || null : null);
   return handle;
 }

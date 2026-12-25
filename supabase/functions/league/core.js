@@ -440,9 +440,29 @@ export function validateGameInput(format, sideAPlayers, sideBPlayers, scoreA, sc
 }
 
 export function parseGameDate(date, now) {
-  const d = date ? new Date(date) : (now || new Date());
+  const today = now || new Date();
+  const d = date ? new Date(date) : today;
   if (isNaN(d.getTime())) fail('That date isn\'t valid');
+  // Phase 31: a slip of the finger in the date box, like 0202 or 2126. A day
+  // ahead is fine: the server's day and the player's can differ.
+  if (d.getUTCFullYear() < 2000) fail('That date is too far back. Check the year.');
+  if (d.getTime() - today.getTime() > 36 * 60 * 60 * 1000) fail('That date hasn\'t happened yet. Check the date.');
   return d;
+}
+
+// Phase 31: who a wrong try counts against. An IPv6 connection comes with
+// billions of addresses of its own, so its network (the first four groups)
+// counts as one. An IPv4 address counts as itself.
+export function networkOf(client) {
+  const ip = String(client || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+  if (mapped) return mapped[1];
+  if (ip.indexOf(':') === -1) return ip;
+  const [head, tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = ip.indexOf('::') === -1 ? left : left.concat(Array(Math.max(0, 8 - left.length - right.length)).fill('0'), right);
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
 // Returns normalized rows [Seq, ElapsedSec, ServingSide, Server, ServerNumber, Result, ScoreA, ScoreB].
@@ -491,6 +511,27 @@ export function cleanTeamColor(color) {
   return c.toUpperCase();
 }
 
+// Phase 31: every part of a bracket is what the pages expect it to be. A
+// request can be made by hand, and what's in here is drawn on other people's
+// screens. A part that's left out is fine (older brackets have fewer).
+function checkBracketParts(data) {
+  const none = (v) => v === undefined || v === null;
+  const count = (v) => none(v) || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 9999);
+  const number = (v) => none(v) || (typeof v === 'number' && Number.isFinite(v));
+  const code = (v) => none(v) || (typeof v === 'string' && /^[A-Za-z0-9_.:-]{0,80}$/.test(v));
+  const words = (v) => none(v) || (typeof v === 'string' && v.length <= 80);
+  const flag = (v) => none(v) || typeof v === 'boolean';
+  const side = (v) => none(v) || v === 'a' || v === 'b' || v === '';
+  const color = (v) => none(v) || v === '' || /^#[0-9A-Fa-f]{6}$/.test(v);
+  const all = (x, rules) => x && typeof x === 'object' && Object.keys(rules).every((k) => rules[k](x[k]));
+  const ok = all(data, { v: count, target: count, bestOf: count, finalBestOf: count, counts: flag, seeding: code, createdAt: code })
+    && data.entrants.every((e) => all(e, { id: code, seed: count, teamId: code, name: words, color, rating: number }) && !none(e.id)
+      && Array.isArray(e.players) && e.players.length <= 2 && e.players.every((n) => typeof n === 'string' && n.length <= 80))
+    && data.matches.every((m) => all(m, { id: code, round: count, slot: count, a: code, b: code, bestOf: count, winner: side, next: code, nextSide: side, bye: flag }) && !none(m.id)
+      && Array.isArray(m.games) && m.games.every((g) => all(g, { a: count, b: count, gameId: code, requestId: code, at: code })));
+  if (!ok) fail('This bracket has something in it that can’t be saved. Start it again from the Brackets page.');
+}
+
 export function cleanBracketData(data) {
   if (!data || typeof data !== 'object') fail('Missing bracket');
   if (data.format !== 'single' && data.format !== 'roundrobin') fail('Unknown bracket format');
@@ -502,6 +543,7 @@ export function cleanBracketData(data) {
   if (/^[=+\-@]/.test(name)) fail('A bracket name can’t start with = + - or @');
   data.name = name;
   data.status = data.status === 'done' ? 'done' : 'active';
+  checkBracketParts(data);
   const json = JSON.stringify(data);
   if (json.length > BRACKET_DATA_MAX) fail('This bracket is too big to save');
   return { data, json };

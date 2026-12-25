@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- Only this site's own script files run, nothing written into a page (Phase 31). -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <title>Shared — Pickleballers</title>
   <meta name="description" content="Something shared into the Pickleballers app." />
@@ -17,7 +19,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" media="print" data-late-font />
   <link rel="preload" href="theme/fonts/graduate-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="theme/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="theme/css/pickleballers-theme.css" />
@@ -49,7 +51,7 @@
   <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-750x1334.png" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-640x1136.png" />
 </head>
-<body>
+<body class="info-page">
   <header class="top-bar"><h1>Shared</h1></header>
   <main class="info">
     <p class="info-lead" id="share-lead">Opening…</p>
@@ -58,6 +60,7 @@
       <p id="share-actions" class="share-actions"></p>
     </section>
   </main>
+  <script src="js/late-fonts.js"></script>
   <script src="js/share.js"></script>
 </body>
 </html>

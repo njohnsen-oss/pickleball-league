@@ -206,7 +206,9 @@ function buildAdminChrome() {
   if (!header || document.getElementById('admin-mode-toggle')) return;
 
   const existingSettings = document.getElementById('settings-btn');
-  const actions = document.createElement('div');
+  // The sign-in button's box, where that script ran first (Wrapped), so they
+  // sit together there too (Phase 31).
+  const actions = header.querySelector('.header-actions') || document.createElement('div');
   actions.className = 'header-actions';
   if (existingSettings) {
     existingSettings.classList.add('admin-settings-link');

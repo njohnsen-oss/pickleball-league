@@ -78,7 +78,7 @@ function gameCard(g) {
       <div class="game-meta">
         <div class="meta-left">
           <span>${date.toLocaleDateString()}</span>
-          <span class="badge">${g.Format}</span>
+          <span class="badge">${escH(g.Format)}</span>
         </div>
         <div class="card-actions admin-only">
           <button type="button" class="icon-btn" data-action="edit" data-gameid="${g.GameId}" title="Edit game">✏️</button>
@@ -158,6 +158,7 @@ function editForm(g) {
 }
 
 let currentFilteredGames = [];
+let gamesKnown = false; // "No games match" waits until the games are here (Phase 31)
 
 function applyFiltersAndRender() {
   const list = document.getElementById('game-list');
@@ -175,7 +176,7 @@ function applyFiltersAndRender() {
 
   currentFilteredGames = filtered;
   list.innerHTML = filtered.map(gameCard).join('');
-  empty.style.display = filtered.length ? 'none' : 'block';
+  empty.style.display = filtered.length || !gamesKnown ? 'none' : 'block';
   exportBtn.style.display = filtered.length ? 'block' : 'none';
 }
 
@@ -228,6 +229,7 @@ async function loadHistory() {
     await apiGetCached('getLogGameData', null, (data, isCache) => {
       renderedFromCache = renderedFromCache || isCache;
       allGames = data.games;
+      gamesKnown = true;
       allPlayers = data.players;
       populatePlayerFilterOptions();
       applyFiltersAndRender();
@@ -235,6 +237,7 @@ async function loadHistory() {
     });
   } catch (err) {
     if (!renderedFromCache) {
+      document.getElementById('empty-state').style.display = 'none'; // it isn't known that there are none
       loading.className = 'status error';
       loading.textContent = 'Error loading history: ' + err.message;
     }

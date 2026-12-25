@@ -280,7 +280,7 @@ export function createPgStore(sql, leagueSlug) {
 
       async saveRequestResult(key, result) {
         const L = await league();
-        await q`delete from league.request_results where league_id = ${L} and created_at < now() - interval '1 day'`;
+        await q`delete from league.request_results where league_id = ${L} and created_at < now() - interval '31 days'`;
         await q`
           insert into league.request_results (league_id, key, result) values (${L}, ${key}, ${q.json(result)})
           on conflict (league_id, key) do update set result = excluded.result, created_at = now()`;
@@ -536,7 +536,8 @@ export function createPgStore(sql, leagueSlug) {
     },
     async wrongPasscodeTries(sinceMs) {
       const L = await lookUpLeague();
-      const rows = await sql`select count(*)::int as n from league.passcode_tries where league_id = ${L} and tried_at >= ${at(sinceMs)}`;
+      // Only passcodes: a wrong sign-in or league code has its own kind of key (Phase 31).
+      const rows = await sql`select count(*)::int as n from league.passcode_tries where league_id = ${L} and tried_at >= ${at(sinceMs)} and client_key ~ '^[0-9a-f]'`;
       return rows[0].n;
     },
     read: async (fn) => fn(txOf(root, await lookUpLeague())),

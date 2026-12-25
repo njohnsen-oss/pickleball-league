@@ -55,7 +55,9 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     async slugTaken(slug) { return db.leagues.some((l) => l.slug === slug); },
     async deletedLeagues(userId) { return clone(db.leagues.filter((l) => l.deletedAt && (!userId || l.ownerUserId === userId)).sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : -1))); },
 
-    async createLeague(row) {
+    async createLeague({ trial, ...row }) {
+      if (db.leagues.some((l) => l.slug === row.slug)) throw new Error('That web address is taken.');
+      if (trial && !(db.accounts[row.ownerUserId] || {}).trialStartedAt) await this.saveAccount(row.ownerUserId, trial);
       const l = this.seedLeague({ ...row, compPlan: null });
       db.memberships.push({ leagueId: l.id, userId: row.ownerUserId, role: 'owner', joinedAt: now().toISOString() });
       const s = storeFor(l.slug); // the league's own (empty) store
@@ -202,6 +204,13 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
       const linked = await s.read((t) => t.linkedPlayerIds());
       return (await s.read((t) => t.players())).filter((p) => p.Archived !== true && linked.indexOf(p.PlayerId) === -1).map((p) => ({ PlayerId: p.PlayerId, Name: p.Name }));
     },
+    async dropNewPlayer(leagueId, playerId, userId) {
+      const d = storeFor(league(leagueId).slug).db;
+      const p = d.players.find((x) => x.PlayerId === playerId);
+      if (!p || d.links[playerId] !== userId || d.games.some((g) => [g.SideA_Player1, g.SideA_Player2, g.SideB_Player1, g.SideB_Player2].indexOf(p.Name) !== -1)) return;
+      d.players = d.players.filter((x) => x !== p);
+      delete d.links[playerId];
+    },
     async unlinkPlayerOfUser(leagueId, userId) {
       await storeFor(league(leagueId).slug).write((t) => t.unlinkUser(userId));
     },
@@ -209,7 +218,13 @@ export function createMemoryPlatformStore({ storeFor, users = () => [], now = ()
     async bracketCount(ownerUserId, month) {
       return db.bracketLog.filter((b) => b.ownerUserId === ownerUserId && b.month === month).length;
     },
-    async logBracket(ownerUserId, leagueId, month) { db.bracketLog.push({ ownerUserId, leagueId, month }); },
+    async takeBracketSpot(ownerUserId, leagueId, month, limit) {
+      if (limit !== null && db.bracketLog.filter((b) => b.ownerUserId === ownerUserId && b.month === month).length >= limit) return null;
+      const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      db.bracketLog.push({ id, ownerUserId, leagueId, month });
+      return id;
+    },
+    async giveBackBracketSpot(id) { db.bracketLog = db.bracketLog.filter((b) => b.id !== id); },
 
     async flag(key) { return Boolean(db.flags[key]); },
 

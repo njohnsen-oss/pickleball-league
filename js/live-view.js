@@ -409,7 +409,7 @@ function tvBracketMatchHtml(br, m) {
     if (!e) cls.push('tbd');
     const score = !m.games.length ? '' : m.bestOf > 1 ? seriesScore(m)[side] : m.games[m.games.length - 1][side];
     const dot = e && e.color ? `<i style="--c:${escapeHtml(e.color)}"></i>` : '<i></i>';
-    return `<div class="${cls.join(' ')}">${dot}<span>${escapeHtml(e ? label(e) : (m.bye ? 'Bye' : 'TBD'))}</span><b>${score}</b></div>`;
+    return `<div class="${cls.join(' ')}">${dot}<span>${escapeHtml(e ? label(e) : (m.bye ? 'Bye' : 'TBD'))}</span><b>${escapeHtml(String(score))}</b></div>`;
   };
   return `<div class="tv-bk-m${matchReady(m) ? ' ready' : ''}">${row('a')}${row('b')}</div>`;
 }

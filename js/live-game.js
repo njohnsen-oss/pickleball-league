@@ -628,6 +628,7 @@ function tickStartHold() {
 function undo() {
   if (!game || game.saved || !game.events.length) return;
   game.events.pop();
+  stopWaitingToSave(); // it isn't over any more
   queueOp({ op: 'undo' });
   storeGame();
   render();
@@ -794,6 +795,7 @@ function renderFinal(state) {
     let msg = game.saved.bracketOnly
       ? 'Saved to the bracket. Ratings are off for this bracket, so the league doesn’t count it.'
       : `Saved as ${escapeHtml(game.saved.gameId)}${byWatch}.${impact}`;
+    if (game.saved.first) msg += ` The league already had this game as ${escapeHtml(game.saved.first)}, from your first try. Correct the score in History.`;
     if (setup.bracket && game.saved.bracket && !game.saved.bracketOnly) msg += ' Bracket updated.';
     if (game.saved.bracketError) {
       showStatus('live-save-status', 'error', `${msg} But the bracket didn’t update: ${escapeHtml(game.saved.bracketError)} <button type="button" class="small" id="live-bk-retry">Try again</button>`, true);
@@ -808,32 +810,62 @@ function renderFinal(state) {
   }
 }
 
-// Set when Save failed for lack of a connection; the 'online' listener below
-// tries again by itself, but only with the passcode already on this phone.
-let saveWhenOnline = false;
+// Set when Save failed for lack of a connection: the game then saves by
+// itself, but only with the passcode already on this phone. A phone on Wi-Fi
+// with no internet behind it never hears that it's "back online", so it also
+// tries every so often, when you come back to the page, and after a reload
+// (Phase 31). The same receipt number goes along, so it can't count twice.
+const NOT_SAVED_YET = 'Not saved yet: no connection. Your game is still here and saves by itself when you’re back online, or tap Save to try again.';
+let saveAgainTimer = null;
+let saveAgainTries = 0;
 
-window.addEventListener('online', () => {
-  if (!saveWhenOnline || !game || game.saved) return;
-  let stored = '';
-  stored = storedCredential();
-  if (!stored) return;
-  saveWhenOnline = false;
-  saveGame();
-});
+// The wait belongs to this game and to this many taps. Another game on this
+// phone, or a tap or an Undo since Save (here or on a watch), needs its own Save.
+function waitingToSave() {
+  return Boolean(game && !game.saved && game.saveWaiting && game.saveWaiting === game.events.length);
+}
 
-async function saveGame() {
+function saveByItself() {
+  clearTimeout(saveAgainTimer);
+  if (!waitingToSave() || !storedCredential()) return;
+  if (navigator.onLine === false || document.visibilityState === 'hidden') return; // the events below carry on
+  saveGame(true);
+}
+
+function waitToSave() {
+  game.saveWaiting = game.events.length;
+  storeGame();
+  showStatus('live-save-status', 'error', NOT_SAVED_YET);
+  clearTimeout(saveAgainTimer);
+  saveAgainTimer = setTimeout(saveByItself, Math.min(60000, 5000 * 2 ** saveAgainTries));
+  saveAgainTries += 1;
+}
+
+function stopWaitingToSave() {
+  clearTimeout(saveAgainTimer);
+  if (game) delete game.saveWaiting;
+}
+
+window.addEventListener('online', saveByItself);
+
+// byItself: a retry nobody tapped, so the message on screen stays put.
+async function saveGame(byItself) {
   if (LIVE_TRY) return;
   if (!game) return;
   const state = replayLiveGame(game.setup, game.events);
   if (!state.over || game.saved) return;
-  saveWhenOnline = false;
+  const btn = $('live-save');
+  if (btn.disabled) return; // a save is on its way
+  if (byItself !== true) saveAgainTries = 0;
+  stopWaitingToSave();
   const passcode = await getOrPromptPasscode();
   if (!passcode) return;
 
-  const btn = $('live-save');
   btn.disabled = true;
-  showStatus('live-save-status', '', 'Saving…');
+  if (byItself !== true) showStatus('live-save-status', '', 'Saving…');
   const bk = game.setup.bracket;
+  const sent = { game, taps: game.events.length };
+  const movedOn = () => game !== sent.game || game.events.length !== sent.taps; // Undo, while this was on its way
   try {
     if (bk && !bk.counts) {
       game.saved = { gameId: '', bracketOnly: true };
@@ -859,18 +891,23 @@ async function saveGame() {
         elapsedSec: r.elapsedSec,
       })),
     });
+    if (movedOn()) return;
     game.saved = { gameId: result.game.GameId, deltaA: result.game.EloDeltaA, deltaB: result.game.EloDeltaB };
+    // An earlier try got through after all, and the score was changed since
+    // (Undo): the league has the first one. Say so, it can't be seen here.
+    const kept = [Number(result.game.ScoreA), Number(result.game.ScoreB)];
+    if (kept.every(Number.isFinite) && (kept[0] !== state.scores.A || kept[1] !== state.scores.B)) game.saved.first = kept.join('–');
     if (bk) await saveToBracket(passcode, state);
     else finishSave();
   } catch (err) {
     if (passcodeRefused(err.message)) clearStoredPasscode();
+    if (movedOn()) return;
     if (game.saved && !game.saved.bracketOnly) finishSave(); // the league has it; only the bracket step failed
     else if (/Could not reach/.test(err.message)) {
       // No signal (Phase 18c): the game stays here and saves itself once the
       // phone is back online (same requestId, so it can't count twice).
       game.saved = null;
-      saveWhenOnline = true;
-      showStatus('live-save-status', 'error', 'Not saved yet: no connection. Your game is still here and saves by itself when you’re back online, or tap Save to try again.');
+      waitToSave();
     } else { game.saved = null; showStatus('live-save-status', 'error', 'Not saved: ' + err.message + ' Your game is still here, so you can try again.'); }
   } finally {
     btn.disabled = false;
@@ -1316,7 +1353,7 @@ $('live-point').addEventListener('click', () => tap('Point'));
 $('live-fault').addEventListener('click', () => tap('Fault'));
 $('live-undo').addEventListener('click', undo);
 $('live-final-undo').addEventListener('click', undo);
-$('live-save').addEventListener('click', saveGame);
+$('live-save').addEventListener('click', () => saveGame());
 $('live-edit-lineup').addEventListener('click', () => backToSetup(true, false));
 $('live-discard').addEventListener('click', () => {
   if (window.confirm('Discard this game? The score so far will be lost.')) backToSetup(true, false);
@@ -1346,6 +1383,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !game) return;
   if (!game.saved && !replayLiveGame(game.setup, game.events).over) requestWakeLock();
+  saveByItself();
   if (broadcast.status === 'error' || broadcast.status === 'idle') catchTvUp(); // after the phone slept
   scheduleFollow(0); // and pick up anything a watch did meanwhile
 });
@@ -1388,6 +1426,10 @@ if (livePrefill && !game) {
   draft.bracket = livePrefill.bracket ? { ...livePrefill.bracket, loading: true } : null;
 }
 render();
+if (waitingToSave()) { // Save was tapped before the page was closed
+  showStatus('live-save-status', 'error', NOT_SAVED_YET);
+  saveAgainTimer = setTimeout(saveByItself, 1000);
+}
 loadSetTeams();
 if (draft.bracket && !game) loadBracketLink();
 if (livePrefill && !game) {
