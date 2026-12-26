@@ -3,7 +3,7 @@
 // the HTML and the image and page links must be absolute.
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
-const BASE = 'https://njohnsen-oss.github.io/pickleball-league/';
+const BASE = 'https://leaguenightpickleball.com/app/';
 const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'));
 assert.ok(pages.length >= 12, 'expected the site pages');
 
