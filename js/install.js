@@ -65,28 +65,28 @@ const IOS_STEPS = `
   </ol>`;
 
 function installCardHtml(mode) {
-  const intro = '<p class="install-intro">Put Pickleballers on your home screen. It opens full screen like any other app, and it’s free.</p>';
+  const intro = '<p class="install-intro">Put League Night on your home screen. It opens full screen like any other app, and it’s free.</p>';
   const notNow = '<button type="button" class="btn secondary install-later">Not now</button>';
   if (mode === 'prompt') {
-    return `<strong class="install-title">Get the Pickleballers app</strong>${intro}
+    return `<strong class="install-title">Get the League Night app</strong>${intro}
       <div class="button-row"><button type="button" class="btn install-go">Install</button>${notNow}</div>`;
   }
-  return `<strong class="install-title">Get the Pickleballers app</strong>${intro}
+  return `<strong class="install-title">Get the League Night app</strong>${intro}
     <div class="button-row"><button type="button" class="btn install-how" aria-expanded="false">How to install</button>${notNow}</div>${IOS_STEPS}`;
 }
 
 function installSectionHtml(mode) {
   if (mode === 'installed') return '<p class="field-help install-done">You’re using the installed app.</p>';
-  if (mode === 'added') return '<p class="field-help install-done">Pickleballers is on your home screen now. Open it from there.</p>';
+  if (mode === 'added') return '<p class="field-help install-done">League Night is on your home screen now. Open it from there.</p>';
   if (mode === 'prompt') {
-    return `<p class="field-help">Put Pickleballers on your home screen. It opens full screen like any other app, and it’s free.</p>
+    return `<p class="field-help">Put League Night on your home screen. It opens full screen like any other app, and it’s free.</p>
       <button type="button" class="btn install-go">Install</button>`;
   }
   if (mode === 'ios') {
-    return `<p class="field-help">Put Pickleballers on your home screen. It opens full screen like any other app, and it’s free.</p>
+    return `<p class="field-help">Put League Night on your home screen. It opens full screen like any other app, and it’s free.</p>
       <button type="button" class="btn secondary install-how" aria-expanded="false">How to install</button>${IOS_STEPS}`;
   }
-  return '<p class="field-help install-other">To install Pickleballers, open this site in Chrome on Android, or in Safari on iPhone and iPad, then come back to this page.</p>';
+  return '<p class="field-help install-other">To install League Night, open this site in Chrome on Android, or in Safari on iPhone and iPad, then come back to this page.</p>';
 }
 
 function renderInstallCard() {

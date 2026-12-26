@@ -25,6 +25,7 @@
 - **Old fonts:** the unused Oswald font was removed from the Google Fonts link (Phase 6 follow-up). Inter still loads from Google for weights the theme doesn't bundle (200, 500, 700).
 
 ## Link previews (Phase 13)
+- Phase 33: the picture says LEAGUE NIGHT over PICKLEBALL, in the same chrome and letters as before; the crest, lights, rule, words and court are the same. `tools/make-social-card.py` draws it from the theme's parts. The theme's own lockup and wordmark files still say PICKLEBALLERS; no page shows them.
 - Every page has description, Open Graph and Twitter tags, so a shared link shows a card in iMessage, Slack and Teams.
 - The card image is `icons/social-card.jpg` (1200x630, 50 KB). It's the pack's `lockup-horizontal-chrome.svg` on `arena-bg.svg` with the spotlight overlay, a faint `iso-court.svg`, a lime rule and Inter 600 text, screenshotted at 1200x630. Nothing in theme/ was changed.
 - Image and page links are absolute (https://njohnsen-oss.github.io/pickleball-league/...), because preview bots don't follow relative paths.

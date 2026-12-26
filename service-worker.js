@@ -218,7 +218,7 @@ self.addEventListener('push', (event) => {
   // does ask this file first, the notice is on the event and event.data is
   // empty (Phase 22).
   const n = (msg && typeof msg.notification === 'object' && msg.notification) || event.notification || event.proposedNotification || {};
-  const title = msg.title || n.title || 'Pickleballers';
+  const title = msg.title || n.title || 'League Night';
   const options = {
     body: msg.body || n.body || '',
     icon: 'icons/icon-192.png',

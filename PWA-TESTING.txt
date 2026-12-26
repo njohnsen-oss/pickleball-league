@@ -1,4 +1,4 @@
-PICKLEBALLERS AS AN APP (PWA): REAL-PHONE CHECKS AND ROLLOUT (PHASE 18F)
+LEAGUE NIGHT AS AN APP (PWA): REAL-PHONE CHECKS AND ROLLOUT (PHASE 18F)
 =======================================================================
 What's built (Phase 18, live since Dec 20, 2026): the site installs on a
 phone's home screen, works offline, updates itself safely, sends free
@@ -13,9 +13,9 @@ Before you start
 
 1. INSTALL (Phase 18, PR 13)
   iPhone, Safari:
-    [ ] Leaderboard shows "Get the Pickleballers app"; How to install shows
+    [ ] Leaderboard shows "Get the League Night app"; How to install shows
         3 steps; Not now hides it (and it stays hidden after a reload).
-    [ ] Share > Add to Home Screen: the name says Pickleballers and
+    [ ] Share > Add to Home Screen: the name says League Night and
         "Open as Web App" is on (iOS 26). Tap Add.
     [ ] Open it from the Home Screen: the crest shows while it starts, no
         Safari bars, dark status bar, and no "Get the app" card.
@@ -73,7 +73,7 @@ Before you start
 5. TV BOARD AS AN APP (PR 17)
     [ ] On the TV's browser, a tablet or a computer: open the live score
         page, Chrome or Edge menu > Install: it installs as
-        "Pickleballers TV", opens full screen on the board.
+        "League Night TV", opens full screen on the board.
 
 ROLLOUT
   1. You use the installed app for a week.

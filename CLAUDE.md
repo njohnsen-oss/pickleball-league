@@ -1,4 +1,4 @@
-# Pickleballers
+# League Night Pickleball
 
 Before doing anything in this repo, read these in order:
 

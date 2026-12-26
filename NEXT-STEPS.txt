@@ -74,9 +74,14 @@ B. NOAH'S HOUSE RULES
 15. Ask Noah by name before replacing or removing anything he already has: an
     animation, a screen, a timing. New looks go on what's there, new effects
     go beside it (Noah, 2026-12-23).
-16. The app and his league are both called Pickleballers, with no company name
-    in front, on screen, in link previews, notices, emails and docs (Noah,
-    2026-12-25). Part D says what's left of the old short name.
+16. The app is called League Night Pickleball, League Night where space is
+    short: under the icon, on buttons and in notices (Noah, 2026-12-25). His
+    own league is still called Pickleballers. That's a league's name, so it
+    comes from the database. No company name anywhere. "Pickleballers" stays
+    in names nobody reads (files, package names, the PickleballersApp user
+    agent, storage keys): phones go by them. In text a league night, the
+    evening, stays in small letters. tests/unit/app-name.test.js checks.
+    Part D says what's left of the league's old short name.
 
 
 C. HOW TO WORK ON THIS REPO
@@ -208,6 +213,10 @@ Site: static HTML + vanilla JS (globals, no build step, no framework).
                   Push fields (web_push 8030) for iPhones (iOS 18.4+).
                   Phase 18j: manifest.json screenshots (icons/screenshots/,
                   made with tests/tools/store-screenshots.js; fake players).
+                  Phase 33: the app's new name. An iPhone keeps the name an
+                  icon was added with, and "from ..." on its notices, until
+                  the icon is added again. The picture in link previews,
+                  icons/social-card.jpg, comes from tools/make-social-card.py.
 
 Backend: supabase/functions/league/ (SUPABASE.txt has the file map).
   handler.js holds one league's reads and writes; platform.js the leagues,

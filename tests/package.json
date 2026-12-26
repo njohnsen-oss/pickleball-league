@@ -1,7 +1,7 @@
 {
   "name": "pickleballers-tests",
   "private": true,
-  "description": "Checks for the Pickleballers site and backend. See README.txt.",
+  "description": "Checks for the League Night Pickleball site and backend. See README.txt.",
   "scripts": {
     "test": "node run-all.js"
   },

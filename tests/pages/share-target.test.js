@@ -1,5 +1,5 @@
 // Phase 18g: sharing into the installed app on Android (share.html).
-// Pickleballers links open their page (without any ?api= switch), a score
+// League Night links open their page (without any ?api= switch), a score
 // offers Log Game with it filled in, anything else gets a way home.
 const { devices } = require('playwright');
 const { launch } = require('../helpers/browser');
@@ -44,7 +44,7 @@ const share = (p) => B + 'share.html?' + new URLSearchParams(p).toString();
 
   await page.goto(share({ text: 'Lunch at noon?', url: 'https://example.com/menu' })); await page.waitForTimeout(400);
   check(R, 'another site stays put', new URL(page.url()).pathname === '/share.html');
-  check(R, 'anything else: says so, with a way home', /isn’t a Pickleballers link/.test(await page.textContent('#share-lead')) && (await page.getAttribute('#share-actions a.btn', 'href')) === 'index.html');
+  check(R, 'anything else: says so, with a way home', /isn’t a League Night link/.test(await page.textContent('#share-lead')) && (await page.getAttribute('#share-actions a.btn', 'href')) === 'index.html');
   check(R, 'shared text shown as text', (await page.textContent('#share-text')).includes('Lunch at noon?'));
 
   await ctx.close();

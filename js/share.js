@@ -1,6 +1,6 @@
 // share.html (Phase 18g): what happens when someone shares into the installed
 // app on Android (the manifest's share_target sends title, text and url here).
-//   - A Pickleballers link (a bracket, the live score, a player): opens that
+//   - A League Night link (a bracket, the live score, a player): opens that
 //     page in the app. A data-source switch in the link (?api=) is dropped,
 //     so a shared link can never point the app at another backend.
 //   - A score in the text ("we won 11-7"): offers Log Game with the score
@@ -55,7 +55,7 @@ function showShared(fields) {
     document.getElementById('share-lead').textContent = 'That looks like a score.';
     actions.innerHTML = `<a class="btn" href="log-game.html?sa=${score.a}&sb=${score.b}">Log a game with ${score.a}–${score.b}</a> <a class="btn secondary" href="index.html">Leaderboard</a>`;
   } else {
-    document.getElementById('share-lead').textContent = 'That isn’t a Pickleballers link or a score.';
+    document.getElementById('share-lead').textContent = 'That isn’t a League Night link or a score.';
     actions.innerHTML = '<a class="btn" href="index.html">Leaderboard</a>';
   }
 }

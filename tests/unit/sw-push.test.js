@@ -43,7 +43,7 @@ const pushOf = (obj) => ({ data: { json: () => obj, text: () => JSON.stringify(o
 
   sw = load();
   await sw.fire('push', { data: { json: () => { throw new Error('not json'); }, text: () => 'hello' } });
-  assert.strictEqual(sw.shown[0].title, 'Pickleballers', 'text payload still shows');
+  assert.strictEqual(sw.shown[0].title, 'League Night', 'text payload still shows');
   assert.strictEqual(sw.shown[0].options.body, 'hello');
 
   const tap = async (url) => { const s = load(); await s.fire('notificationclick', { notification: { close() {}, data: { url } } }); return s.opened[0]; };

@@ -48,7 +48,7 @@ async function openBoard(ctx) {
     await routeFakeBackend(ctx);
     const page = await openBoard(ctx);
     check(R, 'iPhone: card shows', await visible(page, '#install-card'));
-    check(R, 'iPhone: title', /Get the Pickleballers app/.test(await page.textContent('#install-card')));
+    check(R, 'iPhone: title', /Get the League Night app/.test(await page.textContent('#install-card')));
     check(R, 'iPhone: no Install button', !(await page.$('#install-card .install-go')));
     check(R, 'iPhone: steps start closed', !(await visible(page, '#install-card .install-steps')));
     await page.click('#install-card .install-how');
