@@ -325,11 +325,14 @@ if (document.readyState === 'loading') {
 // using the existing local cache in api.js, so a previously viewed page can
 // still render useful read-only data when the connection is spotty.
 //
-// Updates (Phase 18b): a new service worker installs in the background and
-// waits; this tells it to take over unless a live game is being scored on
-// this page. Pages already load fresh files from the network, so nothing
-// changes on screen. The two pages that stay open for hours pick up the new
-// version by reloading themselves, but only between games: the TV board
+// Updates (Phase 18b, changed in Phase 34): a new service worker installs in
+// the background and waits until the app is closed, then takes over by itself.
+// Until Phase 34 pages told it to take over at once. The browser stops the old
+// one to do that, and in Chrome a page that was being opened at that moment
+// went down with it: the tap opened nothing and the tab froze until it was
+// closed. Waiting changes nothing on screen, because pages already load fresh
+// files from the network. The two pages that stay open for hours pick up the
+// new version by reloading themselves, but only between games: the TV board
 // (live-view) while it shows the waiting screen, and the scorer (live-game)
 // while it's on the setup screen.
 function swGameInProgress() {
@@ -353,38 +356,23 @@ function swReloadsItself() {
   return /(^|\/)(live-view|live-game)\.html$/.test(window.location.pathname);
 }
 
-function swActivateWaiting(reg) {
-  if (reg && reg.waiting && navigator.serviceWorker.controller && !swGameInProgress()) {
-    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-  }
-}
-
 // The practice copy (and branch previews) skip the app's saved copy, so a
 // preview always runs the newest files.
 if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol) && !IS_DEMO && PREVIEW_HOSTS.indexOf(window.location.hostname) === -1) {
-  let swUpdated = false;
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) return; // first install: nothing to reload
-    swUpdated = true;
-  });
-
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('service-worker.js').then((reg) => {
-      swActivateWaiting(reg);
+      if (!swReloadsItself()) return;
+      // Long-lived pages look for a new version every 30 minutes and reload
+      // once they're between games. Once per version: after the reload it's
+      // already there, so nothing is found again.
+      let newVersion = false;
       reg.addEventListener('updatefound', () => {
         const next = reg.installing;
-        if (!next) return;
-        next.addEventListener('statechange', () => { if (next.state === 'installed') swActivateWaiting(reg); });
+        if (!next || !navigator.serviceWorker.controller) return; // first install: nothing to reload
+        next.addEventListener('statechange', () => { if (next.state === 'installed') newVersion = true; });
       });
-      // A live game just ended on this page: let a waiting version in now.
-      new MutationObserver(() => swActivateWaiting(reg)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-      if (swReloadsItself()) {
-        // Long-lived pages look for a new version every 30 minutes and
-        // reload once they're between games.
-        setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
-        setInterval(() => { if (swUpdated && swIdleForReload()) window.location.reload(); }, 15 * 1000);
-      }
+      setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+      setInterval(() => { if (newVersion && swIdleForReload()) window.location.reload(); }, 15 * 1000);
     }).catch(() => {});
   });
 }

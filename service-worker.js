@@ -7,8 +7,8 @@
 //   .github/scripts/build-sw.js (the Site workflow), from the files actually
 //   published, so nobody has to bump STATIC_CACHE or keep the list by hand.
 //   The list below is what a local test server uses.
-// - A new version installs, then waits. The page tells it to take over when
-//   that's safe (js/config.js: never in the middle of a live game).
+// - A new version installs, then waits until the app is closed. It never takes
+//   over while someone is using the app (Phase 34, js/config.js says why).
 // - Opening a page: if the network hasn't answered in NAV_TIMEOUT_MS, show
 //   the saved copy and keep that page on its saved files, so its markup and
 //   scripts always come from the same version. A page never saved on this
@@ -67,6 +67,7 @@ const STATIC_ASSETS = [
   './theme/textures/ball-close.webp',
   './theme/textures/court-lines.svg',
   './js/late-fonts.js',
+  './js/moved.js',
   './js/config.js',
   './js/api.js',
   './js/league.js',
@@ -128,14 +129,18 @@ const STATIC_ASSETS = [
 const savedCopyClients = new Set();
 
 self.addEventListener('install', (event) => {
-  // No skipWaiting() here: the page decides when the new version takes over.
+  // No skipWaiting() here: it stops the version in use, and a page being opened
+  // through that one is lost (Phase 34).
   // Straight from the site ('reload'): the browser keeps files for up to ten
   // minutes, so a new version could save the old one's files (Phase 31).
   event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS.map((url) => new Request(url, { cache: 'reload' })))));
 });
 
+// A page opened before Phase 34 still asks to be taken over at once. Only the TV
+// board gets it: nobody taps there, and that board waits for it to reload itself.
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  const from = (event.source && event.source.url) || '';
+  if (event.data && event.data.type === 'SKIP_WAITING' && /\/live-view\.html(?:[?#]|$)/.test(from)) self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -157,9 +162,12 @@ self.addEventListener('activate', (event) => {
 // markup (missing element -> TypeError -> the page renders nothing at all).
 // The cost is a round trip per asset, but a 304 is empty, and the saved
 // copy still answers when the network is genuinely gone.
+//
+// Once a newer version waits, this one's saved copy stays as it is, so what
+// opens offline is all from one version. The newer one has its own copy.
 function fromNetwork(request) {
   return fetch(request, { cache: 'no-cache' }).then((response) => {
-    if (response.ok) {
+    if (response.ok && !(self.registration.installing || self.registration.waiting)) {
       const copy = response.clone();
       caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
     }
